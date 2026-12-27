@@ -80,5 +80,5 @@ Keep to these when you change anything:
 The library sends prompts only to the configured provider, but it writes run data in plain
 text: the checkpoint file holds whole conversations, and the JSONL and log files hold previews.
 Keep those files out of git. LangChain can also upload every run to LangSmith: it does so when
-`LANGSMITH_TRACING` or `LANGCHAIN_TRACING_V2` is `true` in your environment. Nothing here sets
-them.
+`LANGSMITH_TRACING`, `LANGCHAIN_TRACING` or either name with `_V2` is `true` in your environment.
+Nothing here sets them.

@@ -16,7 +16,8 @@ Public names:
   its harness so that the judge finds its prompt.
 
 Errors propagate unchanged and stop the suite, without a report: a case that cannot run is not
-a low score. What the finished cases did is in the trace and the JSONL file.
+a low score. What the finished cases did is in the trace, and in the JSONL
+file when the workflow sets one.
 
 This module does NOT know any workflow (``cli.py`` does) or print results (``report.py``
 does).

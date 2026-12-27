@@ -12,7 +12,7 @@ Public names:
     closes the connection on exit. The saver creates its tables on first use.
 
 Errors: none of its own. There is no write probe and no error wrapping: a bad path
-raises the library's own exception (``aiosqlite`` or ``sqlite3``). Exceptions raised by
+raises the raw ``OSError`` or ``sqlite3`` error. Exceptions raised by
 the body propagate unchanged.
 
 Invariants: async-only (``AsyncSqliteSaver`` must be used inside a running event loop);

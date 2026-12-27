@@ -3,7 +3,7 @@
 A configurable eval pipeline, run from the command line, that judges the example workflow against
 a golden dataset. The judge is a `ReactAgent` with `JudgeVerdict` as its output model.
 
-It imports `base_harness`, `langchain_core` and `click`; only `cli.py` also imports
+It imports `base_harness`, `langchain_core`, `pydantic` and `click`; only `cli.py` also imports
 `harness_graphs`. Nothing imports it.
 
 ## Modules (`evals/src/harness_evals/`)
@@ -29,7 +29,8 @@ It imports `base_harness`, `langchain_core` and `click`; only `cli.py` also impo
 - `evals_prompt_directory()`: the caller adds it to its harness, so the judge finds its prompt.
 
 Errors stop the suite, without a report: a case that cannot run is not a low score. What the
-finished cases did is in the trace and the JSONL file.
+finished cases did is in the trace, and in the JSONL file when the workflow's
+settings name one.
 
 ### `report.py`
 - `render_report(result) -> str`: one line per case (`<case_id>  score <n>/5  PASS|FAIL`), the pass
@@ -43,7 +44,8 @@ finished cases did is in the trace and the JSONL file.
 - `--output` is opened before the first model call, so a path that cannot be written fails before
   anything is paid for.
 - Exit code 0: every case passed. 3: a case failed. 2: a `HarnessError` stopped the suite; its
-  `render()` goes to stderr and an older report stays as it was. Every other exception propagates
+  `render()` goes to stderr, and an older report stays as it was (a new path is left as an empty
+  file). Click also exits with 2, for a wrong command line. Every other exception propagates
   raw, which Python reports as 1.
 
 ## Files that ship with it
@@ -56,5 +58,6 @@ finished cases did is in the trace and the JSONL file.
 ## Tests (`evals/tests/`)
 - `test_evals_judge.py`: the judge's task lists every fact and the report.
 - `test_evals_cli.py`, against the fake server: a two-case suite prints one PASS (at the pass mark)
-  and one FAIL, writes the JSON and exits with 3, with one thread per case; a suite that cannot
+  and one FAIL, writes the JSON and exits with 3, with one thread per case; a suite whose cases all pass exits
+with 0; a suite that cannot
   finish exits with 2 and keeps an older report; an unwritable `--output` fails before any call.

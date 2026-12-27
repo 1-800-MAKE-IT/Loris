@@ -38,7 +38,7 @@ starts with `scope: EventScope` and `occurred_at: float`, then has exactly:
 ## Trace lines
 - `TraceLoggingSink(verbosity)` (`trace_sink.py`) logs each line at INFO on
   `TRACE_LOGGER_NAME`, with the outcome of its event (`TraceOutcome`: `success`, `failure` or
-  `warning`) as the record attribute `TRACE_OUTCOME_ATTRIBUTE`.
+  `warning`) as the record attribute `TRACE_OUTCOME_ATTRIBUTE`, when it has one.
 - `trace_wording.py` (internal) words each event; `trace_formatting.py` (internal) applies the
   verbosity (`silent`, `summary`, `full`) and indents by agent depth.
 
@@ -67,8 +67,8 @@ flushes it at once. `close()` closes the file.
   `quiet_loggers` (the HTTP and SDK loggers).
 - `configured_logging(settings)` (`logging_configuration.py`) is a context manager: a console
   handler, a file handler when there is a path, and the levels, all undone when the block ends.
-  Logging is process-wide, so two overlapping blocks each print every line: keep one harness
-  open at a time.
+  Logging is process-wide, so keep one harness open at a time: two print every line twice, and
+  closing the first one first can silence the other.
 
 ## `__init__.py`
 Re-exports exactly: `EventScope`, `HarnessEvent`, `event_name`, the ten event classes, `EventSink`,

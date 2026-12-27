@@ -6,7 +6,7 @@ A two-case suite runs the real workflow and the real judge agent, with scripted 
 replies per agent:
 1. the judge scores one case 4, the pass mark, and the other 2, so the command prints one
    PASS and one FAIL, writes the JSON report and exits with 3. The judge reads the report
-   the workflow wrote for that case;
+   the workflow wrote for that case. With two passing scores it exits with 0;
 2. a suite that cannot finish exits with 2 and a readable error, and keeps an older report;
 3. an ``--output`` that cannot be written fails before any model call.
 """
@@ -48,7 +48,7 @@ def report(title: str) -> dict[str, object]:
     return {"title": title, "summary": "Summary.", "key_points": ["Point."]}
 
 
-def scripted_model() -> RoutedPolicy:
+def scripted_model(second_score: int = 2) -> RoutedPolicy:
     plan = emit_output_reply({"questions": ["Units?"]})
     analysis = emit_output_reply({"findings": [{"question": "Units?", "answer": "188."}]})
     approval = text_reply(json.dumps({"approved": True, "feedback": ""}))
@@ -64,7 +64,7 @@ def scripted_model() -> RoutedPolicy:
             "You are judge.": ScriptedPolicy(
                 [
                     emit_output_reply({"score": 4, "reasoning": "Correct."}),
-                    emit_output_reply({"score": 2, "reasoning": "Wrong."}),
+                    emit_output_reply({"score": second_score, "reasoning": "Wrong."}),
                 ]
             ),
         }
@@ -133,6 +133,12 @@ def test_run_scores_each_case_and_fails_the_suite_on_a_low_score(tmp_path: Path)
 
     judge_requests = [r for r in journal.requests if "You are judge." in r.system_text]
     assert '"title": "Second"' in json.dumps(judge_requests[1].messages).replace('\\"', '"')
+
+
+def test_a_suite_whose_cases_all_pass_exits_with_0(tmp_path: Path) -> None:
+    result, _ = run_command(tmp_path, tmp_path / "report.json", scripted_model(second_score=5))
+
+    assert result.exit_code == 0
 
 
 def test_a_suite_that_cannot_finish_exits_with_2_and_keeps_an_older_report(

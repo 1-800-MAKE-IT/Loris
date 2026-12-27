@@ -10,7 +10,7 @@ Read before changing anything:
 
 ## Hard rules
 - **Lean and deliberate (plan.md principle 0).** Every line of code has a cost. Each
-  module, class, function, setting, event and test must trace to the brief, and must pass
+  module, class, function, setting, event and test must trace to a requirement in `docs/plan.md`, and must pass
   the big 3 questions:
   1. Worth its lines, or fluff nobody asked for?
   2. Does it fit with the other parts, with one clear owner?
@@ -25,10 +25,10 @@ Read before changing anything:
   inside the root `conftest.py` safety net (`applied_fake_credentials()`); never weaken it.
   Keep tests lean: one sharp test per behaviour, no duplicate coverage; the fake server is
   feature-complete (no new protocol rules or features unless a package cannot be tested
-  without them); every work package keeps an end-to-end test against the fake server.
+  without them); every package keeps an end-to-end test against the fake server.
 - Model ids are neutral (`claude-opus-5-5`) everywhere outside `providers/`.
-- **The plan is rigid.** `docs/blueprint.md` and `docs/contracts/` specify every file,
-  name, behaviour and test. Implement exactly that. Anything missing or unclear: stop and
+- **The plan is rigid.** `docs/contracts/` is the specification: public names, behaviour and
+  tests. `docs/blueprint.md` records the decisions behind it. Implement exactly that. Anything missing or unclear: stop and
   ask, never improvise. Each subagent brief names its committed contract file as the whole
   specification.
 - Out-of-the-box first (stdlib, Jinja, LangGraph, langchain_core, SDK retries). Build from

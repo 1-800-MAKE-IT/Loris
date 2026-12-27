@@ -19,12 +19,14 @@ In a temporary git repository, with ``HEAD``'s committed manifest as the only re
 Real repositories under ``tmp_path``; the CLI runs in process.
 """
 
+import re
 import subprocess
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
 import pytest
 
+from base_harness.errors import PromptManifestError
 from base_harness.prompts import (
     PromptVersionManifest,
     git_commit_of,
@@ -32,7 +34,7 @@ from base_harness.prompts import (
     record,
     stale_prompts,
 )
-from base_harness.prompts.version_manifest import write_manifest
+from base_harness.prompts.version_manifest import MANIFEST_FILE_NAME, write_manifest
 from base_harness.prompts.versioning_cli import main
 from base_harness.types import PromptName
 
@@ -61,6 +63,7 @@ def test_record_gives_version_one_and_check_passes(
 
     assert record(prompts_directory) == (GREETING,)
     assert greeting_version(prompts_directory) == 1
+    assert b"\r" not in (prompts_directory / MANIFEST_FILE_NAME).read_bytes()
     assert stale_prompts(prompts_directory) == ()
 
 
@@ -85,12 +88,21 @@ def test_an_edit_is_stale_until_recorded_and_stays_current_after_its_commit(
 
     git("add", "--all")
     commit("Edit greeting")
+    assert record(prompts_directory) == ()
     assert stale_prompts(prompts_directory) == ()
 
     recorded = read_manifest(prompts_directory).prompts
     unknown_entries = {**recorded, PromptName("unknown"): recorded[GREETING]}
     write_manifest(prompts_directory, PromptVersionManifest(prompts=unknown_entries))
     assert stale_prompts(prompts_directory) == ("unknown",)
+
+
+def test_an_invalid_manifest_is_named(tmp_path: Path) -> None:
+    manifest_path = tmp_path / MANIFEST_FILE_NAME
+    manifest_path.write_text('{"prompts": {"greeting": {"version": 0}}}', encoding="utf-8")
+
+    with pytest.raises(PromptManifestError, match=re.escape(str(manifest_path))):
+        read_manifest(tmp_path)
 
 
 def test_the_cli_exit_codes_and_messages(

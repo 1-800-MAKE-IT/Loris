@@ -7,6 +7,7 @@ Contract under test
 - ``HarnessSettings`` and ``HarnessDataModel`` alike are frozen, reject an unknown key and a
   loosely typed value, and never print the rejected value: it may be a secret.
 - ``"3"`` for an int field raises the raw ``pydantic.ValidationError`` (strict mode).
+- A YAML tag that would run Python code is refused.
 - A missing file raises the raw ``FileNotFoundError``.
 - A packaged YAML resource loads through ``load_packaged_settings``.
 
@@ -24,6 +25,7 @@ from base_harness.config import (
     HarnessSettings,
     load_packaged_settings,
     load_settings,
+    validate_yaml_text,
 )
 from base_harness.types import EffortLevel
 
@@ -93,6 +95,11 @@ def test_a_wrong_value_in_a_file_raises_the_raw_validation_error(tmp_path: Path)
         load_settings(path, AgentSettings)
 
     assert caught.value.errors()[0]["loc"] == ("retries",)
+
+
+def test_a_yaml_tag_that_would_run_code_is_refused() -> None:
+    with pytest.raises(Exception, match="could not determine a constructor"):
+        validate_yaml_text("!!python/object/apply:os.getcwd []", AgentSettings)
 
 
 def test_a_missing_file_raises_file_not_found(tmp_path: Path) -> None:

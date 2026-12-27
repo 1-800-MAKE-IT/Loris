@@ -1,7 +1,9 @@
 # The library, package by package
 
 Imports go downwards only: a package may import from lower layers, never from its own or a
-higher one (the two exceptions are `types` -> `errors` and `tool_library` -> `tools`).
+higher one (the two exceptions are `types` -> `errors` and `tool_library` -> `tools`). Only `models` and
+`composition` may import `providers`. `testing` imports only the standard library, and no other
+package imports it.
 
 | Layer | Package | What it owns |
 |---|---|---|

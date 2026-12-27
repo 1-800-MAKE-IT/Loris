@@ -68,6 +68,7 @@ TRIPWIRE_VARIABLES = (
     ("ANTHROPIC_BEDROCK_BASE_URL", TRIPWIRE_BASE_URL),
     ("AWS_EC2_METADATA_DISABLED", "true"),
     ("NO_PROXY", "127.0.0.1"),
+    ("no_proxy", "127.0.0.1"),  # Linux and macOS read this one first
 )
 
 REMOVED_VARIABLES = (

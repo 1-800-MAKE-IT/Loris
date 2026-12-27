@@ -18,8 +18,8 @@ Public names:
   - and, when ``log_file_path`` is set, a file handler (UTF-8, appending, every record in
     the text format, trace lines included, never coloured).
   At the end its handlers are closed and removed and every level is as before; other
-  handlers are never touched. Logging is process-wide, so two overlapping blocks each
-  print every line.
+  handlers are never touched. Logging is process-wide, so keep one block open at a time:
+  two print every line twice, and closing the first one first can silence the other.
 - ``ConsoleFormatter(record_formatter, *, use_colour: bool)``: trace records (logger
   ``base_harness.trace``) as their bare message; every other record through
   ``record_formatter``. With ``use_colour``, a trace record carrying a ``trace_outcome``

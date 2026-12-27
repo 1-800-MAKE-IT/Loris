@@ -8,7 +8,7 @@ server:
 
 It is test tooling: the library never imports it.
 
-Imports: the standard library (`http.server`, `threading`, `json`, `uuid`, `zlib`) only.
+Imports: the standard library only.
 It never imports `base_harness` packages other than `testing` itself.
 
 ## Surfaces
@@ -269,7 +269,7 @@ and `applied_fake_credentials`.
 
 | File | What it proves |
 |---|---|
-| `unit/testing/test_fake_claude_environment.py` | The fake values are applied, every credential source in a written-out list is hidden, the environment is restored (also after an error), and the SDK or botocore really reads each name. |
+| `unit/testing/test_fake_claude_environment.py` | The fake values are applied, every credential source in a written-out list is hidden, the environment is restored (also after an error), and the SDK or botocore really reads each credential and endpoint name. |
 | `unit/testing/test_fake_claude_message_validation.py` | Valid histories pass, and each way to break a rule gives one sentence. |
 | `unit/testing/test_fake_claude_request_validation.py` | The same for requests; only bedrock-runtime refuses automatic caching. |
 | `unit/testing/test_fake_claude_policies.py` | Script order and exhaustion; the first matching route answers, and no match raises. |

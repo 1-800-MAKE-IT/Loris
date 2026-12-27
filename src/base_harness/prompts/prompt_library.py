@@ -21,9 +21,9 @@ Public names:
   - ``version_label(name) -> str``: ``version_label_for`` the template's fingerprint and
     the entry for ``name`` in the manifest of the directory holding it (``None`` without
     one). It needs no variables, and raises ``PromptNotFoundError`` as ``render`` does.
-  - A template that is not valid Jinja raises the raw ``TemplateSyntaxError``, which names
-    the file and the line. Agents ask for the label when they are built, so a broken
-    template never reaches a run.
+  - A template that is not valid Jinja, or includes a missing file, raises the raw Jinja
+    error (``TemplateSyntaxError`` names the file and the line). Agents ask for the label
+    when they are built, so a broken template never reaches a run.
 - ``default_prompt_directory() -> Path``: the packaged ``base_harness/prompt_templates``
   directory, through ``importlib.resources.files``.
 

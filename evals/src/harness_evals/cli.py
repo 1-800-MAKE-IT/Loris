@@ -15,7 +15,8 @@ before anything is paid for.
 
 Exit codes: 0 when every case passed, 3 when any case failed, 2 when the suite could not
 finish (a ``HarnessError``, printed to stderr with ``error.render()``); no report is written
-then, and an older file at ``--output`` stays as it was. Every other
+then, and an older file at ``--output`` stays as it was (a new one is left empty). Click
+exits with 2 too, for a wrong command line. Every other
 exception, such as a wrong config file, propagates raw, which Python reports as 1.
 """
 
@@ -42,7 +43,7 @@ OUTPUT_FILE = click.Path(dir_okay=False, path_type=Path)
 # ---- The workflow under test ----
 
 
-async def judge_sales_analysis(
+async def _judge_sales_analysis(
     suite: EvalSuiteSettings,
     workflow_settings: WorkflowSettings,
     provider_settings: ProviderSettings,
@@ -87,7 +88,7 @@ def run(suite: Path, provider_config: Path, database: Path, output: Path) -> Non
 
     try:
         result = asyncio.run(
-            judge_sales_analysis(suite_settings, workflow_settings, provider_settings, database)
+            _judge_sales_analysis(suite_settings, workflow_settings, provider_settings, database)
         )
     except HarnessError as error:
         click.echo(error.render(), err=True)

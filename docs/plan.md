@@ -7,7 +7,7 @@ change is checked. The build is finished; its work packages and dated decision l
 
 ## Design principles
 
-0. **Lean and deliberate (user, 2026-12-21; overrides any urge to add).** This is an
+0. **Lean and deliberate (overrides any urge to add).** This is an
    elegant, simple set of extensible building blocks for agentic systems. Every line of
    code has a cost and must be justified. Every module, class, function, setting, event,
    error code and test must trace to a requirement (below) or to one of these principles. No
@@ -16,14 +16,14 @@ change is checked. The build is finished; its work packages and dated decision l
    Before planning, writing, reviewing or accepting any building block, ask **the big 3
    questions**:
    1. **Worth it?** Is this part really worth the lines of code it takes, or is it fluff
-      the user did not ask for?
+      nobody asked for?
    2. **Fit?** How does it fit with the other parts? Is there one clear owner, with no
       overlap and no duplicated responsibility?
    3. **Elegant?** Is this the most elegant, reusable, simple and readable way to build
       it?
    If any answer is weak, cut it or simplify it. Do not overcorrect, though. The custom
    observability system, the custom types, and prompt versioning and templating stay,
-   because the brief asks for them. Each of their parts must still be deliberate and as
+   because they are requirements. Each of their parts must still be deliberate and as
    small as it can be.
 1. **Simple, rigid edges that fail fast.** Every configuration boundary (config files,
    frontmatter, tool configurations, eval suites and datasets) is validated by a strict
@@ -35,7 +35,7 @@ change is checked. The build is finished; its work packages and dated decision l
 2. **No silent defaults.** A default is defined once, explicitly, on its settings-model
    field, with its meaning documented; nothing else restates or overrides it. A field
    with no universally correct value (provider kind, model ids, Bedrock region, prompts,
-   output models, tool names, file paths) is required. `None` has one documented
+   tool names, file paths) is required. `None` has one documented
    meaning per field.
 3. **No environment interpolation and no type conversion.** One named file is loaded by
    one pipeline into one model. Values are never pulled from the environment, converted,
@@ -47,7 +47,7 @@ change is checked. The build is finished; its work packages and dated decision l
    composition and small modules with rigid, traceable contracts make providers, model
    clients, tools, prompts and agents swappable. Flexibility never means lenient inputs.
 5. **Lean tests; validation stays paramount.** One sharp test per behaviour or contract
-   clause, with no duplicate coverage. The fake server is feature-complete. Every work
+   clause, with no duplicate coverage. The fake server is feature-complete. Every
    package has an end-to-end integration test against the fake server with the real SDK,
    because the system must work the first time it runs.
 
@@ -81,7 +81,7 @@ included, ends in output validated by a Pydantic model:
 
 **Safety**
 - Claude only, through either provider; never OpenAI.
-- No live call without the user's approval and a cost limit. Every test runs offline against the
+- No live call without the owner's approval and a cost limit. Every test runs offline against the
   fake Claude server, behind the root `conftest.py` safety net.
 
 **Code** follows `docs/architecture.md` §9.
@@ -96,4 +96,4 @@ included, ends in output validated by a Pydantic model:
 | Adversarial review, after each large piece of work | A reviewer who did not write the code tries to break it: the big 3 questions first, then the contract, then correctness. Findings are fixed at their root cause |
 | Example, offline | The graphs and evals CLI tests run end to end against the fake server |
 | Clean install | A fresh clone passes with `uv sync --locked`; the library wheel installs and runs an agent alone |
-| Live run | One small run on one provider, only with the user's approval, credentials, verified prices and a cost cap. If it fails, stop and find the cause before another |
+| Live run | One small run on one provider, only with the owner's approval, credentials, verified prices and a cost cap. If it fails, stop and find the cause before another |

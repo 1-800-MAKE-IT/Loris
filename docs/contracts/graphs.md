@@ -10,7 +10,7 @@ run setting cascades through `RunnableConfig`.
 | analyse | `SupervisorAgent`, with a `ReactAgent` subagent `sql_analyst` that has the `sqlite_query` tool and the `sql-style` skill | `Analysis` |
 | report | `GatedReactAgent` | `Report` |
 
-It imports `base_harness`, `click`, `langgraph` and the standard library, and never
+It imports `base_harness`, `click`, `langgraph`, `pydantic` and the standard library, and never
 `base_harness.testing` (its tests may).
 
 ## Modules (`graphs/src/harness_graphs/`)

@@ -35,7 +35,7 @@ def default_prompt_directory() -> Path                                      # ba
 | A directory that does not exist | `ConfigurationError` |
 | An unknown prompt name | `PromptNotFoundError` |
 | A missing variable, or an include whose name is a variable | `PromptRenderError` |
-| A template that is not valid Jinja | The raw `TemplateSyntaxError`, with file and line, when the agent is built |
+| A template that is not valid Jinja, or includes a missing file | The raw Jinja error, when the agent is built |
 
 ### The other modules
 - `rendered_prompt.py`: `RenderedPrompt{name, text, version_label}`, and `version_label_for(name,
@@ -74,7 +74,7 @@ Re-exports exactly: `PromptLibrary`, `RenderedPrompt`, `default_prompt_directory
 
 | File | What it proves |
 |---|---|
-| `unit/prompts/test_prompts_prompt_library.py` | Text and label (unversioned, versioned, dirty); directory order; each error of the table. |
+| `unit/prompts/test_prompts_prompt_library.py` | Text and label (unversioned, versioned, dirty); directory order; each catalogue error of the table. |
 | `unit/prompts/test_prompts_fingerprinting.py` | Nested fragments count; line endings do not; dynamic includes are refused. |
 | `unit/prompts/test_prompts_versioning.py` | The planning rules; the manifest text. |
 | `integration/prompts/test_prompts_versioning_commands.py` | `record`, `check`, the CLI and `git_commit_of` in real git repositories. |

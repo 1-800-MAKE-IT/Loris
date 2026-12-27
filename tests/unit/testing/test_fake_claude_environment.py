@@ -39,6 +39,7 @@ EXPECTED_VALUES = {
     "ANTHROPIC_BEDROCK_BASE_URL": "http://127.0.0.1:9",
     "AWS_EC2_METADATA_DISABLED": "true",
     "NO_PROXY": "127.0.0.1",
+    "no_proxy": "127.0.0.1",
 }
 CONFIGURATION_PATHS = (
     "AWS_CONFIG_FILE",
@@ -142,5 +143,5 @@ def test_every_variable_name_is_read_by_the_sdk_or_botocore() -> None:
     }
 
     # Python itself reads NO_PROXY, and LangSmith builds its names from two prefixes.
-    for name in touched_names - {"NO_PROXY", *LANGSMITH_SWITCHES}:
+    for name in touched_names - {"NO_PROXY", "no_proxy", *LANGSMITH_SWITCHES}:
         assert f"'{name}'" in sources or f'"{name}"' in sources, name

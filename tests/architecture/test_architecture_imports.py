@@ -17,8 +17,8 @@ Contract under test
   ``boto3``/``botocore`` only in ``providers/`` (library source); the library never
   imports ``harness_graphs``, ``harness_evals`` or ``base_harness.testing``; in evals source
   only ``cli.py`` imports ``harness_graphs``; nothing
-  outside ``evals/`` imports ``harness_evals``; graphs source never imports
-  ``base_harness.testing``, though graphs tests may.
+  outside ``evals/`` imports ``harness_evals``; graphs and evals source
+  never import ``base_harness.testing``, though their tests may.
 """
 
 import ast
