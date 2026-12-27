@@ -111,4 +111,4 @@ def test_a_description_over_two_lines_raises_and_names_the_file(tmp_path: Path) 
     with pytest.raises(ValidationError, match="description") as raised:
         load_skill_catalogue(tmp_path)
 
-    assert raised.value.__notes__ == [f"In the frontmatter of {skill_file}"]
+    assert raised.value.__notes__ == [f"In {skill_file}"]

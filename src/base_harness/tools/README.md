@@ -21,6 +21,6 @@ the arguments; you supply the configuration. `tool_library/sqlite_query.py` is t
    ```
 
 A value known only at run time, such as a database path, goes through
-`open_harness(provided_tool_configurations=...)`, and the YAML then gives only the name.
+`open_harness(provided_tool_configurations=...)`, and the YAML gives the other fields.
 
 Exact API: `docs/contracts/tools.md`.

@@ -68,16 +68,14 @@ coerced), or returns the feedback text: one `- <location>: <message>` line per e
 one self-healing rule, for tool arguments and for `emit_output`.
 
 ### `tool_binding.py`
-`ToolBindingSettings{name, configuration = None}` is one entry of an agent's `tools` list.
+`ToolBindingSettings{name, configuration = {}}` is one entry of an agent's `tools` list.
 `bind_tools(bindings, registry, *, provided_configurations) -> tuple[BoundTool, ...]` keeps the
-order and picks each configuration:
-
-| Provided by the composition root | In the YAML | Configuration |
-|---|---|---|
-| Yes | No | The provided object; the wrong type raises `ConfigurationError` |
-| Yes | Yes | `ConfigurationError`: configured twice |
-| No | Yes | The YAML, validated (errors propagate raw) |
-| No | No | The model's defaults |
+order. `provided_configurations` maps a tool's name to the fields only the application knows at run
+time, such as a database path. Each agent's YAML gives the others, so two agents can configure one
+tool differently.
+- The two are validated together, as one configuration object. A field in neither takes the model's
+  default, and validation errors propagate raw.
+- A field in both raises `ConfigurationError`.
 
 ### `tool_executor.py`
 `execute_tool_calls(calls, tools, *, config, events, scope) -> list[ToolResultBlockParam]` runs the
@@ -98,7 +96,8 @@ Re-exports exactly: `NoConfiguration`, `ToolDefinition`, `tool_parameter_for`, `
   `{"columns", "rows", "truncated"}` with at most `max_rows` rows.
 - The database is opened read-only, and an allow-list (`set_authorizer`) accepts only what a
   `SELECT` needs: no write, no `ATTACH` or `VACUUM INTO` (they create files), no `PRAGMA` (some
-  change SQLite for the whole process).
+  change SQLite for the whole process) except `data_version`, which full-text search reads.
+  R-tree tables cannot be queried: SQLite prepares writes to read them.
 - Any `sqlite3.Error` of the query becomes `ToolExecutionError("SQL error: ...")`.
 - `SQLITE_QUERY_TOOL` is its definition, named `sqlite_query`.
 
@@ -107,8 +106,8 @@ Re-exports exactly: `SqliteQueryArguments`, `SqliteQueryConfiguration`, `run_sql
 `SQLITE_QUERY_TOOL` and `LIBRARY_TOOLS = (SQLITE_QUERY_TOOL,)`.
 
 ## Tests
-- `unit/tools/test_tools_registry_and_binding.py`: invalid, duplicate and unknown names; one case
-  per row of the configuration table.
+- `unit/tools/test_tools_registry_and_binding.py`: invalid, duplicate and unknown names; the YAML and the
+  provided fields make one configuration, in binding order; a field in both; a bad value.
 - `unit/tools/test_tools_bound_tool.py`: one test per row of the `invoke` table.
 - `unit/tools/test_tools_executor.py`: order, events and durations of two calls; an unknown tool.
 - `unit/tool_library/test_sqlite_query.py`: rows and truncation; a relative path and a BLOB; each

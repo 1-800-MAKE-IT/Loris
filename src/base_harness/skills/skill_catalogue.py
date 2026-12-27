@@ -91,7 +91,12 @@ def load_skill_catalogue(directory: Path) -> Mapping[SkillName, Skill]:
         if not skill_file.is_file():
             continue
 
-        skill = _read_skill(skill_file)
+        try:
+            skill = _read_skill(skill_file)
+        except Exception as error:
+            error.add_note(f"In {skill_file}")
+            raise
+
         skills[skill.name] = skill
 
     return ImmutableMapping(skills)
@@ -112,12 +117,7 @@ def _read_skill(path: Path) -> Skill:
         )
 
     # ---- Validate the frontmatter ----
-    try:
-        metadata = validate_yaml_text(frontmatter, SkillMetadata)
-    except Exception as error:
-        error.add_note(f"In the frontmatter of {path}")
-        raise
-
+    metadata = validate_yaml_text(frontmatter, SkillMetadata)
     directory_name = path.parent.name
 
     if metadata.name != directory_name:

@@ -16,6 +16,8 @@ Public names:
   (trace, metrics, and JSONL when a path is set) and the dispatcher, opens the provider, then
   the checkpointer, and yields the ``Harness``.
   - ``tool_definitions`` are added to the library's own ``LIBRARY_TOOLS``;
+  - ``provided_tool_configurations`` holds, per tool, the configuration fields known only
+    at run time, such as a database path; the others stay in each agent's YAML;
   - ``prompt_directories`` are searched before the library's default directory;
   - ``skills_directory`` of ``None`` means no skills;
   - ``git_commit`` is the application's commit (``prompts.git_commit_of``), or ``None``.
@@ -34,11 +36,11 @@ from typing import Any
 
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.base import BaseCheckpointSaver
+from pydantic import JsonValue
 
 from base_harness.agents import AgentDependencies
 from base_harness.checkpointing import open_checkpointer
 from base_harness.composition.runtime_settings import RuntimeSettings
-from base_harness.config import HarnessSettings
 from base_harness.models import ClaudeModelClient
 from base_harness.observability import (
     EventDispatcher,
@@ -88,7 +90,7 @@ async def open_harness(
     provider_settings: ProviderSettings,
     *,
     tool_definitions: Sequence[ToolDefinition[Any, Any]],
-    provided_tool_configurations: Mapping[ToolName, HarnessSettings],
+    provided_tool_configurations: Mapping[ToolName, Mapping[str, JsonValue]],
     prompt_directories: Sequence[Path],
     skills_directory: Path | None,
     git_commit: str | None,

@@ -4,23 +4,18 @@ Contract
 --------
 Public names:
 - ``ToolBindingSettings(HarnessSettings)``: one entry of an agent's ``tools`` list:
-  ``name`` (required, a registered tool name) and ``configuration`` (the tool's
-  configuration as plain YAML data, or ``None``: provided by the composition root, or
-  ``NoConfiguration``).
+  ``name`` (required, a registered tool name) and ``configuration`` (fields of the
+  tool's configuration as plain YAML data, default none).
 - ``bind_tools(bindings, registry, *, provided_configurations) -> tuple[BoundTool, ...]``:
   for each binding, in order:
   - ``definition = registry.get(binding.name)`` (``ToolNotRegisteredError`` for an
     unknown name);
-  - a configuration in ``provided_configurations`` (run-time values such as a database
-    path, built by the composition root) is used as is. The YAML ``configuration`` must
-    then be ``None``, otherwise ``ConfigurationError("Tool '<name>' is configured
-    twice.")``; and the object must be an instance of the definition's
-    ``configuration_model``, otherwise ``ConfigurationError("The configuration provided
-    for tool '<name>' is not a <model name>.")``;
-  - otherwise a ``None`` configuration is ``validate_settings({}, configuration_model)``,
-    which works for ``NoConfiguration`` and for all-default models;
-  - otherwise the YAML configuration is ``validate_settings(configuration,
-    configuration_model)``; its ``pydantic.ValidationError`` propagates raw.
+  - the configuration is the YAML ``configuration`` plus the fields the application provides
+    for that tool in ``provided_configurations`` (run-time values such as a database
+    path), as one ``validate_settings(..., configuration_model)``. A field that neither
+    gives takes the model's default; a ``pydantic.ValidationError`` propagates raw;
+  - a field given by both raises ``ConfigurationError("Tool '<name>' gets '<field>' both
+    from its YAML and from the application.")``.
   The bound tools come back in binding order. The agent checks that all its tool names
   differ.
 
@@ -47,11 +42,8 @@ class ToolBindingSettings(HarnessSettings):
     """One entry of an agent's tools list: a registered tool name and its configuration."""
 
     name: ToolNameField = Field(description="A registered tool name.")
-    configuration: dict[str, JsonValue] | None = Field(
-        default=None,
-        description=(
-            "The tool's configuration; None: provided by the composition root, or NoConfiguration."
-        ),
+    configuration: dict[str, JsonValue] = Field(
+        default_factory=dict, description="Fields of the tool's configuration."
     )
 
 
@@ -62,42 +54,31 @@ def bind_tools(
     bindings: Sequence[ToolBindingSettings],
     registry: ToolRegistry,
     *,
-    provided_configurations: Mapping[ToolName, HarnessSettings],
+    provided_configurations: Mapping[ToolName, Mapping[str, JsonValue]],
 ) -> tuple[BoundTool, ...]:
     """Bind each named tool to its configuration object, in binding order (see the contract).
 
     Raises:
         ToolNotRegisteredError: A binding names a tool that is not registered.
-        ConfigurationError: A tool is configured twice, or a provided configuration has
-            the wrong model.
-        pydantic.ValidationError: A YAML configuration does not match the tool's model.
+        ConfigurationError: The YAML and the application both give one field.
+        pydantic.ValidationError: The configuration does not match the tool's model.
     """
     bound_tools: list[BoundTool] = []
 
     for binding in bindings:
-        name = binding.name
-        definition = registry.get(name)
-        configuration_model = definition.configuration_model
+        definition = registry.get(binding.name)
+        provided = provided_configurations.get(ToolName(binding.name), {})
 
-        # ---- The configuration: provided, all defaults, or from the YAML ----
-        if name in provided_configurations:
-            if binding.configuration is not None:
-                raise ConfigurationError(f"Tool '{name}' is configured twice.")
-
-            configuration = provided_configurations[ToolName(name)]
-
-            if not isinstance(configuration, configuration_model):
+        for field in provided:
+            if field in binding.configuration:
                 raise ConfigurationError(
-                    f"The configuration provided for tool '{name}' is not a "
-                    f"{configuration_model.__name__}."
+                    f"Tool '{binding.name}' gets '{field}' both from its YAML and from the "
+                    "application."
                 )
 
-        elif binding.configuration is None:
-            configuration = validate_settings({}, configuration_model)
-
-        else:
-            configuration = validate_settings(binding.configuration, configuration_model)
-
+        configuration = validate_settings(
+            {**binding.configuration, **provided}, definition.configuration_model
+        )
         bound_tools.append(BoundTool(definition, configuration))
 
     return tuple(bound_tools)

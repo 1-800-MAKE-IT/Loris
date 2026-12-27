@@ -4,6 +4,7 @@ Contract under test
 -------------------
 - A query returns JSON ``{"columns", "rows", "truncated"}``: at most ``max_rows`` rows,
   and ``truncated`` only when more rows existed (``fetchmany(max_rows + 1)``).
+- Recursion, functions and full-text search are part of a ``SELECT``.
 - A relative database path works, and a value JSON cannot hold is written with ``str``.
 - Only a ``SELECT`` is allowed: a write, a statement that creates a file and a ``PRAGMA``
   that changes the process fail as ``ToolExecutionError("SQL error: ...")`` and leave no
@@ -41,6 +42,8 @@ def sales_database(tmp_path: Path) -> Path:
         connection.executescript(
             "CREATE TABLE sales (region TEXT, total REAL);"
             "INSERT INTO sales VALUES ('north', 10.5), ('south', 20.0), ('east', 7.25);"
+            "CREATE VIRTUAL TABLE notes USING fts5(text);"
+            "INSERT INTO notes VALUES ('on time'), ('early'), ('late');"
         )
         connection.commit()
     finally:
@@ -72,6 +75,23 @@ def test_rows_and_truncation(sales_database: Path) -> None:
         "rows": [["east", 7.25], ["north", 10.5], ["south", 20.0]],
         "truncated": False,
     }
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 3) "
+        "SELECT count(*) FROM n",
+        "SELECT rowid FROM notes WHERE notes MATCH 'late'",
+    ],
+    ids=["recursion_and_function", "full_text_search"],
+)
+def test_every_part_of_a_select_is_allowed(sales_database: Path, sql: str) -> None:
+    result = json.loads(
+        run_sqlite_query(SqliteQueryArguments(sql=sql), configuration(sales_database))
+    )
+
+    assert result["rows"] == [[3]]
 
 
 def test_a_relative_path_and_a_blob_value_work(

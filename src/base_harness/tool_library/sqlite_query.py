@@ -3,7 +3,7 @@
 Contract
 --------
 The brief's config-injection example: the database path is a run-time value, so
-the composition root provides the configuration object; graphs reuse this tool.
+the composition root provides it, and each agent's YAML sets ``max_rows``.
 
 Public names:
 - ``SqliteQueryArguments(HarnessDataModel)``: ``sql`` (one read-only SQL statement, not
@@ -16,7 +16,9 @@ Public names:
     spaces) and closes it in ``finally``;
   - allows only what a ``SELECT`` needs (``set_authorizer``): ``mode=ro`` covers only the
     main database, so ``ATTACH`` or ``VACUUM INTO`` could otherwise create files, and a
-    ``PRAGMA`` could change SQLite's limits for the whole process;
+    ``PRAGMA`` could change SQLite's limits for the whole process. The one exception is
+    ``PRAGMA data_version``, which SQLite's full-text search reads itself. R-tree tables
+    cannot be queried: SQLite prepares writes to read them;
   - runs ``cursor.execute(sql)`` and ``cursor.fetchmany(max_rows + 1)``;
   - returns JSON ``{"columns": [...], "rows": [[...], ...], "truncated": bool}``: at
     most ``max_rows`` rows, ``truncated`` when more existed, and values JSON cannot
@@ -108,9 +110,14 @@ def run_sqlite_query(
         connection.close()
 
 
-def _authorize(action: int, *_: object) -> int:
+def _authorize(action: int, subject: str | None, *_: object) -> int:
     """Allow the actions of a ``SELECT`` and refuse every other one."""
-    return sqlite3.SQLITE_OK if action in _ALLOWED_ACTIONS else sqlite3.SQLITE_DENY
+    is_full_text_search_check = action == sqlite3.SQLITE_PRAGMA and subject == "data_version"
+
+    if action in _ALLOWED_ACTIONS or is_full_text_search_check:
+        return sqlite3.SQLITE_OK
+
+    return sqlite3.SQLITE_DENY
 
 
 # ---- Definition ----
