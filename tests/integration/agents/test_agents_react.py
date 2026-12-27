@@ -61,6 +61,8 @@ def add(arguments: AddArguments, configuration: NoConfiguration) -> str:
 
 ADD_TOOL = ToolDefinition(ToolName("add"), "Add two numbers.", AddArguments, NoConfiguration, add)
 ADD_BINDING = ToolBindingSettings(name="add")
+SUM_TOOL = replace(ADD_TOOL, name=ToolName("sum"))
+SUM_BINDING = ToolBindingSettings(name="sum")
 APPLES = Skill(SkillName("apples"), "How to count apples.", "Count each apple once.")
 
 
@@ -142,7 +144,7 @@ async def test_a_thinking_reply_with_two_tool_calls_goes_back_unchanged(
     root_config: RunnableConfig,
     agent_settings: SettingsFactory,
 ) -> None:
-    settings = agent_settings("counter", skills=(APPLES.name,), tools=(ADD_BINDING,))
+    settings = agent_settings("counter", skills=(APPLES.name,), tools=(SUM_BINDING, ADD_BINDING))
     calls = multi_tool_use_reply(
         [("load_skill", {"skill_name": "apples"}), ("add", {"a": 1, "b": 2})]
     )
@@ -153,13 +155,13 @@ async def test_a_thinking_reply_with_two_tool_calls_goes_back_unchanged(
         root_config,
         settings,
         [first_reply, emit_output_reply({"total": 3})],
-        tool_definitions=[ADD_TOOL],
+        tool_definitions=[ADD_TOOL, SUM_TOOL],
         skills={APPLES.name: APPLES},
     )
 
     first, second = journal.requests
     assert skills_index_text([APPLES]) in first.system_text
-    assert first.tool_names == ("add", "load_skill", "emit_output")
+    assert first.tool_names == ("add", "load_skill", "sum", "emit_output")
     assert len(second.messages) == 3
     assert second.messages[1]["content"] == list(first_reply.content)
     assert [block["content"] for block in second.last_tool_results] == [APPLES.body, "3"]

@@ -9,13 +9,16 @@ JSON>)``:
    usage is in the result, while its call does not count towards the model calls;
 2. rejected: the feedback goes back as an ``is_error`` tool result, the candidate is
    cleared (a text reply does not reach the gate again), and the revised
-   emit goes straight to END, so the gate ran exactly once.
+   emit goes straight to END, so the gate ran exactly once; every request starts with the
+   whole conversation so far, unchanged;
+3. a verdict that does not match its schema ends the run: the gate never fails open.
 """
 
 import json
 from collections.abc import Callable, Sequence
 from contextlib import AbstractAsyncContextManager
 
+import pytest
 from langchain_core.runnables import RunnableConfig
 
 from base_harness.agents import (
@@ -27,7 +30,8 @@ from base_harness.agents import (
     GateVerdict,
 )
 from base_harness.config import HarnessDataModel
-from base_harness.models import ModelSettings
+from base_harness.errors import ModelResponseInvalidError
+from base_harness.models import ModelSettings, PromptCachingSettings
 from base_harness.runtime import (
     AgentRuntimeOverrides,
     RunBudgetSettings,
@@ -57,7 +61,7 @@ GATE_SETTINGS = GateSettings(
     review_prompt=PromptName("gate_review"),
 )
 REVIEW_TEXT = """# Task given to the agent
-Count the apples.
+    Count the apples.
 
 # Transcript of the agent's work
 USER: Count the apples.
@@ -147,10 +151,15 @@ async def test_a_rejection_is_fed_back_and_the_revised_emit_skips_the_gate(
     agent_settings: SettingsFactory,
 ) -> None:
     verdict = json.dumps({"approved": False, "feedback": "Recount."})
+    settings = agent_settings("counter")
+    without_cache_markers = ModelSettings(
+        model_identifier="claude-opus-5-5",
+        prompt_caching=PromptCachingSettings(enabled=False),
+    )
     result, journal = await run_gated_agent(
         open_agent_dependencies,
         root_config,
-        agent_settings("counter"),
+        settings.model_copy(update={"model": without_cache_markers}),
         [
             emit_output_reply({"total": 4}),
             text_reply("Recounting."),
@@ -160,7 +169,12 @@ async def test_a_rejection_is_fed_back_and_the_revised_emit_skips_the_gate(
     )
 
     assert len(verifier_requests(journal)) == 1
-    assert len(journal.requests[3].messages) == 5  # the whole history is sent, never cut
+
+    conversation = [request.messages for request in journal.requests if request.tool_names]
+    assert [len(messages) for messages in conversation] == [1, 3, 5]
+    assert conversation[2][:3] == conversation[1]
+    assert conversation[1][:1] == conversation[0]
+
     [rejection] = journal.requests[2].last_tool_results
     assert rejection["is_error"] is True
     assert rejection["content"] == (
@@ -168,3 +182,18 @@ async def test_a_rejection_is_fed_back_and_the_revised_emit_skips_the_gate(
         "Revise your work and call emit_output again."
     )
     assert (result.output, result.model_call_count) == (Answer(total=3), 3)
+
+
+async def test_an_invalid_verdict_ends_the_run(
+    open_agent_dependencies: DependenciesOpener,
+    root_config: RunnableConfig,
+    agent_settings: SettingsFactory,
+) -> None:
+    with pytest.raises(ModelResponseInvalidError, match="did not match its schema"):
+        await run_gated_agent(
+            open_agent_dependencies,
+            root_config,
+            agent_settings("counter"),
+            [emit_output_reply({"total": 3})],
+            [text_reply("Looks good.")],
+        )

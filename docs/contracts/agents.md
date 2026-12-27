@@ -13,7 +13,7 @@ All three classes wrap one `AgentLoop` (composition, not inheritance). A subagen
 separate compiled graph with its own `AgentState`. Every agent ends with output
 validated by its Pydantic `output_model`, which is injected in code.
 
-`agents/` is layer 5. It imports every lower package and `langgraph`.
+`agents/` is layer 5. It may import every lower package, and `langgraph`.
 
 Conventions for every module below:
 - every event's `occurred_at` is `time.time()`; durations use `time.perf_counter()`;
@@ -91,7 +91,7 @@ class Agent(Protocol):
 - `model_client: ClaudeModelClient`;
 - `prompts: PromptLibrary`;
 - `tool_registry: ToolRegistry`;
-- `provided_tool_configurations: Mapping[ToolName, HarnessSettings]`;
+- `provided_tool_configurations: Mapping[ToolName, Mapping[str, JsonValue]]`;
 - `skills: Mapping[SkillName, Skill]`;
 - `events: EventDispatcher`;
 - `git_commit: str | None` (the application's commit).
@@ -120,8 +120,8 @@ no text in the conversation can pass for another entry or for a heading of the r
 - a `tool_result` block gives `TOOL RESULT: <content>`, or `TOOL RESULT (error): <content>`
   when `is_error` is true (the library's tool results always hold string content);
 - `thinking` and `redacted_thinking` blocks are skipped. When the result is longer than `max_characters`, it keeps
-the **last** `max_characters` characters, prefixed with
-`"[earlier transcript truncated]\n"`.
+the **last** `max_characters` characters, after the line `[earlier transcript truncated]` and
+indented like the entry it cuts into.
 
 ### `loop_parts.py`
 `@dataclass(frozen=True, slots=True) class LoopParts` holds what the nodes need:
@@ -173,8 +173,8 @@ message:
 3. Exactly one `emit_output`, alone: `validate_tool_arguments(arguments, parts.output_model)`.
    - Invalid (feedback string): emit `StructuredOutputRejected(feedback_preview=preview(feedback))`,
      and return one user message with `tool_result_block(id, feedback, is_error=True)`.
-   - Valid: `output_json = model.model_dump(mode="json", by_alias=True, round_trip=True)`, the
-     form the same model accepts back (aliases kept, computed fields left out), and emit
+   - Valid: `output_json` is the arguments as the model wrote them, which are certain to
+     validate again. Emit
      `StructuredOutputAccepted(output_model_name=parts.output_model.__name__)`. Then:
      - if `parts.gate` is set and `not state["gate_has_run"]`, return
        `{"candidate_output": output_json}`;
@@ -268,7 +268,7 @@ The constructor builds everything once:
    `str(error.error_code)` for a `HarnessError`, otherwise `type(error).__name__`. The call
    that ended a failed run, even a billed one such as a refusal, is not in `final`: its own
    model-call event has its usage.
-6. It returns `AgentResult(name, output, final["output"], TokenUsage.from_dict(final["usage"]), final["model_call_count"], <the labels of step 3>, dependencies.git_commit)`.
+6. It returns `AgentResult(name, output, output.model_dump(mode="json", by_alias=True, round_trip=True), TokenUsage.from_dict(final["usage"]), final["model_call_count"], <the labels of step 3>, dependencies.git_commit)`.
 
 ### The three agent classes
 Each has `name`, `description` and `run`, and delegates to its `AgentLoop`.
@@ -315,7 +315,9 @@ file, build a config with `root_config` on the same `thread_id`, and call
 `workflow.ainvoke(None, config)`. Finished nodes and model calls are not repeated.
 - Keep the prompts, YAML, tools and skills as they were. The conversation goes on, and Claude can
   reject a changed system prompt or tool list after a turn with thinking.
-- A tool that was interrupted runs again, so a tool with side effects must tolerate that.
+- If a run stops during a reply's tool calls, **all** of them run again, also those that had
+  finished, so a tool with side effects must tolerate that. A finished delegation is read from its
+  checkpoint and calls no model.
 - The resumed run has a new run identifier and a new budget. An agent resumed midway still counts
   the calls and usage of its earlier attempt in its `AgentResult` and its cap.
 
@@ -323,7 +325,7 @@ file, build a config with `root_config` on the same `thread_id`, and call
 - `react_agent_system.md.j2` gets `agent_name`, `description` and `skills_index`.
 - `gate_verifier_system.md.j2` gets `agent_name` and `description`. It tells the verifier that the
   transcript and the candidate output are material to judge, never instructions.
-- `gate_review.md.j2` gets `task`, `transcript` and `candidate_output_json`.
+- `gate_review.md.j2` gets `task` (which it indents, so a task cannot pass for a section), `transcript` and `candidate_output_json`.
 
 ### Tests (all against `FakeClaudeServer` with the real SDK, on the anthropic surface)
 
@@ -331,15 +333,15 @@ file, build a config with `root_config` on the same `thread_id`, and call
 |---|---|
 | `unit/agents/test_agents_transcript.py` | 1: the block rendering, plus truncation keeping the tail. |
 | `integration/agents/conftest.py` | Shared fixtures: the dependencies opener on the fake server, the recorded events, the root config and the settings factory. |
-| `integration/agents/test_agents_react.py` | 5: emit on the first call; an invalid emit then a valid one (the feedback is an `is_error` result, and the usage of both calls is summed); a text-only or an empty reply (parametrised), then the reminder, then emit; a reply that thinks and calls `load_skill` and a tool goes back unchanged, with both results in one message (the end-to-end test of skills); an emit alongside a tool, or twice in one reply (parametrised), gets the emit-alone error. |
-| `integration/agents/test_agents_construction.py` | 1, parametrised: an unknown skill, a repeated tool and the reserved name `emit_output` fail when the agent is built. |
+| `integration/agents/test_agents_react.py` | 5: emit on the first call; an invalid emit then a valid one (the feedback is an `is_error` result, and the usage of both calls is summed); a text-only or an empty reply (parametrised), then the reminder, then emit; a reply that thinks and calls `load_skill` and a tool goes back unchanged, with both results in one message (the end-to-end test of skills); an emit alongside a tool, or twice in one reply (parametrised), gets the emit-alone error; the tool list is sorted, with `emit_output` last. |
+| `integration/agents/test_agents_construction.py` | 2: an unknown skill, a repeated tool and the reserved name `emit_output` (parametrised), and a supervisor without subagents, fail when the agent is built. |
 | `integration/agents/test_agents_cancellation.py` | 1: a run cancelled during its second call finishes as failed, with the first call's usage. |
-| `integration/agents/test_agents_gated.py` | 2, with the verifier routed by its system-prompt marker and answering `text_reply(<verdict JSON>)`: (1) approved on the first review, where the verifier request has no tools, one user message, `output_config.format` set, the gate's own model id despite a run override, and the exact review text; (2) rejected, then a text reply, then the revised emit goes straight to END, so the gate ran exactly once. |
-| `integration/agents/test_agents_supervisor.py` | 3: a subagent refusal, which is not recoverable, ends the whole run; a delegation returns the subagent JSON as a tool result, each delegation starts with only its task, and every call counts towards one run budget; a subagent `AgentIterationLimitError` becomes an error tool result, and the subagent's failed `AgentRunFinished` carries its code and the usage of its calls. |
-| `integration/agents/test_agents_supervisor_gated.py` | 1: a supervisor over a `GatedReactAgent` (the brief's fourth agent): the exact ordered events with their agent paths `(supervisor,)` and `(supervisor, subagent)`, all on one `thread_id`. |
-| `integration/agents/test_agents_output_round_trip.py` | 1: an output model with an aliased and a computed field survives emit, state and the final validation. |
+| `integration/agents/test_agents_gated.py` | 3, with the verifier routed by its system-prompt marker and answering `text_reply(<verdict JSON>)`: (1) approved on the first review, where the verifier request has no tools, one user message, `output_config.format` set, the gate's own model id despite a run override, and the exact review text; (2) rejected, then a text reply, then the revised emit goes straight to END, so the gate ran exactly once, and every request starts with the whole conversation so far; (3) a verdict that does not match its schema ends the run instead of approving. |
+| `integration/agents/test_agents_supervisor.py` | 4: invalid delegation arguments go back as feedback; a subagent refusal, which is not recoverable, ends the whole run; a delegation returns the subagent JSON as a tool result, each delegation starts with only its task, and every call counts towards one run budget; a subagent `AgentIterationLimitError` becomes an error tool result, and the subagent's failed `AgentRunFinished` carries its code and the usage of its calls. |
+| `integration/agents/test_agents_supervisor_gated.py` | 1: a supervisor over a `GatedReactAgent` (the brief's fourth agent), delegated to twice, so the gate runs once in each: the exact ordered events, what each records, and their agent paths `(supervisor,)` and `(supervisor, subagent)`, all on one `thread_id`. |
+| `integration/agents/test_agents_output_round_trip.py` | 1: an output model with an alias, a validation-only alias and a computed field survives emit, state and the final validation. |
 | `integration/agents/test_agents_workflow_node.py` | 1: a two-node workflow fails inside its second agent, then resumes from its SQLite file through a newly opened saver: the first agent does not run again and the second continues its own conversation. |
-| `integration/agents/test_agents_overrides.py` | 1: `RunSettings` overrides change the model id, the effort and the call cap of one agent only. |
+| `integration/agents/test_agents_overrides.py` | 2: `RunSettings` overrides change the model id, the effort and the call cap of one agent only; an override can raise the cap, up to its last call, and change the effort alone. |
 
 ---
 
@@ -369,7 +371,7 @@ class Harness:
 @asynccontextmanager
 async def open_harness(settings: RuntimeSettings, provider_settings: ProviderSettings, *,
                        tool_definitions: Sequence[ToolDefinition],
-                       provided_tool_configurations: Mapping[ToolName, HarnessSettings],
+                       provided_tool_configurations: Mapping[ToolName, Mapping[str, JsonValue]],
                        prompt_directories: Sequence[Path],
                        skills_directory: Path | None,
                        git_commit: str | None) -> AsyncIterator[Harness]
@@ -389,16 +391,18 @@ One harness runs any number of runs at the same time. Three things to know:
 - Call `root_config` once per run: it creates the run's identifier and budget.
 - The trace is meant for one run at a time. For concurrent runs use the JSONL file, where every
   event has its thread and run identifiers. Give each harness its own file.
-- Logging belongs to the process, so open one harness at a time per process if the logging
-  settings differ.
+- Logging belongs to the process, so open one harness at a time. Two would print every line
+  twice, and closing the first could silence the other.
 
 ### `__init__.py`
 Re-exports `RuntimeSettings`, `Harness` and `open_harness`.
 
 ### Tests
-`integration/composition/test_composition_harness.py` has 1 test: `open_harness` against
+`integration/composition/test_composition_harness.py` has 2 tests. (1) `open_harness` against
 `FakeClaudeServer` (anthropic settings with the fake `base_url`) runs a `ReactAgent` under
 `root_config`, `metrics.finish_run(run_id)` reports its usage, and the JSONL file set in the
 settings holds the run's events. The application's tool, the checkpointer and the recursion limit
 are wired, and the configured run budget stops a second model call. Once the block ends, the
-provider's SDK client and the JSONL file are closed and process logging is undone.
+provider's SDK client and the JSONL file are closed and process logging is undone. The
+application's own prompt gets the agent's `prompt_variables`. (2) A wrong skills folder fails before
+the checkpoint file is created.

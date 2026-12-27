@@ -2,18 +2,15 @@
 
 Contract under test
 -------------------
-The brief's fourth agent type, end to end. The supervisor
-delegates once, the subagent's output passes its gate, and the supervisor emits. The
-test checks the exact order of the run's events (``agent_loop.py``, ``model_node.py``,
-``tools_node.py``, ``gate_node.py`` and the executor), each with the path of the agent it
-belongs to, and that they all share one ``thread_id``.
+The brief's fourth agent type, end to end. The supervisor delegates twice, the subagent's
+output passes its gate each time (once per invocation, not once per agent), and the
+supervisor emits. The test checks the exact order of the run's events, each with the path of
+the agent it belongs to, what they record, and that they all share one ``thread_id``.
 """
 
 import json
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
-
-from langchain_core.runnables import RunnableConfig
 
 from base_harness.agents import (
     AgentDependencies,
@@ -24,7 +21,13 @@ from base_harness.agents import (
 )
 from base_harness.config import HarnessDataModel
 from base_harness.models import ModelSettings
-from base_harness.observability import HarnessEvent
+from base_harness.observability import (
+    AgentRunFinished,
+    AgentRunStarted,
+    GateVerdictIssued,
+    HarnessEvent,
+)
+from base_harness.runtime import RunBudgetSettings, RunSettings, build_root_runnable_config
 from base_harness.testing import (
     FakeClaudeServer,
     RoutedPolicy,
@@ -33,7 +36,7 @@ from base_harness.testing import (
     text_reply,
     tool_use_reply,
 )
-from base_harness.types import PromptName
+from base_harness.types import PromptName, ThreadId, TokenUsage
 
 type DependenciesOpener = Callable[..., AbstractAsyncContextManager[AgentDependencies]]
 type SettingsFactory = Callable[..., AgentSettings]
@@ -46,6 +49,21 @@ GATE_SETTINGS = GateSettings(
 SUPERVISOR = ("supervisor",)
 RESEARCHER = ("supervisor", "researcher")
 
+DELEGATION_EVENTS = [
+    ("ModelCallStarted", SUPERVISOR),
+    ("ModelCallCompleted", SUPERVISOR),
+    ("ToolCallStarted", SUPERVISOR),
+    ("AgentRunStarted", RESEARCHER),
+    ("ModelCallStarted", RESEARCHER),
+    ("ModelCallCompleted", RESEARCHER),
+    ("StructuredOutputAccepted", RESEARCHER),
+    ("ModelCallStarted", RESEARCHER),
+    ("ModelCallCompleted", RESEARCHER),
+    ("GateVerdictIssued", RESEARCHER),
+    ("AgentRunFinished", RESEARCHER),
+    ("ToolCallCompleted", SUPERVISOR),
+]
+
 
 class Answer(HarnessDataModel):
     total: int
@@ -53,18 +71,26 @@ class Answer(HarnessDataModel):
 
 async def test_a_gated_subagent_runs_inside_the_supervisor_with_ordered_events(
     open_agent_dependencies: DependenciesOpener,
-    root_config: RunnableConfig,
     agent_settings: SettingsFactory,
     recorded_events: list[HarnessEvent],
 ) -> None:
     emit = {"total": 3}
-    delegate = tool_use_reply("delegate_to_researcher", {"task": "Count the apples."})
+    config = build_root_runnable_config(
+        thread_id=ThreadId("thread-1"),
+        run_settings=RunSettings(run_label="nightly", tags=("apples",)),
+        budget_settings=RunBudgetSettings(),
+        recursion_limit=100,
+    )
+    delegations = [
+        tool_use_reply("delegate_to_researcher", {"task": task})
+        for task in ("Count the apples.", "Count them again.")
+    ]
     verdict = text_reply(json.dumps({"approved": True, "feedback": ""}))
     policy = RoutedPolicy(
         {
-            "strict reviewer": ScriptedPolicy([verdict]),
-            "You are researcher.": ScriptedPolicy([emit_output_reply(emit)]),
-            "You are supervisor.": ScriptedPolicy([delegate, emit_output_reply(emit)]),
+            "strict reviewer": ScriptedPolicy([verdict, verdict]),
+            "You are researcher.": ScriptedPolicy([emit_output_reply(emit)] * 2),
+            "You are supervisor.": ScriptedPolicy([*delegations, emit_output_reply(emit)]),
         }
     )
 
@@ -82,27 +108,29 @@ async def test_a_gated_subagent_runs_inside_the_supervisor_with_ordered_events(
                 output_model=Answer,
                 dependencies=dependencies,
             )
-            result = await supervisor.run("How many apples are there?", root_config)
+            result = await supervisor.run("How many apples are there?", config)
 
     server.journal.assert_no_failures()
     assert result.output == Answer(total=3)
     assert {event.scope.thread_id for event in recorded_events} == {"thread-1"}
     assert [(type(event).__name__, event.scope.agent_path) for event in recorded_events] == [
         ("AgentRunStarted", SUPERVISOR),
-        ("ModelCallStarted", SUPERVISOR),
-        ("ModelCallCompleted", SUPERVISOR),
-        ("ToolCallStarted", SUPERVISOR),
-        ("AgentRunStarted", RESEARCHER),
-        ("ModelCallStarted", RESEARCHER),
-        ("ModelCallCompleted", RESEARCHER),
-        ("StructuredOutputAccepted", RESEARCHER),
-        ("ModelCallStarted", RESEARCHER),
-        ("ModelCallCompleted", RESEARCHER),
-        ("GateVerdictIssued", RESEARCHER),
-        ("AgentRunFinished", RESEARCHER),
-        ("ToolCallCompleted", SUPERVISOR),
+        *DELEGATION_EVENTS,
+        *DELEGATION_EVENTS,
         ("ModelCallStarted", SUPERVISOR),
         ("ModelCallCompleted", SUPERVISOR),
         ("StructuredOutputAccepted", SUPERVISOR),
         ("AgentRunFinished", SUPERVISOR),
     ]
+
+    # ---- What the events record ----
+    started = [event for event in recorded_events if isinstance(event, AgentRunStarted)]
+    assert [event.agent_kind for event in started] == ["supervisor", "gated_react", "gated_react"]
+    assert started[0].task_preview == "How many apples are there?"
+    assert (started[0].run_label, started[0].run_tags) == ("nightly", ("apples",))
+    verdicts = [event for event in recorded_events if isinstance(event, GateVerdictIssued)]
+    assert [event.approved for event in verdicts] == [True, True]
+    finished = recorded_events[-1]
+    assert isinstance(finished, AgentRunFinished)
+    assert (finished.outcome, finished.model_call_count) == ("succeeded", 3)
+    assert finished.usage == TokenUsage(input_tokens=30, output_tokens=15)

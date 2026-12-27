@@ -192,7 +192,7 @@ class AgentLoop[OutputT: BaseModel]:
         return AgentResult(
             agent_name,
             output,
-            cast(dict[str, object], final["output"]),
+            output.model_dump(mode="json", by_alias=True, round_trip=True),
             usage,
             final["model_call_count"],
             self._prompt_version_labels,

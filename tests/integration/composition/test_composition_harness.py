@@ -7,7 +7,9 @@ Against ``FakeClaudeServer``, ``open_harness`` yields a ``Harness`` whose
 reaches every configured sink: ``metrics.finish_run`` reports the run's usage, and the
 JSONL file holds its events. The application's tool is bound, the configured checkpointer is
 open, and ``root_config`` applies the configured recursion limit and run budget. Closing the
-harness closes the provider's SDK client and the JSONL file, and undoes its logging.
+harness closes the provider's SDK client and the JSONL file, and undoes its logging. The
+application's own prompt is found and gets the agent's ``prompt_variables``. A wrong folder
+fails before the checkpoint file is created.
 """
 
 import json
@@ -53,6 +55,11 @@ HELLO_TOOL = ToolDefinition(ToolName("hello"), "Say hello.", NoArguments, NoConf
 
 async def test_an_opened_harness_runs_an_agent_and_feeds_every_sink(tmp_path: Path) -> None:
     event_path = tmp_path / "events.jsonl"
+    prompt_directory = tmp_path / "prompts"
+    prompt_directory.mkdir()
+    (prompt_directory / "counter_system.md.j2").write_text(
+        "You are {{ agent_name }}. {{ tone }}", encoding="utf-8"
+    )
     handlers_before = list(logging.getLogger().handlers)
     settings = RuntimeSettings(
         observability=ObservabilitySettings(jsonl_event_path=event_path),
@@ -64,7 +71,8 @@ async def test_an_opened_harness_runs_an_agent_and_feeds_every_sink(tmp_path: Pa
         name="counter",
         description="Counts apples.",
         model=ModelSettings(model_identifier="claude-opus-5-5"),
-        system_prompt=PromptName("react_agent_system"),
+        system_prompt=PromptName("counter_system"),
+        prompt_variables={"tone": "Be brief."},
         tools=(ToolBindingSettings(name="hello"),),
     )
 
@@ -77,7 +85,7 @@ async def test_an_opened_harness_runs_an_agent_and_feeds_every_sink(tmp_path: Pa
             provider_settings,
             tool_definitions=[HELLO_TOOL],
             provided_tool_configurations={},
-            prompt_directories=(),
+            prompt_directories=[prompt_directory],
             skills_directory=None,
             git_commit="abc123",
         ) as harness:
@@ -94,6 +102,7 @@ async def test_an_opened_harness_runs_an_agent_and_feeds_every_sink(tmp_path: Pa
                 await agent.run("Count them again.", config)
 
     server.journal.assert_no_failures()
+    assert server.journal.requests[0].system_text == "You are counter. Be brief."
     assert server.journal.requests[0].tool_names == ("hello", "emit_output")
     assert isinstance(checkpointer, InMemorySaver)
     assert config["recursion_limit"] == 7
@@ -111,3 +120,25 @@ async def test_an_opened_harness_runs_an_agent_and_feeds_every_sink(tmp_path: Pa
     assert client.is_closed()
     assert logging.getLogger().handlers == handlers_before
     event_path.unlink()  # Windows refuses to delete a file that is still open
+
+
+async def test_a_wrong_folder_fails_before_the_checkpoint_file_is_created(tmp_path: Path) -> None:
+    sqlite_path = tmp_path / "checkpoints" / "runs.sqlite"
+    settings = RuntimeSettings(
+        checkpointer=CheckpointerSettings(kind=CheckpointerKind.SQLITE, sqlite_path=sqlite_path),
+        run_budget=RunBudgetSettings(),
+    )
+
+    with pytest.raises(FileNotFoundError):
+        async with open_harness(
+            settings,
+            AnthropicProviderSettings(kind="anthropic"),
+            tool_definitions=(),
+            provided_tool_configurations={},
+            prompt_directories=(),
+            skills_directory=tmp_path / "missing",
+            git_commit=None,
+        ):
+            pass
+
+    assert not sqlite_path.parent.exists()

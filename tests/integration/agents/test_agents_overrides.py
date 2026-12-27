@@ -6,7 +6,9 @@ after the other under one root config (one run context and one budget, as in a w
 whose ``RunSettings`` override ``reporter`` only. Against ``FakeClaudeServer`` (anthropic
 surface, so the wire id is the neutral id) each agent first replies with text:
 ``planner`` keeps its configured model and cap and goes on to emit, while ``reporter``
-sends the overriding model and effort and stops at its cap of one call.
+sends the overriding model and effort and stops at its cap of one call. An override can also
+raise a cap: the agent then reaches its last call, inside the recursion limit
+(``graph_builder.py``).
 """
 
 from collections.abc import Callable
@@ -66,3 +68,28 @@ async def test_run_overrides_change_one_agent_only(
     assert "output_config" not in planner_request.body
     assert reporter_request.model_identifier == "claude-sonnet-5-5"
     assert reporter_request.body["output_config"] == {"effort": "low"}
+
+
+async def test_an_override_can_raise_the_cap_and_change_only_the_effort(
+    open_agent_dependencies: DependenciesOpener,
+    agent_settings: SettingsFactory,
+) -> None:
+    overrides = AgentRuntimeOverrides(effort=EffortLevel.LOW, max_model_calls=10)
+    config = build_root_runnable_config(
+        thread_id=ThreadId("thread-1"),
+        run_settings=RunSettings(default_overrides=overrides),
+        budget_settings=RunBudgetSettings(),
+        recursion_limit=100,
+    )
+    replies = [text_reply("Counting.")] * 9 + [emit_output_reply({"total": 3})]
+
+    with FakeClaudeServer(ScriptedPolicy(replies)) as server:
+        async with open_agent_dependencies(server) as dependencies:
+            settings = agent_settings("counter", max_model_calls=1)
+            agent = ReactAgent(settings, output_model=Answer, dependencies=dependencies)
+            result = await agent.run("Count the apples.", config)
+
+    server.journal.assert_no_failures()
+    assert result.model_call_count == 10
+    assert server.journal.requests[0].model_identifier == "claude-opus-5-5"
+    assert server.journal.requests[0].body["output_config"] == {"effort": "low"}

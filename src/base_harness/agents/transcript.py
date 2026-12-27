@@ -16,8 +16,8 @@ Public name:
     results always hold string content);
   - ``thinking`` and ``redacted_thinking`` blocks are skipped.
   When the result is longer than ``max_characters``, it keeps the **last**
-  ``max_characters`` characters, prefixed with the line
-  ``[earlier transcript truncated]``.
+  ``max_characters`` characters, after the line
+  ``[earlier transcript truncated]`` and indented like the entry it cuts into.
 
 Inputs: the graph state's messages, plain block dicts of the kinds in
 ``ContentBlockParameter`` (the only blocks the library builds or reads).
@@ -31,9 +31,9 @@ from typing import Final, cast
 
 from base_harness.types import ContentBlockParameter, ConversationMessage
 
-_TRUNCATION_PREFIX: Final = "[earlier transcript truncated]\n"
-
 _CONTINUATION: Final = "\n    "
+
+_TRUNCATION_PREFIX: Final = "[earlier transcript truncated]" + _CONTINUATION
 
 # ---- Transcript ----
 

@@ -64,5 +64,5 @@ def test_blocks_render_as_lines_and_truncation_keeps_the_tail() -> None:
     assert render_transcript(MESSAGES, max_characters=1000) == expected
     assert render_transcript(MESSAGES, max_characters=len(expected)) == expected
     assert render_transcript(MESSAGES, max_characters=30) == (
-        "[earlier transcript truncated]\n" + expected[-30:]
+        "[earlier transcript truncated]\n    " + expected[-30:]
     )

@@ -5,6 +5,7 @@ Contract under test (``agent_loop.py``, the constructor)
 - A skill that no skills directory holds raises ``SkillNotFoundError``.
 - The same tool bound twice raises ``DuplicateToolError``, and so does a registered tool that
   takes the reserved name ``emit_output``.
+- A supervisor without subagents raises ``ConfigurationError``.
 
 The fake server's empty script proves that no request is sent.
 """
@@ -15,9 +16,14 @@ from typing import Any
 
 import pytest
 
-from base_harness.agents import AgentDependencies, AgentSettings, ReactAgent
+from base_harness.agents import AgentDependencies, AgentSettings, ReactAgent, SupervisorAgent
 from base_harness.config import HarnessDataModel
-from base_harness.errors import DuplicateToolError, HarnessError, SkillNotFoundError
+from base_harness.errors import (
+    ConfigurationError,
+    DuplicateToolError,
+    HarnessError,
+    SkillNotFoundError,
+)
 from base_harness.testing import FakeClaudeServer, ScriptedPolicy
 from base_harness.tools import NoConfiguration, ToolBindingSettings, ToolDefinition
 from base_harness.types import ToolName
@@ -63,6 +69,20 @@ async def test_a_wrong_agent_configuration_fails_when_the_agent_is_built(
             with pytest.raises(error_type):
                 ReactAgent(
                     agent_settings("counter", **fields),
+                    output_model=Text,
+                    dependencies=dependencies,
+                )
+
+
+async def test_a_supervisor_needs_a_subagent(
+    open_agent_dependencies: DependenciesOpener, agent_settings: SettingsFactory
+) -> None:
+    with FakeClaudeServer(ScriptedPolicy([])) as server:
+        async with open_agent_dependencies(server) as dependencies:
+            with pytest.raises(ConfigurationError, match="at least one subagent"):
+                SupervisorAgent(
+                    agent_settings("supervisor"),
+                    subagents=[],
                     output_model=Text,
                     dependencies=dependencies,
                 )

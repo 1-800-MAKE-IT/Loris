@@ -9,6 +9,7 @@ Each agent's requests are routed by its system-prompt marker:
    tool result, the supervisor still ends with its own validated output, and the
    subagent's failed ``AgentRunFinished`` carries the error code;
 3. a subagent error the model cannot recover from (a refusal) ends the whole run.
+4. invalid delegation arguments go back to the supervisor as feedback.
 """
 
 from collections.abc import Callable, Sequence
@@ -172,3 +173,24 @@ async def test_an_unrecoverable_subagent_error_ends_the_whole_run(
             [tool_use_reply("delegate_to_researcher", {"task": SUBTASK})],
             [refusal_reply()],
         )
+
+
+async def test_invalid_delegation_arguments_go_back_as_feedback(
+    open_agent_dependencies: DependenciesOpener,
+    root_config: RunnableConfig,
+    agent_settings: SettingsFactory,
+) -> None:
+    _, journal = await run_supervisor(
+        open_agent_dependencies,
+        root_config,
+        agent_settings,
+        [
+            tool_use_reply("delegate_to_researcher", {"task": ""}),
+            emit_output_reply({"total": 0}),
+        ],
+        [],
+    )
+
+    [feedback] = journal.requests[-1].last_tool_results
+    assert feedback["is_error"] is True
+    assert "- task: " in str(feedback["content"])

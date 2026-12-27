@@ -22,8 +22,8 @@ message:
    - Invalid: emits ``StructuredOutputRejected`` and returns one user message with
      ``tool_result_block(id, feedback, is_error=True)`` (self-healing).
    - Valid: emits ``StructuredOutputAccepted``; with a gate that has not run it returns
-     ``{"candidate_output": output_json}``; otherwise it returns the ``ACCEPTED_TEXT``
-     result message and ``"output": output_json``.
+     ``{"candidate_output": <the arguments>}``; otherwise it returns the ``ACCEPTED_TEXT``
+     result message and the arguments as ``"output"``.
 4. Otherwise: every call runs with ``execute_tool_calls``, and ONE user message holds
    the results.
 
@@ -117,8 +117,8 @@ def build_tools_node(
                 return {"messages": [user_tool_results_message([feedback_block])]}
 
             # ---- 3b. Valid: to the gate, or the final output ----
-            # Dumped in the form the same model accepts back: AgentLoop validates it again.
-            output_json = validated.model_dump(mode="json", by_alias=True, round_trip=True)
+            # Kept as the model wrote it, which is certain to validate again in AgentLoop.
+            output_json = dict(emit_call.arguments)
             events.emit(
                 StructuredOutputAccepted(
                     scope=scope,
