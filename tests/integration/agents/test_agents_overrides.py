@@ -91,5 +91,6 @@ async def test_an_override_can_raise_the_cap_and_change_only_the_effort(
 
     server.journal.assert_no_failures()
     assert result.model_call_count == 10
+    assert len(server.journal.requests[-1].messages) == 19  # the whole history, never a window
     assert server.journal.requests[0].model_identifier == "claude-opus-5-5"
     assert server.journal.requests[0].body["output_config"] == {"effort": "low"}
