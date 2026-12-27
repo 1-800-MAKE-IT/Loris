@@ -160,4 +160,5 @@ Re-export exactly: `PromptCachingSettings`, `ModelSettings`, `ModelRequest`,
   2. `max_tokens` raises too, and flat cache writes land in the configured TTL's field;
   3. an API key with a trailing newline never appears in the formatted traceback;
   4. a reached cap, and a cost cap with an unpriced model, send nothing and emit nothing;
-  5. an exception no rule names propagates raw, without `ModelCallFailed`.
+  5. a stream without any message raises `ModelResponseInvalidError` after `ModelCallFailed`;
+  6. an exception no rule names propagates raw, without `ModelCallFailed`.

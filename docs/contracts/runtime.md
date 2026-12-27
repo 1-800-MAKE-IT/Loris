@@ -48,7 +48,7 @@ class RunBudgetLedger:
 ```
 - `reserve_model_call` first checks the price, so no unpriced call is ever paid for.
   When `is_priced` is false and `max_estimated_cost` is set, it raises
-  `ConfigurationError("No price for this model, so the cost cap cannot be enforced.", hint="Add the model's price to the provider settings.")`.
+  `ConfigurationError("No price for this model, so the cost cap cannot be enforced.", hint="Add the price of every model of the run to provider.model_prices.")`.
 - It then raises `ModelBudgetExceededError` when any cap is **already
   reached**. The checks are, in this order:
   1. `model_call_count >= max_model_calls`;
@@ -60,7 +60,7 @@ class RunBudgetLedger:
   - The error's message is `f"The run budget cap {cap_name} ({limit}) is reached."`,
     its details are `{"cap": <field name>, "limit": <limit>}`, and its hint is the
     class default (core.md): `"Raise the run budget in the runtime settings, or simplify the task."`.
-  - Otherwise it increments the call count.
+- Otherwise it increments the call count.
 - `record_usage` adds the usage, and the cost when it is not `None`. It raises nothing.
 - No lock: one ledger lives in one event loop, and nothing awaits between a check and
   its update. The docstring says so.
@@ -137,7 +137,7 @@ Re-exports exactly: `AgentRuntimeOverrides`, `RunSettings`, `RunBudgetSettings`,
   `sqlite` and refused for the other kinds; a relative path is relative to the current directory.
 - `checkpointer_factory.py`: `open_checkpointer(settings)`, an async context manager that yields
   `None`, an `InMemorySaver` or an `AsyncSqliteSaver`. For SQLite it creates the parent folder and
-  closes the connection at the end. A bad path raises the library's own exception. LangGraph can
+  closes the connection at the end. A bad path raises the raw `OSError` or `sqlite3` error. LangGraph can
   rebuild Python objects from a checkpoint file, so open only files this application wrote.
 
 The package re-exports `CheckpointerKind`, `CheckpointerSettings` and `open_checkpointer`.

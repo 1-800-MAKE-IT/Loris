@@ -21,7 +21,9 @@ Public name:
      ``RequestTimeoutError`` (408) -> ``ModelConnectionError``;
   8. any other ``APIStatusError`` (for example 402, 409, 412, 499) -> the area base
      ``ModelError``: an unclassified API error, not an invalid response;
-  9. anything else -> ``None``, and the caller re-raises the original.
+  9. ``AssertionError``, the SDK's only sign of a reply without any message (an empty
+     stream, or a web page from a proxy) -> ``ModelResponseInvalidError``;
+  10. anything else -> ``None``, and the caller re-raises the original.
   Rules 2-8 build the error with the message ``f"{provider.provider_name}: {error}"``,
   the class's default hint and the details ``{"provider_name": provider.provider_name}``.
 
@@ -64,6 +66,7 @@ from base_harness.errors import (
     ModelOverloadedError,
     ModelRateLimitError,
     ModelRequestInvalidError,
+    ModelResponseInvalidError,
 )
 from base_harness.providers import ModelProvider
 
@@ -112,7 +115,14 @@ def translate_model_error(error: Exception, provider: ModelProvider) -> HarnessE
     if isinstance(error, APIStatusError) and error.status_code < HTTPStatus.BAD_REQUEST:
         harness_error_type = ModelOverloadedError
 
-    # ---- 9. Not a model error: the caller re-raises the original ----
+    # ---- 9. The SDK asserts that a message arrived ----
+    if isinstance(error, AssertionError):
+        return ModelResponseInvalidError(
+            f"{provider.provider_name}: the reply held no message.",
+            details={"provider_name": provider.provider_name},
+        )
+
+    # ---- 10. Not a model error: the caller re-raises the original ----
     if harness_error_type is None:
         return None
 

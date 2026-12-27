@@ -20,8 +20,8 @@ Public names (all ``HarnessError`` subclasses; each sets only ``error_code``,
   model.
 - ``ModelContextWindowExceededError``: ``stop_reason == "model_context_window_exceeded"``.
   v1 has no automatic context management (no summarising or trimming of history).
-- ``ModelBudgetExceededError``: the next call would exceed the run budget (model calls,
-  input or output tokens, or estimated cost).
+- ``ModelBudgetExceededError``: a cap of the run budget is reached (model calls, input or
+  output tokens, or estimated cost), so the next call is refused.
 - ``ModelResponseInvalidError``: a response (or usage data) the library cannot use, for
   example a reply cut off before its stop reason or a negative token count.
 
@@ -136,7 +136,7 @@ class ModelContextWindowExceededError(ModelError):
 
 
 class ModelBudgetExceededError(ModelError):
-    """The next model call would exceed the run budget (calls, tokens or estimated cost)."""
+    """A cap of the run budget is reached, so the next model call is refused."""
 
     error_code = ErrorCode.MODEL_BUDGET_EXCEEDED
     default_hint = "Raise the run budget in the runtime settings, or simplify the task."

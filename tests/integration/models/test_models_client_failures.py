@@ -8,6 +8,7 @@ Contract under test (``models/model_client.py``), against ``FakeClaudeServer``:
   ``ModelConnectionError``, and the key never appears in the formatted traceback;
 - a refused reservation (a reached cap, or a cost cap with an unpriced model) sends no
   request and emits no event;
+- a stream without any message raises ``ModelResponseInvalidError`` after ``ModelCallFailed``;
 - an exception no rule names is a bug: it propagates raw, without ``ModelCallFailed``.
 The successes and rate limits are in ``test_models_client.py``.
 """
@@ -39,6 +40,7 @@ from base_harness.observability import (
     EventScope,
     HarnessEvent,
     ModelCallCompleted,
+    ModelCallFailed,
     ModelCallStarted,
 )
 from base_harness.providers import AnthropicProviderSettings, build_model_provider
@@ -50,6 +52,7 @@ from base_harness.testing import (
     SimulatedResponse,
     max_tokens_reply,
     refusal_reply,
+    text_reply,
 )
 from base_harness.testing.simulated_responses import DEFAULT_USAGE
 from base_harness.types import AgentName, RunIdentifier, ThreadId, TokenUsage, user_text_message
@@ -169,6 +172,18 @@ async def test_a_refused_reservation_sends_and_emits_nothing(
     _, request_count, events = await failed_call(error_type, ledger=ledger)
 
     assert (request_count, events) == (0, [])
+
+
+async def test_a_reply_without_a_message_is_invalid(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "base_harness.testing.request_handler.server_sent_events",
+        lambda *_, **__: b"",
+    )
+
+    error, _, events = await failed_call(ModelResponseInvalidError, replies=[text_reply("Lost.")])
+
+    assert error.message == "anthropic: the reply held no message."
+    assert [type(event) for event in events] == [ModelCallStarted, ModelCallFailed]
 
 
 async def test_an_unknown_exception_propagates_raw(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -10,6 +10,8 @@ Public names:
   - ``max_output_tokens: int | None`` (at least 1);
   - ``max_estimated_cost: float | None`` (greater than 0; estimated with the injected
     provider's price table).
+  A call is refused once a cap is reached. What a call uses is known only afterwards, so
+  the last call can pass a token or cost cap.
 
 Inputs and outputs: it is runtime configuration (``RuntimeSettings.run_budget`` in
 ``composition``). ``build_root_runnable_config`` gives each run a fresh
@@ -37,20 +39,20 @@ class RunBudgetSettings(HarnessSettings):
     max_model_calls: int | None = Field(
         default=None,
         ge=1,
-        description="Most model calls per run; None means no cap.",
+        description="Model calls per run; None means no cap.",
     )
     max_input_tokens: int | None = Field(
         default=None,
         ge=1,
-        description="Most total input tokens per run, cache included; None means no cap.",
+        description="Stop once a run has used this much input, cache included; None: no cap.",
     )
     max_output_tokens: int | None = Field(
         default=None,
         ge=1,
-        description="Most output tokens per run; None means no cap.",
+        description="Stop once a run has used this many output tokens; None: no cap.",
     )
     max_estimated_cost: float | None = Field(
         default=None,
         gt=0,
-        description="Most estimated cost per run, from the provider's prices; None means no cap.",
+        description="Stop once a run's estimated cost reaches this; None: no cap.",
     )

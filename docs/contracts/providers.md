@@ -50,8 +50,8 @@ Price ids are unique; `max_retries` lies between 0 and 10.
 `AnthropicProvider(settings)` builds `AsyncAnthropic` in its constructor from `base_url`, the
 timeouts and `max_retries`.
 - `provider_name` is `"anthropic"`; `native_model_identifier` is the identity.
-- No usable credentials raise `ModelAuthenticationError` at once, with a hint that names
-  `ANTHROPIC_API_KEY`. `translate_provider_error` returns `None`.
+- No credentials, or a profile the SDK cannot use, raise `ModelAuthenticationError` at once, with
+  the SDK's reason and a hint that names `ANTHROPIC_API_KEY`. `translate_provider_error` returns `None`.
 
 ### `bedrock_provider.py`
 `BedrockProvider(settings)` builds `AsyncAnthropicBedrockMantle` (`endpoint: mantle`) or

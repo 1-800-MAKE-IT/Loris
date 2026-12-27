@@ -8,8 +8,9 @@ Contract
   ``AsyncAnthropic(base_url=settings.base_url, timeout=settings.timeouts.client_timeout(),
   max_retries=settings.max_retries)``. A ``base_url`` of ``None`` is passed as is, so
   the SDK resolves its own endpoint. The SDK resolves credentials (an API key, an auth
-  token, a profile or federation); this code never reads or handles a key. When it
-  finds none, its ``CredentialsError`` becomes ``ModelAuthenticationError``.
+  token, a profile or federation); this code never handles a key. When it finds none,
+  or a profile it cannot use (``CredentialsError``), ``ModelAuthenticationError`` is
+  raised at once: left alone, the SDK would fail with a ``TypeError`` on the first call.
 - ``messages`` is the client's ``AsyncMessages``.
 - ``native_model_identifier`` is the identity: the Anthropic API takes neutral ids.
 - ``translate_provider_error`` always returns ``None``: a request raises only SDK
@@ -31,6 +32,8 @@ from base_harness.providers.model_pricing import PriceTable
 from base_harness.providers.provider_settings import AnthropicProviderSettings
 from base_harness.types import ModelIdentifier
 
+CREDENTIALS_HINT = "Set ANTHROPIC_API_KEY in the environment, or run `ant auth login`."
+
 
 class AnthropicProvider:
     """Claude through the Anthropic API; the ``AsyncAnthropic`` client is built here."""
@@ -47,11 +50,20 @@ class AnthropicProvider:
                 max_retries=settings.max_retries,
             )
         except CredentialsError as error:
-            raise ModelAuthenticationError(
-                "No usable Anthropic credentials were found.",
-                hint="Set ANTHROPIC_API_KEY in the environment, or run `ant auth login`.",
-                details={"provider_name": self.provider_name},
-            ) from error
+            raise self._authentication_error(str(error)) from error
+
+        client = self._client
+
+        if client.api_key is None and client.auth_token is None and client.credentials is None:
+            raise self._authentication_error("No credentials were found.")
+
+    def _authentication_error(self, reason: str) -> ModelAuthenticationError:
+        """The error of a client that could not send any request."""
+        return ModelAuthenticationError(
+            f"{self.provider_name}: {reason}",
+            hint=CREDENTIALS_HINT,
+            details={"provider_name": self.provider_name},
+        )
 
     # ---- Prices and model ids ----
 

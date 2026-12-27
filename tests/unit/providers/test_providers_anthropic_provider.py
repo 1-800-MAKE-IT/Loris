@@ -5,7 +5,8 @@ Contract under test (``providers/anthropic_provider.py``):
   (``TimeoutSettings.client_timeout``) and ``max_retries``, and ``native_model_identifier``
   is the identity;
 - ``async with`` closes the client at the end of the block;
-- no credentials at all raise ``ModelAuthenticationError``, which names the variable to set.
+- no credentials at all, or a profile that does not exist, raise ``ModelAuthenticationError``,
+  which gives the reason and names the variable to set.
 The SDK resource's private ``_client`` is the only handle on the built client. No
 request is sent: the safety net's fake credentials are enough to build the client.
 """
@@ -48,13 +49,25 @@ async def test_async_with_closes_the_client() -> None:
     assert client.is_closed()
 
 
-def test_missing_credentials_name_the_variable_to_set(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+@pytest.mark.parametrize(
+    ("profile", "reason"),
+    [(None, "No credentials were found."), ("absent", "Config file not found")],
+    ids=["none", "unusable_profile"],
+)
+def test_unusable_credentials_give_the_reason_and_name_the_variable_to_set(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, profile: str | None, reason: str
 ) -> None:
     monkeypatch.delenv("ANTHROPIC_API_KEY")
-    monkeypatch.setenv("ANTHROPIC_CONFIG_DIR", str(tmp_path))
 
-    with pytest.raises(ModelAuthenticationError) as raised:
+    # The SDK's default folders, empty here: a developer's own profile is never read.
+    monkeypatch.delenv("ANTHROPIC_CONFIG_DIR")
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    monkeypatch.setenv("HOME", str(tmp_path))
+
+    if profile is not None:
+        monkeypatch.setenv("ANTHROPIC_PROFILE", profile)
+
+    with pytest.raises(ModelAuthenticationError, match=reason) as raised:
         AnthropicProvider(AnthropicProviderSettings(kind="anthropic"))
 
     assert "ANTHROPIC_API_KEY" in str(raised.value.hint)
