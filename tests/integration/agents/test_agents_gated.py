@@ -48,7 +48,7 @@ from base_harness.testing import (
     emit_output_reply,
     text_reply,
 )
-from base_harness.types import PromptName, ThreadId, TokenUsage
+from base_harness.types import EffortLevel, PromptName, ThreadId, TokenUsage
 
 type DependenciesOpener = Callable[..., AbstractAsyncContextManager[AgentDependencies]]
 type SettingsFactory = Callable[..., AgentSettings]
@@ -113,7 +113,7 @@ async def test_an_approved_first_review_ends_the_run_after_one_verifier_call(
     agent_settings: SettingsFactory,
 ) -> None:
     verdict = json.dumps({"approved": True, "feedback": ""})
-    overrides = AgentRuntimeOverrides(model_identifier="claude-haiku-5-5")
+    overrides = AgentRuntimeOverrides(model_identifier="claude-haiku-5-5", effort=EffortLevel.LOW)
     config = build_root_runnable_config(
         thread_id=ThreadId("thread-1"),
         run_settings=RunSettings(default_overrides=overrides),
