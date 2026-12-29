@@ -3,8 +3,8 @@
 Contract
 --------
 Public names:
-- ``GoldenCase(HarnessSettings)``: a stable ``case_id``, the ``question`` given to the
-  workflow and the ``expected_facts`` a correct report must state.
+- ``GoldenCase(HarnessSettings)``: a stable ``case_id``, unique in its suite, the
+  ``question`` given to the workflow and the ``expected_facts`` a correct report must state.
 - ``EvalSuiteSettings(HarnessSettings)``: the ``cases``, the ``judge`` agent's settings and
   the ``pass_threshold`` (the lowest passing score, default 4).
 
@@ -15,7 +15,7 @@ inline, because one file is one model.
 This module does NOT run or judge anything (``runner.py`` and ``judge.py`` do).
 """
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from base_harness.agents import AgentSettings
 from base_harness.config import HarnessSettings
@@ -37,3 +37,12 @@ class EvalSuiteSettings(HarnessSettings):
     cases: tuple[GoldenCase, ...] = Field(min_length=1, description="The golden dataset, inline.")
     judge: AgentSettings = Field(description="The judge agent.")
     pass_threshold: int = Field(default=4, ge=1, le=5, description="Lowest passing score.")
+
+    @field_validator("cases")
+    @classmethod
+    def _require_unique_case_ids(cls, cases: tuple[GoldenCase, ...]) -> tuple[GoldenCase, ...]:
+        """Refuse a repeated id: two reports are compared by it."""
+        if len({case.case_id for case in cases}) < len(cases):
+            raise ValueError("Every case_id must be unique.")
+
+        return cases

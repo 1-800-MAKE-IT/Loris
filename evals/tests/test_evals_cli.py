@@ -116,6 +116,7 @@ def test_run_scores_each_case_and_fails_the_suite_on_a_low_score(tmp_path: Path)
     ]
     assert document["git_commit"] == git_commit_of(Path(__file__).parent)
     assert document["total_usage"]["input_tokens"] == 100
+    assert document["total_estimated_cost"] is None
     assert document["models"]["claude-sonnet-5-6"]["usage"]["input_tokens"] == 100
     assert document["cases"][1] == {
         "case_id": "bad_case",

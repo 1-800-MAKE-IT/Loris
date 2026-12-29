@@ -106,4 +106,10 @@ def _print_result(result: WorkflowRunResult) -> None:
         *result.metrics.summary_lines(),
     ]
 
-    click.echo("\n".join(lines).encode("utf-8"))
+    # A model wrote the report from data nobody checked, so no escape code may reach the terminal.
+    text = "\n".join(lines)
+    printable_text = "".join(
+        character for character in text if character.isprintable() or character in "\n\t"
+    )
+
+    click.echo(printable_text.encode("utf-8"))

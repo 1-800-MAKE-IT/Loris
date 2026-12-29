@@ -30,10 +30,17 @@ cases:
     expected_facts: [South sold the most units.]
 ```
 
-Then write a command like
-`src/harness_evals/cli.py`, the only file here that knows the sales workflow:
+Then write a command like `src/harness_evals/cli.py`, the only file here that knows the sales
+workflow. Its core, inside `open_harness`:
 
 ```python
+from harness_evals.report import render_report, write_report_json
+from harness_evals.runner import evals_prompt_directory, run_suite
+from harness_evals.suite_settings import EvalSuiteSettings
+
+suite = load_settings(suite_path, EvalSuiteSettings)
+
+
 async def answer_question(question: str, config: RunnableConfig) -> dict[str, object]:
     return (await my_agent.run(question, config)).output_json
 

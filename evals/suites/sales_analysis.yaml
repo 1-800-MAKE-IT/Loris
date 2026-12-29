@@ -3,7 +3,7 @@
 # database (graphs/src/harness_graphs/sample_database.py).
 cases:
   - case_id: region_most_units
-    question: Which region sold the most units in total?
+    question: Which region sold the most units in total, and how many did each region sell?
     expected_facts:
       - The south region sold the most units, 188 in total.
       - The north region sold 160 units and the east region sold 156.
@@ -14,7 +14,7 @@ cases:
       - February 2026 revenue was 34934.50.
       - Revenue rose by 6050.00 from January to February.
   - case_id: top_category
-    question: Which product category earned the most revenue?
+    question: Which product category earned the most revenue, which came second, and how much did each earn?
     expected_facts:
       - Furniture earned the most revenue, 41418.00.
       - Electronics was second, with 16492.00.

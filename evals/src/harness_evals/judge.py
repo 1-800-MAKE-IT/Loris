@@ -31,6 +31,6 @@ class JudgeVerdict(HarnessDataModel):
 def judge_task(case: GoldenCase, report_json: Mapping[str, object]) -> str:
     """Return the judge's task for one case and the report the workflow wrote."""
     facts = "\n".join(f"- {fact}" for fact in case.expected_facts)
-    report = json.dumps(report_json, indent=2, sort_keys=True)
+    report = json.dumps(report_json, indent=2, sort_keys=True, ensure_ascii=False)
 
     return f"Question: {case.question}\n\nExpected facts:\n{facts}\n\nReport (JSON):\n{report}"

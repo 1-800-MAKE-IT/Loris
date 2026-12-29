@@ -4,8 +4,10 @@ Contract under test (``cli.py`` and everything it composes)
 ----------------------------------------------------------
 The real CLI, config, prompts, skills, database and SDK run; only the model is scripted,
 one script per agent, routed by its system prompt's ``You are <name>.`` marker:
-1. ``run`` exits 0 and prints the report and the usage summary; on the wire the analyst
-   delegates to ``sql_analyst``, whose ``sqlite_query`` call returns real rows;
+1. ``create-sample-database`` creates the file and prints its path;
+   ``run`` exits 0 and prints the report and the usage summary, in UTF-8 whatever the
+   console's encoding; on the wire the analyst delegates to ``sql_analyst``, whose
+   ``sqlite_query`` call returns real rows;
 2. ``--model`` changes the model of every agent and subagent, and not the verifier's;
 3. a ``HarnessError`` ends the command with a readable message on stderr and exit code 1.
 """
@@ -28,16 +30,20 @@ from base_harness.testing import (
     tool_use_reply,
 )
 from harness_graphs.cli import main
-from harness_graphs.sample_database import create_sample_database
 
 QUESTION = "Which region sold the most units?"
 SQL = "SELECT region, sum(quantity) AS units FROM sales GROUP BY region ORDER BY units DESC LIMIT 1"
 VERIFIER_MARKER = "strict reviewer"
+KEY_POINT = "South: 188"
 
 
 def scripted_model() -> RoutedPolicy:
     finding = {"question": "Units per region?", "answer": "South sold 188."}
-    report = {"title": "Units → region", "summary": "South leads.", "key_points": ["South: 188"]}
+    report = {
+        "title": "Units → region",
+        "summary": "South\x1b leads.",
+        "key_points": ["South: 188"],
+    }
     verdict = json.dumps({"approved": True, "feedback": ""})
 
     return RoutedPolicy(
@@ -67,8 +73,10 @@ def run_command(
     tmp_path: Path, *extra_arguments: str, model: SimulatedModelPolicy | None = None
 ) -> tuple[Result, RequestJournal]:
     database_path = tmp_path / "sales.sqlite"
-    create_sample_database(database_path)
     provider_config = tmp_path / "provider.yaml"
+    runner = CliRunner(charset="cp1252")  # The encoding of redirected output on Windows.
+    created = runner.invoke(main, ["create-sample-database", str(database_path)])
+    assert created.stdout.strip() == str(database_path)
 
     with FakeClaudeServer(model or scripted_model()) as server:
         base_url = server.base_url_for(ClaudeSurface.ANTHROPIC)
@@ -76,7 +84,7 @@ def run_command(
             f"provider: {{kind: anthropic, base_url: '{base_url}'}}\n", encoding="utf-8"
         )
         paths = ["--provider-config", str(provider_config), "--database", str(database_path)]
-        result = CliRunner().invoke(
+        result = runner.invoke(
             main, ["run", QUESTION, *paths, *extra_arguments], catch_exceptions=False
         )
 
@@ -88,10 +96,11 @@ def test_run_prints_the_report_and_delegates_real_sql(tmp_path: Path) -> None:
     result, journal = run_command(tmp_path)
 
     assert result.exit_code == 0
+    output = result.stdout_bytes.decode("utf-8")
     report_text = "Units → region\nSouth leads.\n- South: 188\n\n"
-    assert f"{report_text}claude-haiku-5-5: 2 calls" in result.stdout
-    assert "\nclaude-sonnet-5-6: 5 calls" in result.stdout
-    assert result.stdout.splitlines()[-1].startswith("total: 7 calls, 70 input tokens")
+    assert f"{report_text}claude-haiku-5-5: 2 calls" in output
+    assert "\nclaude-sonnet-5-6: 5 calls" in output
+    assert output.splitlines()[-1].startswith("total: 7 calls, 70 input tokens")
 
     analyst_request, reporter_request = (
         next(request for request in journal.requests if marker in request.system_text)

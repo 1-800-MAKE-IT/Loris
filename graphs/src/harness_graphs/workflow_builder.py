@@ -35,14 +35,14 @@ def planner_task(state: SalesAnalysisState) -> str:
 
 def analyst_task(state: SalesAnalysisState) -> str:
     """Return the analyst's task: the question and the plan."""
-    plan = json.dumps(state["plan"], indent=2, sort_keys=True)
+    plan = json.dumps(state["plan"], indent=2, sort_keys=True, ensure_ascii=False)
 
     return f"Question: {state['question']}\n\nAnalysis plan (JSON):\n{plan}"
 
 
 def reporter_task(state: SalesAnalysisState) -> str:
     """Return the reporter's task: the question and the findings."""
-    analysis = json.dumps(state["analysis"], indent=2, sort_keys=True)
+    analysis = json.dumps(state["analysis"], indent=2, sort_keys=True, ensure_ascii=False)
 
     return f"Question: {state['question']}\n\nFindings (JSON):\n{analysis}"
 
