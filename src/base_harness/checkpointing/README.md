@@ -45,7 +45,8 @@ await workflow.ainvoke(None, config)
 - Keep the prompts, tools, skills and YAML as they were: the conversation goes on, and Claude can
   reject a changed system prompt or tool list.
 - The resumed run gets a new run identifier and a new budget. An agent's own call count carries on, so
-  one that failed at its `max_model_calls` needs a higher cap to continue.
+  one that failed at its `max_model_calls` needs a higher cap to continue. Give it as an override
+  for the run, in `RunSettings`.
 
 ## Know before you use it
 

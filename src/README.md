@@ -93,8 +93,9 @@ result to construct the agents and the workflow. To change a part, you change wh
 1. A command loads two YAML files: the workflow's settings and the provider's.
 2. `open_harness` sets up logging, prompts, tools, skills, event sinks, the provider and the
    checkpointer.
-3. Your composition root constructs the agents and compiles the workflow. A wrong setting, or an
-   unknown tool, skill or prompt, has shown itself by now, before a model is called.
+3. Your composition root constructs the agents and compiles the workflow. A badly formed
+   setting, or an unknown tool, skill or prompt, has shown itself by now. A model name that does not
+   exist, or a missing price under a cost cap, shows at that model's first call.
 4. `harness.root_config(...)` starts a run: a thread, a new run identifier, this run's overrides and
    a new budget.
 5. Each workflow step gives its agent a task and stores the validated output in the workflow's state.
@@ -156,7 +157,7 @@ A gated agent's first valid output goes to a reviewer before it is accepted. The
 single model call, with no tools and no loop. It sees the task, a transcript of the work (the last
 40,000 characters, unless you change that) and the candidate output, and answers `approved` or gives
 feedback. After a rejection the agent revises, and its next valid output is final: it is not reviewed
-again. So the review costs one call, plus the calls of one revision.
+again. So the review costs one call, plus one revision if it rejects.
 
 In a real run of the example, the reviewer noticed that a report said 931.79 where the sum gave
 931.76, and the agent corrected it.
@@ -176,8 +177,8 @@ writes the task from the workflow's state, and one that says where to store the 
 
 ## 4. Guardrails
 
-A guardrail is a check in code, so it holds whatever the model writes. The one exception is the gate,
-which is another model's opinion. They are listed here in the order a run meets them.
+A guardrail is a check in code, so it holds whatever the model writes. The exceptions are marked:
+the gate is another model's opinion, and an instruction to a model is not a check. They are listed here in the order a run meets them.
 
 ### Before a run
 
@@ -220,7 +221,7 @@ which is another model's opinion. They are listed here in the order a run meets 
 The numbers in brackets are defaults you can change. The budget section is required, but each of its
 caps is optional, so set the ones you rely on. A budget is checked before each call, so the last call
 can pass a token or cost cap by its own size. With a cost cap, a model without a price is refused.
-A resumed run gets a new budget, so the caps hold for each attempt.
+A resumed run gets a new budget, so its caps hold for each attempt; an agent's own call count carries on.
 
 ### Text that tries to give orders
 
@@ -323,8 +324,8 @@ one line in the prompt until it is opened. Put facts in a database or files, beh
 
 Claude's provider can keep the part of a request it has already read, and charge much less for it
 next time. The library marks two places: the end of the system prompt, and the newest message. It is
-on by default. Storing text costs a little more than sending it, and reading it back costs far less,
-so it pays as soon as the text is used again. It changes nothing about what the model knows.
+on by default. Storing text costs more than sending it, and reading it back costs far less: a 5-minute
+entry pays for itself the first time it is read again, a 1-hour entry the second time. It changes nothing about what the model knows.
 
 ---
 
@@ -332,14 +333,14 @@ so it pays as soon as the text is used again. It changes nothing about what the 
 
 ### Prompts
 
-System prompts and the reviewer's message are Jinja files in folders. Only short fixed texts, such as
-the reminder to call `emit_output`, are in the code. Your folder is searched before the
+System prompts and the reviewer's message are Jinja files in folders. Task messages, tool
+descriptions and short fixed texts, such as the reminder to call `emit_output`, are in the code. Your folder is searched before the
 library's, so you can replace a standard prompt by using its name. A missing variable is an error.
 
 **Every prompt has a version.** The number goes up when the text, or a piece it includes, changes. A
 label such as `react_agent_system@v2#2e07e1e0f986` goes with every run, together with the git commit.
 You record a new version with one command, and a git hook, once you switch it on, refuses a commit that
-forgot to. So for a run on committed prompts you can find the exact words behind any answer or score.
+forgot to. So for a run on committed code and prompts you can find the exact words behind any answer or score.
 A prompt that was edited and not recorded is marked `+dirty`. More: [`prompts`](base_harness/prompts/README.md).
 
 ### Skills
