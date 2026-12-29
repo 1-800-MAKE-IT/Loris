@@ -21,10 +21,11 @@ model client read it.
 LangGraph already passes a `RunnableConfig` to every node. The library puts one `RunContext` in it.
 
 ```
-root_config ── thread T, run R, path ()                     ┐
-   └─ analyst ── thread T, run R, path (analyst)            ├─ the same overrides object,
-        └─ sql_analyst ── thread T, run R, path (analyst,   ┘  the same budget object
-                                                sql_analyst)
+root config        thread T, run R, path: (empty)
+└─ analyst         thread T, run R, path: analyst
+   └─ sql_analyst  thread T, run R, path: analyst/sql_analyst
+
+all three share one overrides object and one budget
 ```
 
 Each agent makes a copy with its own name added to the path. Nothing changes a config in place, and
