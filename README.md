@@ -21,7 +21,7 @@ uv run harness-graphs run "Which region sold the most units?" --provider-config 
 
 ## Use it in your own project
 
-Clone this repository next to your project and add the library to it:
+You need Python 3.13 or newer. Clone this repository next to your project and add the library to it:
 
 ```
 uv add --editable ../base_harness
@@ -44,11 +44,12 @@ uv run python -m pytest
 ## Where things are
 
 ```
-src/base_harness/   the library (its README maps every package)
+src/                the library; src/README.md explains the whole system, and
+                    src/base_harness/README.md maps every package
 graphs/             an example three-stage workflow and its CLI, harness-graphs
 evals/              AI-as-a-judge evals of that workflow, harness-evals
 tests/              library tests: unit, integration (fake Claude server), architecture
-docs/               architecture.md (how it works), contracts/ (exact API of each package),
+docs/               architecture.md (in brief, and the coding rules), contracts/ (exact API of each package),
                     blueprint.md (design decisions), plan.md (principles, checks)
 conftest.py         the safety net that keeps every test off the real providers
 ```
@@ -82,6 +83,7 @@ Keep to these when you change anything:
 
 ## Where to start
 
+- Understand the system: [`src/README.md`](src/README.md). Every main folder has its own README too.
 - Build a workflow: copy the shape of `graphs/src/harness_graphs/composition.py`.
 - Add an agent, tool, prompt or skill: the README in that package has the steps.
 - Change the library: read `CLAUDE.md`, then the page in `docs/contracts/` whose title names the
@@ -90,7 +92,8 @@ Keep to these when you change anything:
 ## Privacy
 
 The library sends prompts only to the configured provider, but it writes run data in plain
-text: the checkpoint file holds whole conversations, and the JSONL and log files hold previews.
+text: the checkpoint file holds whole conversations, an eval report holds the full answers, and the JSONL
+file, and the log at `full` trace verbosity, hold previews.
 Keep those files out of git. LangChain can also upload every run to LangSmith: it does so when
 `LANGSMITH_TRACING`, `LANGCHAIN_TRACING` or either name with `_V2` is `true` in your environment.
 Nothing here sets them.
