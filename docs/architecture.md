@@ -5,6 +5,7 @@ runs Claude through the **Anthropic API or Amazon Bedrock**, chosen by the injec
 `ModelProvider`, and never OpenAI.
 
 Documents:
+- `src/README.md`: the detailed guide to the whole system.
 - `src/base_harness/README.md`: every package, its layer and what it owns.
 - `docs/blueprint.md`: the design decisions and their reasons.
 - `docs/contracts/`: the exact API of each package; the title of a page names its packages.
