@@ -1,69 +1,81 @@
-# Contracts: `graphs/`, the example workflow (WP9)
+# Contract: `graphs/` (`harness_graphs`), the example workflow
 
-Package `harness_graphs` (workspace member `base-harness-graphs`). It may import
-`base_harness`, including `base_harness.testing`, but only in tests. It never imports
-`harness_evals`. Every config is a Pydantic model loaded through `base_harness.config`
-loaders from YAML that **ships inside the package** (`importlib.resources`).
+A three-stage sequential LangGraph workflow with the agent types in a row. It shows how the
+classes are built in code, configured with packaged YAML, given their dependencies, and how one
+run setting cascades through `RunnableConfig`.
 
-## The example: a three-stage sales-analysis workflow
+| Stage | Agent | Output model |
+|---|---|---|
+| plan | `ReactAgent` | `AnalysisPlan` |
+| analyse | `SupervisorAgent`, with a `ReactAgent` subagent `sql_analyst` that has the `sqlite_query` tool and the `sql-style` skill | `Analysis` |
+| report | `GatedReactAgent` | `Report` |
 
-A user asks a business question about a sample SQLite sales database. The answer comes
-from three sequential stages, one per agent type, and together they demonstrate all four
-required classes:
+It imports `base_harness`, `click`, `langgraph`, `pydantic` and the standard library, and never
+`base_harness.testing` (its tests may).
 
-| Stage | Node | Agent | Input model → output model | Tools / skills | Effort |
-|---|---|---|---|---|---|
-| 1 | `plan` | `ReactAgent` `planner` | `AnalysisRequest{question}` → `AnalysisPlan{question, relevant_tables, steps: [PlannedStep{description, suggested_sql}]}` | `sqlite_list_tables`, `sqlite_describe_table`; skill `sql-analysis` | low |
-| 2 | `analyse` | `GatedReactAgent` `analyst` | `AnalysisPlan` → `AnalysisFindings{findings: [Finding{statement, value, supporting_sql}], caveats}` | `sqlite_query`, `calculator`, `percentage_change` (an example project tool); gate criteria: every finding is backed by a query result in the transcript, and the numbers match the results | xhigh (verifier xhigh) |
-| 3 | `report` | `SupervisorAgent` `reporter` | `ReportRequest{question, findings}` → `FinalReport{title, executive_summary, key_findings, verified_claim_count, caveats}` | delegates to `fact_checker` (a **ReAct subagent**: `sqlite_query`; `ClaimList` → `FactCheckReport`; low) and `report_writer` (a **gated ReAct subagent**: no tools; `ReportBrief` → `DraftReport`; low, verifier xhigh) | xhigh |
+## Modules (`graphs/src/harness_graphs/`)
 
-`SalesAnalysisState` (TypedDict, JSON only) has the fields `question: str`,
-`plan: dict | None`, `findings: dict | None` and `report: dict | None`.
+### `output_models.py`
+Every model is a `HarnessDataModel`: `AnalysisPlan{questions}` (1 to 5 questions),
+`SqlFindings{answer, queries}`, `Finding{question, answer}`, `Analysis{findings}` (at least one)
+and `Report{title, summary, key_points}` (at least one key point).
 
-## Files (`graphs/src/harness_graphs/`)
+### `workflow_settings.py`
+- `WorkflowSettings(HarnessSettings)`: `runtime: RuntimeSettings`; `planner`, `analyst`,
+  `sql_analyst` and `reporter`, each an `AgentSettings`; `reporter_gate: GateSettings`.
+- `load_workflow_settings()` loads the packaged `configs/sales_analysis.yaml`.
+- `graphs_prompt_directory()` and `graphs_skills_directory()` return the packaged folders.
 
-| File | Contract |
-|---|---|
-| `output_models.py` | The Pydantic models above (frozen, `extra="forbid"`, every field described). Validators: non-empty lists where they make sense, and SQL strings that start with `SELECT` or `WITH`. |
-| `workflow_settings.py` | `class SalesAnalysisWorkflowSettings(HarnessSettings)`: `planner: ReactAgentSettings`, `analyst: GatedReactAgentSettings`, `reporter: SupervisorAgentSettings` and `recursion_limit: int = 200`. `load_packaged_workflow_settings(*, overrides=None)` reads `configs/sales_analysis_workflow.yaml` through `config.load_packaged_settings`. `load_packaged_runtime_settings(*, overrides=None)` reads `configs/runtime.yaml`, then adds the packaged `prompts/` and `skills/` directories and `tool_modules=("harness_graphs.example_tools",)` with `model_copy`, in code, and documents why: package paths are only known at runtime. |
-| `workflow_state.py` | `SalesAnalysisState` plus `initial_state(question) -> SalesAnalysisState`. |
-| `stage_adapters.py` | One pair of pure functions per stage, `build_<stage>_task(state)` and `store_<stage>_result(result)`, for `agent_workflow_node`. A missing previous-stage output raises `AgentConfigurationError`. |
-| `workflow_builder.py` | `build_sales_analysis_workflow(*, planner: DelegatableAgent, analyst: DelegatableAgent, reporter: DelegatableAgent) -> StateGraph` is pure wiring: `START → plan → analyse → report → END`, each node an `agent_workflow_node`. The agents are **injected**. `compile_sales_analysis_workflow(graph, checkpointer)`. |
-| `composition.py` | `@asynccontextmanager open_sales_analysis_application(*, runtime_overrides=None, workflow_overrides=None) -> AsyncIterator[SalesAnalysisApplication]`. It is the composition root: it opens `HarnessRuntime`, builds the three agents with `build_agent` (the agents nested in the workflow get `checkpointer=None` and inherit the workflow's), and compiles the workflow with the runtime's checkpointer. `SalesAnalysisApplication{workflow, runtime, settings}` has `async run(question, *, thread_id, run_settings) -> SalesAnalysisOutcome` and `async resume(*, thread_id, run_settings)`. These build the root `RunnableConfig` with `build_root_runnable_config`, which is the cascade entry point. `SalesAnalysisOutcome{thread_id, report: FinalReport, state, metrics: MetricsSnapshot}`. |
-| `sample_database.py` | `create_sample_database(path: Path, *, overwrite: bool = False) -> Path` executes the packaged `data/sales_seed.sql` in one transaction. It refuses to overwrite an existing database unless `overwrite`. The data is deterministic: 4 regions, about 12 products, about 40 customers and about 300 orders over 2025. |
-| `example_tools.py` | `percentage_change` `ToolSpecification`: arguments `old_value`, `new_value`; configuration `decimal_places: int = 2`. It demonstrates a project tool with its own config. |
-| `run_settings_options.py` | Parses the CLI's repeatable `--effort AGENT=LEVEL`, `--model AGENT=ID` and `--max-model-calls AGENT=N` options into a validated `RunSettings`. Bad syntax raises a `click.BadParameter` with an example. |
-| `cli.py` | The Click group `main` (`harness-graphs`), with these commands:<br>- `sales-analysis prepare-database --path`<br>- `sales-analysis run --question TEXT [--database PATH] [--thread-id ID] [--effort ...] [--model ...] [--max-model-calls ...] [--trace-verbosity off\|summary\|full] [--bedrock-base-url URL] [--checkpoint-path PATH] [--output-json PATH]`<br>- `sales-analysis resume --thread-id ID [same options]`<br>- `agent run --settings PATH --task TEXT \| --task-json JSON [--bedrock-base-url URL]` (runs any single agent YAML, for example the packaged supervisor variants)<br>The CLI prints the final report as readable text, plus the metrics summary (tokens, cache reads, tool failures, gate verdicts) and the thread id. A `HarnessError` prints `render()` to stderr and exits 2. Ctrl-C exits 130. The database path is injected into the sqlite tools' config through workflow overrides (`deep_merge`), not by mutating settings. |
-| `evaluation_target.py` | `build_evaluation_target(options: Mapping[str, object]) -> Callable[[Mapping[str, object]], Awaitable[Mapping[str, object]]]`. The options are validated by `EvaluationTargetOptions(HarnessSettings){database_path: Path \| None, bedrock_base_url: str \| None, trace_verbosity: TraceVerbosity = off}`. The target runs the whole workflow for `case_input["question"]` with a fresh thread and returns `{"report": ..., "findings": ..., "usage": ...}`. It **does not import `harness_evals`**; it only matches the evals target protocol structurally. |
-| `configs/runtime.yaml` | `HarnessRuntimeSettings`: region `${env:AWS_REGION:-us-east-1}`, a sqlite checkpointer at `.harness/sales_analysis_checkpoints.sqlite` (resolved against the working directory) and summary traces. |
-| `configs/sales_analysis_workflow.yaml` | All three stages in full: models (`anthropic.claude-opus-5-5`; effort per the table above), prompts, tools with configs (`database_path: data/sales.sqlite` default, which the CLI overrides), skills, gates and delegations. |
-| `configs/agents/supervisor_with_react_subagent.yaml`, `configs/agents/supervisor_with_gated_react_subagent.yaml` | The two required supervisor variants as standalone agent configs, runnable with `harness-graphs agent run`. |
-| `prompts/*.md.j2` + `prompt_versions.json` | `planner_system`, `analyst_system`, `reporter_system`, `fact_checker_system`, `report_writer_system`, `analysis_task` (a `task_template` example) and `fragments/sales_database_context`. Each system prompt contains a marker line `Agent: <agent name>`, so the fake model can route by agent. |
-| `skills/sql-analysis/SKILL.md`, `skills/report-writing/SKILL.md` | Concise, general guidance. |
-| `data/sales_seed.sql` | The deterministic seed. |
+### `workflow_state.py`
+`SalesAnalysisState(TypedDict)`: `question`, and `plan`, `analysis` and `report`, each a JSON
+object or `None`. `initial_state(question)` starts the three results as `None`.
+
+### `workflow_builder.py`
+- `planner_task`, `analyst_task` and `reporter_task` give each stage's task text from the state:
+  the question, plus the plan for the analyst and the findings for the reporter, as indented JSON.
+- `build_sales_analysis_workflow(*, planner, analyst, reporter, checkpointer)` wires
+  `START → plan → analyse → report → END`. Each node is an `agent_workflow_node` that stores its
+  agent's `output_json` under its key.
+
+### `composition.py`, the composition root
+- `build_agents(settings, dependencies)` constructs the planner, the analyst over its
+  `sql_analyst` subagent, and the gated reporter.
+- `open_sales_analysis(settings, provider_settings, *, database_path, extra_prompt_directories)`
+  is an async context manager that yields `(harness, workflow)`. It is the one place that
+  assembles the workflow; the evals use it too. The database path is a run-time value, so it
+  reaches the `sqlite_query` tool from here and not from the YAML.
+- `run_sales_analysis(*, question, settings, provider_settings, database_path, run_settings) ->
+  WorkflowRunResult{report, metrics}` runs one question on a new thread.
+
+### `sample_database.py`
+`create_sample_database(path)` creates a new SQLite file; an existing one raises
+`FileExistsError`. It holds 8 products and 48 sales (every product × 3 regions × 2 months), with
+quantities from a formula: no randomness, because the eval suite's expected facts are computed from
+these rows. The module docstring has the tables.
+
+### `cli.py`
+- `create-sample-database PATH` creates the database and prints its path.
+- `run QUESTION --provider-config PATH --database PATH [--run-label TEXT] [--model MODEL_ID]`
+  prints the report's title, summary and key points, a blank line, then the usage per model, as
+  UTF-8 bytes. `--model` reaches every agent and subagent through the cascade; the verifier keeps
+  its own model.
+- A `HarnessError` prints `error.render()` to stderr and exits with code 1. Every other exception
+  propagates raw. No option has a default value.
+
+## Files that ship with it
+- `configs/sales_analysis.yaml`: the workflow's settings.
+- `prompts/`: `sql_analyst_system.md.j2` is the library's `react_agent_system.md.j2` text plus the
+  fragment `sales_schema_hint.md.j2`, which names the two tables and their columns.
+  `prompt_versions.json` is written by `base-harness-prompts record`.
+- `skills/sql-style/SKILL.md`: the SQL style the analyst can load.
+- `graphs/configs/providers/anthropic.yaml` and `bedrock.yaml`: one provider config each. They are
+  repository files, not packaged.
 
 ## Tests (`graphs/tests/`)
-
-- **Unit:**
-  - packaged settings load and validate;
-  - the overrides deep-merge;
-  - stage adapters;
-  - run-settings option parsing (good and bad);
-  - the sample database's row counts and determinism;
-  - the example tool.
-- **Integration**: the full workflow against `FakeBedrockServer`, with a
-  `SalesAnalysisSimulation` policy in `graphs/tests/support/`. The policy routes on the
-  `Agent: <name>` and `GATE-VERIFIER` markers. It issues real tool calls whose SQL runs
-  against the real sample DB, emits outputs, and exercises one gate rejection then
-  revision, plus delegation to both subagents. Tests assert:
-  - the final report;
-  - every request carries the same thread-scoped run (check `RunContext` captured by a
-    probe tool);
-  - the cache markers;
-  - SQLite checkpoints are written, and `resume` after a simulated crash in stage 2
-    continues from stage 2 (the journal shows that stage 1 is not re-run).
-- **End-to-end:**
-  - `CliRunner` for every command;
-  - one real subprocess run of `uv run --no-sync harness-graphs sales-analysis run`, with
-    `--bedrock-base-url` pointing at a fake server started by the test, and fake AWS
-    environment variables passed to the subprocess.
+- `test_graphs_sample_database.py`: the products are the 8 written-out rows; the sales count, one
+  quantity and the units per region are right.
+- `test_graphs_cli.py`, against the fake server, one script per agent:
+  1. `run` prints the report and the usage; the analyst gets the question and the plan and
+     delegates; the subagent's SQL returns real rows; the reporter gets the question and findings;
+  2. `--model` reaches every agent and subagent but not the verifier;
+  3. a `HarnessError` is readable on stderr and exits with code 1.

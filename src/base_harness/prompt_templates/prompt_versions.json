@@ -1,0 +1,16 @@
+{
+  "prompts": {
+    "gate_review": {
+      "fingerprint": "e6414419b0b6275fbfc59ad33e128c5498205848ed09b4ad783f419d1d2a9d0c",
+      "version": 2
+    },
+    "gate_verifier_system": {
+      "fingerprint": "6cd7de357f2325671baa6412b636c8933b21ef81286451074388ea74b6655468",
+      "version": 2
+    },
+    "react_agent_system": {
+      "fingerprint": "2e07e1e0f986d7c1dc26d486ab5874cd4c3864d6e119b61facab77329b4aaaff",
+      "version": 2
+    }
+  }
+}

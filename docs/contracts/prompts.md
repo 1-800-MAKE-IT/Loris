@@ -1,97 +1,116 @@
-# Contracts: `prompts/` and `skills/` (WP4)
+# Contracts: `prompts/` and `skills/`
 
-`prompts/` is layer 3. It imports `errors`, `types` and `config`, plus `jinja2`.
-`skills/` is layer 4. It imports `prompts`, `tools`, `config`, `errors` and `types`.
-- WP4 starts once WP1 has landed. `tools/` (WP5) may still be landing in parallel, so
-  write `skills/load_skill_tool.py` against `contracts/tools.md` and leave its test
-  until WP5 exists.
-- If WP5 is not yet present when you finish, report it, and the orchestrator will run
-  that test later.
-
-All YAML (frontmatter) goes through `base_harness.config.parse_settings_text`.
-
----
-
-## Prompt file format
-
-```
-<prompts_dir>/
-├── prompt_versions.json          manifest (written by the versioning tools only)
-├── react_agent_system.md.j2      root prompt: frontmatter required, name == file stem
-└── fragments/
-    └── emit_output_rules.md.j2   fragment: frontmatter optional, included by root prompts
-```
-
-```markdown
----
-name: react_agent_system
-description: System prompt for a ReAct agent that ends with emit_output.
-inputs: [agent_name, agent_role, emit_tool_name, skills]
----
-{% include "fragments/emit_output_rules.md.j2" %}
-...
-```
+Each module's docstring states its rules in full; this page is the public API and the behaviour
+other packages rely on.
 
 ## `prompts/`
+Layer 3. It imports `errors`, `types`, `config`, `jinja2`, `pydantic` and the standard library.
 
-| File | Contract |
-|---|---|
-| `prompt_metadata.py` | `class PromptMetadata(HarnessSettings)`: `name: PromptName` (`^[a-z][a-z0-9_]{0,63}$`), `description: str` (non-empty) and `inputs: tuple[str, ...] = ()`. Inputs must be unique identifiers and may not use names Jinja binds itself (`self`, `loop`, `super`, `caller`, `varargs`, `kwargs`, `true`, `false`, `none`, `range`, `namespace`). |
-| `template_text.py` | `normalise_template_bytes(raw: bytes, *, source_description: str) -> str` decodes UTF-8 (a decode error becomes `PromptFormatError`), drops a BOM and normalises CRLF and CR to LF. `split_frontmatter(text, *, source_description) -> tuple[PromptMetadata \| None, str]`: frontmatter is a leading `---\n...\n---\n` block, parsed with `config.parse_settings_text(..., PromptMetadata)`. An unterminated block raises `PromptFormatError`. A `ConfigurationError` from the frontmatter is re-raised as `PromptFormatError`, with the cause chained. |
-| `template_loader.py` | `class FrontmatterStrippingLoader(jinja2.BaseLoader)`: `__init__(search_directories: Sequence[Path])`. `get_source` resolves the name with `jinja2.loaders.split_template_path` (no path escape), picks the first matching directory, normalises the text, strips the frontmatter, and returns an `uptodate` callable based on mtime. Subclassing Jinja's `BaseLoader` is the one sanctioned third-party inheritance. |
-| `rendered_prompt.py` | `@dataclass(frozen=True, slots=True) class RenderedPrompt`: `name: PromptName`, `text: str`, `version: int \| None`, `fingerprint: str`, `is_dirty: bool` and `version_label: str` (`"name@v3#abcdef123456"`, plus `+dirty` when the fingerprint differs from the manifest, or `"name@unversioned#..."` when it is absent from the manifest). |
-| `fingerprinting.py` | `compute_fingerprint(root_template_name: str, read_source: Callable[[str], str \| None]) -> str` returns the sha256 hex over the normalised source of the root plus every template it includes, transitively (`jinja2.Environment().parse` + `jinja2.meta.find_referenced_templates`). Inputs are ordered deterministically and framed as `name\0source\0`. A missing include raises `PromptNotFoundError`, and a cycle raises `PromptFormatError("include cycle: a -> b -> a")`. `read_source` abstracts the working tree versus the git index. |
-| `version_manifest.py` | `class PromptVersionEntry(HarnessDataModel)`: `version: int` (`>= 1`) and `fingerprint: str` (64 hex characters). `class PromptVersionManifest(HarnessDataModel)`: `prompts: Mapping[PromptName, PromptVersionEntry]`. `MANIFEST_FILE_NAME = "prompt_versions.json"`. `read_manifest(path) -> PromptVersionManifest` returns an empty manifest when the file is absent, and raises `PromptManifestError` when the JSON or schema is invalid. `parse_manifest_text(text, *, source_description)`. `serialise_manifest(manifest) -> str` writes sorted keys, a 2-space indent and a trailing newline (canonical). |
-| `version_planning.py` | `plan_manifest(fingerprints: Mapping[PromptName, str], references: Sequence[PromptVersionManifest]) -> ManifestPlan`. `ManifestPlan` is frozen: `manifest` and `changes: tuple[PromptVersionChange, ...]`, where `PromptVersionChange{name, previous_version \| None, new_version, fingerprint}`. Rules:<br>1. If the fingerprint equals the one in **every** reference that has the name (at least one), keep that version.<br>2. Otherwise use `max(version across references) + 1`.<br>3. A name absent from every reference starts at 1.<br>4. Names not in `fingerprints` are dropped.<br>It is pure and deterministic. |
-| `root_prompts.py` | `list_root_prompt_names(list_files: Iterable[str]) -> tuple[PromptName, ...]` treats files `*.md.j2` directly in the prompts dir (not in subfolders) as root prompts. `read_root_prompt_metadata(name, read_source) -> PromptMetadata` enforces that frontmatter exists and that `name` equals the stem, otherwise raising `PromptFormatError`. |
-| `prompt_library.py` | `class PromptLibrary`: `__init__(search_directories: Sequence[Path])`. The first directory wins, so applications put their own directory before `default_prompt_directory()`. It builds a Jinja `Environment(loader=FrontmatterStrippingLoader, undefined=StrictUndefined, autoescape=False, keep_trailing_newline=True, trim_blocks=True, lstrip_blocks=True)` and lazily loads each directory's manifest. Methods: `metadata(name) -> PromptMetadata` (raises `PromptNotFoundError`, listing the available names); `list_prompts() -> tuple[PromptMetadata, ...]`; `render(name, variables: Mapping[str, object], *, optional_variables: AbstractSet[str] = frozenset()) -> RenderedPrompt`. `render` raises `PromptRenderError` when a declared input is missing, or when a supplied variable is neither declared nor in `optional_variables`. Jinja errors become `PromptRenderError`. It computes the fingerprint from the directory the root template came from, and attaches the version from that directory's manifest. `default_prompt_directory() -> Path` returns `base_harness/prompt_templates` via `importlib.resources.files`, so it works from wheels. |
-| `git_repository.py` | A thin typed wrapper over the `git` CLI (`subprocess.run`, list arguments, no shell, `check=False`, decoded as UTF-8). `find_repository_root(start: Path) -> Path`. `list_index_paths(root) -> tuple[str, ...]` (`git ls-files -z`). `read_index_file(root, path) -> bytes` (`git show :<path>`). `read_revision_file(root, revision, path) -> bytes \| None` (`None` when the revision or path does not exist). `stage_paths(root, paths)` (`git add -- <paths>`). Every failure raises `PromptManifestError`, with the git stderr in the details. It inherits `GIT_INDEX_FILE` from the environment. |
-| `versioning_operations.py` | `discover_prompt_directories(paths: Iterable[str]) -> tuple[str, ...]`: directories that directly contain at least one `*.md.j2` and are named `prompts` or `prompt_templates`. `record_working_tree(prompts_dir: Path) -> ManifestPlan` writes the manifest from working-tree files. `check_working_tree(prompts_dir) -> tuple[PromptName, ...]` lists stale names. `record_index(root: Path) -> tuple[ManifestPlan, ...]` plans every discovered prompts directory from **index** content, using the references `HEAD:<manifest>` and the staged manifest. It writes nothing if any directory fails, then writes the canonical manifests and stages them. `commit_message_trailers(root) -> tuple[str, ...]` compares each staged manifest with `HEAD` and returns `Prompt-Version: <dir>/<name> v<N> (<fingerprint[:12]>)` for each new or bumped entry, sorted. |
-| `versioning_cli.py` | `main(argv: Sequence[str] \| None = None) -> int` (argparse, no click), installed as the console script `base-harness-prompts`. Commands:<br>- `record <prompts_dir>...` (working tree)<br>- `check <prompts_dir>...` (exit 1 when stale, listing the names)<br>- `pre-commit` (`record_index`)<br>- `prepare-commit-msg <message_file> [source] [sha]` (appends the trailers idempotently, after a blank line, skipping trailers already present; does nothing for `merge`, and when there are no changes)<br>Errors print `HarnessError.render()` to stderr and exit 2. |
-| `__init__.py` | Re-exports. |
+- **Templates** are `<name>.md.j2` files directly inside a prompts directory. **Fragments** live
+  in `<directory>/fragments/` and are pulled in with `{% include "fragments/<file>.md.j2" %}`.
+- **Versions** live in `<directory>/prompt_versions.json`, which maps each template name to
+  `{version, fingerprint}`. The fingerprint covers the template and everything it includes.
+- **Labels** such as `react_agent_system@v3#abcdef123456` go with every prompt, with `+dirty`
+  when the files differ from the recorded version.
 
-Also create, at the repo root:
-- `.githooks/pre-commit`: `#!/bin/sh`, then `exec uv run --no-sync base-harness-prompts pre-commit`.
-- `.githooks/prepare-commit-msg`: `exec uv run --no-sync base-harness-prompts prepare-commit-msg "$@"`.
-- `.gitattributes` entries forcing `eol=lf` for `.githooks/*` and `*.j2`.
+### `prompt_library.py`
+```python
+TEMPLATE_SUFFIX: Final = ".md.j2"
 
-The orchestrator enables the hooks with `git config core.hooksPath .githooks`.
+def prompt_environment(directories: Sequence[Path]) -> jinja2.Environment   # the one Jinja setup
 
-**Tests** use real git repositories created in `tmp_path` (`git init`, `git -c user.name=t -c user.email=t@example.invalid commit`). They cover:
-- **Format and rendering:**
-  - frontmatter parsing, including the failure cases;
-  - CRLF and BOM handling;
-  - render variable rules;
-  - the dirty label.
-- **Fingerprints:**
-  - fingerprints changing when an include changes;
-  - cycle detection.
-- **Version recording and git hooks:**
-  - planning rules, including a merge with two references;
-  - index-versus-working-tree divergence: an unstaged edit does not affect the recorded
-    version;
-  - a full hook run with `core.hooksPath` pointing at the real `.githooks`;
-  - trailers appearing in `git log -1 --format=%B`.
+class PromptLibrary:
+    def __init__(self, directories: Sequence[Path]) -> None
+    def render(self, name: PromptName, variables: Mapping[str, object]) -> RenderedPrompt
+    def version_label(self, name: PromptName) -> str                        # needs no variables
 
----
-
-## `skills/` (Claude-Code-style skills)
-
+def default_prompt_directory() -> Path                                      # base_harness/prompt_templates
 ```
-<skills_dir>/<skill-name>/SKILL.md      frontmatter: name (== directory name), description
-<skills_dir>/<skill-name>/...           optional extra files (not loaded automatically)
-```
+- Directories are searched in the order given: the application's first, the library's last. That
+  holds for fragments too, so an application fragment replaces the library's of the same name.
+- The label comes from the manifest of the directory that holds the template.
 
-| File | Contract |
+| Problem | Error |
 |---|---|
-| `skill_metadata.py` | `class SkillMetadata(HarnessSettings)`: `name: SkillName` (`^[a-z0-9][a-z0-9-]{0,63}$`) and `description: str` (1–1024 characters, single paragraph). |
-| `skill_document.py` | `@dataclass(frozen=True, slots=True) class SkillDocument{metadata, body: str, skill_file: Path}`. `parse_skill_file(path: Path) -> SkillDocument` uses the `prompts.template_text` normalisation and frontmatter split (frontmatter validated as `SkillMetadata` through `config.parse_settings_text`). It raises `SkillFormatError` when the frontmatter is missing, the name differs from the directory name, or the body is empty. |
-| `skill_catalogue.py` | `class SkillCatalogue`, immutable. `from_directories(directories: Sequence[Path]) -> SkillCatalogue` scans `*/SKILL.md` one level deep, sorted. The same name twice raises `DuplicateSkillError`, and a missing directory raises `SkillError`. Methods: `get(name) -> SkillDocument` (`SkillNotFoundError`, listing the names); `names()`; `select(names: Sequence[SkillName]) -> SkillCatalogue` (unknown names raise `SkillNotFoundError`); `index_entries() -> tuple[SkillIndexEntry, ...]` (`{name, description}` sorted by name, used as the `skills` prompt variable); `is_empty`. |
-| `load_skill_tool.py` | `LOAD_SKILL_TOOL_NAME = "load_skill"`. `class LoadSkillArguments(ToolArguments)`: `skill_name: str`. `class LoadSkillConfiguration(ToolConfiguration)`: `skill_bodies: Mapping[SkillName, str]`. `load_skill_specification: ToolSpecification`, defined with `define_tool`: a pure function that returns `"# Skill: <name>\n\n<body>"`, or raises `ValueError("unknown skill 'x'; available: a, b")`, which the executor turns into self-healing feedback. `build_load_skill_tool(catalogue: SkillCatalogue) -> BoundTool` binds the spec with the selected skills' bodies. |
-| `__init__.py` | Re-exports. |
+| A directory that does not exist | `ConfigurationError` |
+| An unknown prompt name | `PromptNotFoundError` |
+| A missing variable, or an include whose name is a variable | `PromptRenderError` |
+| A template that is not valid Jinja, or includes a missing file | The raw Jinja error, when the agent is built |
 
-Tests cover:
-- the parser's failure cases;
-- the catalogue's duplicate, missing and select behaviour;
-- deterministic index ordering;
-- the `load_skill` tool through the real `ToolExecutor`, once WP5 exists.
+### The other modules
+- `rendered_prompt.py`: `RenderedPrompt{name, text, version_label}`, and `version_label_for(name,
+  entry, fingerprint)`: `name@unversioned#...` without an entry, else `name@v<N>#...`.
+- `fingerprinting.py`: `template_fingerprint(environment, template_name)`, a sha256 over the
+  template and every template it references. Line endings do not matter.
+- `version_manifest.py`: `PromptVersionEntry{version, fingerprint}`,
+  `PromptVersionManifest{prompts}`, `read_manifest` (a missing file is an empty manifest),
+  `write_manifest`, `parse_manifest_text` (invalid text raises `PromptManifestError`, which
+  says which copy is invalid) and
+  `serialise_manifest` (sorted, indented JSON).
+
+### `versioning.py`
+The only version reference is the manifest committed at `HEAD`.
+- `planned_manifest(committed, fingerprints)`: an unchanged template keeps its entry, a changed
+  one gets the committed version + 1, a new one gets version 1, and removed ones are kept, so a
+  version number never repeats.
+- `record(directory)` writes the plan and returns the names that changed.
+- `stale_prompts(directory)` returns the names whose entry on disk differs from the plan.
+- A directory git cannot read raises a raw `CalledProcessError`: treated as empty, it would reset
+  every version to 1.
+- Versioning reads one directory, so a template and its fragments must live in the same one.
+- `git_commit_of(directory)` is the full commit hash, plus `-dirty` when tracked files changed, or
+  `None` without git or a repository.
+
+### `versioning_cli.py`
+`base-harness-prompts record DIRECTORY...` and `check DIRECTORY...`. `check` exits 1 when a
+version is stale and prints the `record` command to run. `.githooks/pre-commit` runs `check` on
+every prompts directory of this repository. It reads the files on disk, not the git index.
+
+### `__init__.py`
+Re-exports exactly: `PromptLibrary`, `RenderedPrompt`, `default_prompt_directory`,
+`PromptVersionEntry`, `PromptVersionManifest`, `read_manifest`, `template_fingerprint`, `record`, `stale_prompts` and `git_commit_of`.
+
+### Tests
+
+| File | What it proves |
+|---|---|
+| `unit/prompts/test_prompts_prompt_library.py` | Text and label (unversioned, versioned, dirty); directory order; each catalogue error of the table. |
+| `unit/prompts/test_prompts_fingerprinting.py` | Nested fragments count; line endings do not; dynamic includes are refused. |
+| `unit/prompts/test_prompts_versioning.py` | The planning rules; the manifest text. |
+| `integration/prompts/test_prompts_versioning_commands.py` | `record`, `check`, the CLI and `git_commit_of` in real git repositories. |
+| `integration/prompts/test_prompts_repository_manifests.py` | This repository's own versions are current. |
+
+## `skills/`
+Layer 4. It imports `tools`, `config`, `errors`, `types`, `pydantic`, and `anthropic.types` and
+`langchain_core` for the `AgentTool` signatures.
+
+A skill is `<skills directory>/<skill-name>/SKILL.md`: YAML frontmatter between two `---` lines,
+then a Markdown body.
+
+### `skill_catalogue.py`
+- `SKILL_FILE_NAME = "SKILL.md"`; `LOAD_SKILL_TOOL_NAME = "load_skill"`, used by the index text
+  and by the tool.
+- `SkillMetadata(HarnessSettings)`, the frontmatter: `name` (matches `[a-z][a-z0-9-]{0,63}` and
+  equals the directory name) and `description` (one non-empty line).
+- `Skill{name, description, body}` is a frozen dataclass; the body is stripped.
+- `load_skill_catalogue(directory) -> Mapping[SkillName, Skill]` loads every subdirectory that
+  holds a `SKILL.md`, in sorted order, and ignores the rest. A BOM and CRLF line endings are fine.
+  - A missing directory raises a raw `FileNotFoundError`.
+  - Missing `---` lines, or a name that differs from the directory's, raise `SkillFormatError`
+    with `details={"path"}`.
+  - Invalid frontmatter raises the raw YAML or Pydantic error, with a note that names the file.
+- `skills_index_text(skills) -> str` is a header line and one `- <name>: <description>` line per
+  skill, or `""` without skills.
+
+### `load_skill_tool.py`
+`LoadSkillTool(skills)` is an `AgentTool` over the agent's selected skills. Its argument is
+`skill_name` (`LoadSkillArguments`). It returns the skill's body; invalid arguments and an unknown
+name give an error outcome the model can act on.
+
+### `__init__.py`
+Re-exports exactly: `Skill`, `load_skill_catalogue`, `skills_index_text` and `LoadSkillTool`.
+
+### Tests (`tests/unit/skills/`)
+- `test_skills_catalogue.py`: two skills load, with the index text; missing `---` lines, a wrong
+  name and a two-line description each raise and name the file.
+- `test_skills_load_skill_tool.py`: a known skill, an unknown one, and missing arguments.

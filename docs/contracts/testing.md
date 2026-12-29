@@ -1,76 +1,285 @@
-# Contracts: `testing/`, the fake Bedrock server (WP2)
+# Contract: `testing/`, the fake Claude server and the safety net
 
-`base_harness.testing` is shipped test support. Downstream projects use it to test their
-own agents offline.
+**Purpose:** run the **real** SDK clients end to end, offline, against a local HTTP
+server:
+- it scripts the model's replies;
+- it records what crossed the wire;
+- it rejects the protocol mistakes our agent loop could make.
 
-- It is stdlib-only (`http.server`, `threading`, `json`), plus `base_harness.errors` and
-  `base_harness.types`.
-- No other library package may import it (architecture test).
-- It must never contact the network beyond `127.0.0.1`.
+It is test tooling: the library never imports it.
 
-## Wire facts, verified against `anthropic` 2.20.0
+Imports: the standard library only.
+It never imports `base_harness` packages other than `testing` itself.
 
-The full research notes are in `.scratch/research/anthropic-sdk-bedrock.md`.
+## Surfaces
 
-**Mantle client** (`AsyncAnthropicBedrockMantle`):
-- Default base URL is `https://bedrock-mantle.{region}.api.aws/anthropic`.
-  `messages.create` and `stream` send `POST {base_url}/v1/messages`, so with
-  `base_url="http://127.0.0.1:<port>/anthropic"` the path is `/anthropic/v1/messages`.
-- The body is the first-party Messages body. Headers include `anthropic-version` and
-  `Authorization: AWS4-HMAC-SHA256 ...` (SigV4, service `bedrock-mantle`) plus
-  `X-Amz-Date`.
-- SigV4 signing works offline with dummy credentials (`AWS_ACCESS_KEY_ID`,
-  `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`) because `anthropic[bedrock]` (boto3/botocore) is
-  installed.
-- Streaming is plain SSE (`text/event-stream`), with these events:
+### `claude_surfaces.py`
+```python
+class ClaudeSurface(StrEnum):
+    ANTHROPIC = "anthropic"
+    BEDROCK_MANTLE = "bedrock_mantle"
+    BEDROCK_RUNTIME = "bedrock_runtime"
 
+@dataclass(frozen=True, slots=True)
+class RoutedRequest:
+    surface: ClaudeSurface
+    path_model_identifier: str | None   # bedrock-runtime only (URL-decoded from the path)
+    runtime_streaming: bool             # True for invoke-with-response-stream
+
+def route_request(path: str) -> RoutedRequest | None   # POST paths only
+def base_url_for(surface: ClaudeSurface, port: int) -> str
 ```
-event: message_start
-data: {"type":"message_start","message":{"id":..,"type":"message","role":"assistant","model":..,"content":[],"stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":N,"output_tokens":1,"cache_creation_input_tokens":N,"cache_read_input_tokens":N}}}
-event: content_block_start   data: {"type":"content_block_start","index":i,"content_block":{"type":"text","text":""}}
-event: content_block_delta   data: {"type":"content_block_delta","index":i,"delta":{"type":"text_delta","text":".."}}
-event: content_block_stop    data: {"type":"content_block_stop","index":i}
-event: message_delta         data: {"type":"message_delta","delta":{"stop_reason":"tool_use","stop_sequence":null},"usage":{"output_tokens":N}}
-event: message_stop          data: {"type":"message_stop"}
+| Path | Surface | `base_url_for` |
+|---|---|---|
+| `/v1/messages` | ANTHROPIC | `http://127.0.0.1:<port>` |
+| `/anthropic/v1/messages` | BEDROCK_MANTLE | `http://127.0.0.1:<port>/anthropic` |
+| `/model/{id}/invoke` | BEDROCK_RUNTIME, `runtime_streaming=False` | `http://127.0.0.1:<port>` |
+| `/model/{id}/invoke-with-response-stream` | BEDROCK_RUNTIME, `runtime_streaming=True` | (same) |
+
+Any other path gives `None`.
+
+## Requests and journal
+
+### `recorded_request.py`
+`@dataclass(frozen=True, slots=True) class RecordedRequest`, with fields:
+- `surface: ClaudeSurface`;
+- `path: str`;
+- `headers: Mapping[str, str]`, with lower-cased names;
+- `body: Mapping[str, object]`, the parsed JSON;
+- `streaming: bool`. This is `body.get("stream") is True` on ANTHROPIC and MANTLE, and
+  `runtime_streaming` on RUNTIME.
+
+Read-only properties:
+- `model_identifier`: `body.get("model")`, or the path model id on RUNTIME;
+- `messages: tuple[Mapping, ...]`;
+- `system_text: str`, the joined text of a string or block-list `system`;
+- `tool_names: tuple[str, ...]`, the declared tools;
+- `last_user_text: str`, the text blocks of the last user message;
+- `last_tool_results: tuple[Mapping, ...]`, the tool_result blocks of the last user
+  message.
+
+### `request_journal.py`
+`RequestJournal`, thread-safe with one lock:
+- `record_request(request)`, `record_failure(description: str)`;
+- `requests -> tuple[RecordedRequest, ...]`, `failures -> tuple[str, ...]`;
+- `assert_no_failures()` raises `AssertionError` listing the failures.
+
+## Scripted replies
+
+### `simulated_responses.py`
+```python
+@dataclass(frozen=True, slots=True)
+class SimulatedResponse:
+    content: tuple[Mapping[str, object], ...]
+    stop_reason: str | None   # None: the reply was cut off before its stop reason
+    usage: Mapping[str, object]
+
+def text_reply(text: str, *, usage: Mapping[str, object] | None = None) -> SimulatedResponse
+def tool_use_reply(tool_name: str, arguments: Mapping[str, object], *, text: str | None = None, usage=None) -> SimulatedResponse
+def multi_tool_use_reply(calls: Sequence[tuple[str, Mapping[str, object]]], *, usage=None) -> SimulatedResponse
+def emit_output_reply(arguments: Mapping[str, object], *, usage=None) -> SimulatedResponse   # tool_use_reply("emit_output", ...)
+def refusal_reply(*, usage=None) -> SimulatedResponse          # empty content, stop_reason "refusal"
+def max_tokens_reply(text: str, *, usage=None) -> SimulatedResponse   # stop_reason "max_tokens"
+def complete_message(response: SimulatedResponse, *, model: str) -> dict[str, object]
 ```
+- A `tool_use` id is `"toolu_" + uuid4().hex`, fixed when the reply is built. So each
+  reply object is sent once: a script never reuses one reply object (`[reply] * 2`
+  would repeat an id, which rule 4 of `message_validation` rejects).
+- The default usage is `{"input_tokens": 10, "output_tokens": 5, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0}`.
+- `stop_reason` is `"tool_use"` when a `tool_use` block exists, otherwise `"end_turn"`,
+  except for the explicit replies above.
+- `complete_message` returns:
+  ```python
+  {"id": "msg_" + uuid4().hex, "type": "message", "role": "assistant", "model": model,
+   "content": [...], "stop_reason": ..., "stop_sequence": None, "usage": {...}}
+  ```
 
-- **Thinking blocks** start with `{"type":"thinking","thinking":"","signature":""}`, then
-  `thinking_delta {thinking}` and `signature_delta {signature}`.
-- **Tool use blocks** start with `{"type":"tool_use","id":..,"name":..,"input":{}}`,
-  then one or more `input_json_delta {partial_json}`.
-- The implementer must verify every event shape by round-tripping through the real SDK
-  (`stream.get_final_message()`) in the tests.
+### `simulated_errors.py`
+- `@dataclass(frozen=True, slots=True) class SimulatedError{status: int, error_type: str, message: str, headers: Mapping[str, str]}`.
+- Builders:
 
-**`AsyncAnthropicBedrock`** (bedrock-runtime):
-- `POST /model/{model}/invoke` with `anthropic_version` in the body, and `model` and
-  `stream` removed.
-- Its streaming uses the AWS binary eventstream. That is **not** supported by the fake
-  server; non-streaming invoke is.
+  | Builder | `status`, `error_type` |
+  |---|---|
+  | `rate_limited()` | 429, `rate_limit_error`, with header `retry-after-ms: 1` (the SDK honours it, so a retry is fast; it ignores `retry-after: 0`) |
+  | `overloaded()` | 529, `overloaded_error` |
+  | `authentication_failed()` | 401, `authentication_error` |
+  | `invalid_request(message)` | 400, `invalid_request_error` |
+  | `not_found()` | 404, `not_found_error` |
 
-**Error statuses.** The SDK maps 400, 401, 403, 404, 409, 413, 422, 429, 500, 503, 504
-and 529 to typed exceptions. By default it retries 408, 409, 429, 5xx and connection
-errors (`max_retries=2`).
+- `error_body(error) -> dict` returns
+  `{"type": "error", "error": {"type": ..., "message": ...}}`.
 
-## Modules
+### `simulated_policies.py`
+- `type SimulatedReply = SimulatedResponse | SimulatedError`.
+- `class SimulatedModelPolicy(Protocol): def respond(self, request: RecordedRequest) -> SimulatedReply`.
+- `ScriptedPolicy(replies: Sequence[SimulatedReply])` gives one reply per request, in
+  order. When the script is exhausted it raises `AssertionError("script exhausted")`.
+- `RoutedPolicy(routes: Mapping[str, SimulatedModelPolicy])` delegates to the first route
+  whose key is a substring of `request.system_text`. No match raises `AssertionError`.
 
-| File | Contract |
+## Protocol rules (only the ones that catch our bugs)
+
+### `message_validation.py`
+`message_violations(body: Mapping[str, object]) -> tuple[str, ...]` returns one sentence
+per broken rule:
+1. `messages` is a non-empty list, and the first and the last message have role `user`.
+2. Every message has non-empty content, and no text block has empty text.
+3. Every `tool_use` id is answered by exactly one `tool_result`
+   in the next message. Those `tool_result` blocks come first in that message, and every
+   `tool_result` answers a `tool_use` of the message immediately before it.
+4. `tool_use` ids are unique across the conversation.
+
+Consecutive messages of one role are valid: the API combines them into a single turn (API
+reference, `messages`).
+
+Each validator reports the first offence per rule. The empty-text rule also covers text
+blocks nested in a `tool_result`.
+
+### `request_validation.py`
+`request_violations(body, *, surface) -> tuple[str, ...]`:
+1. `model` is a non-empty string, and `max_tokens` is a positive int.
+2. Every declared tool name matches `^[a-zA-Z0-9_-]{1,64}$`. The history may call a tool that is
+   not declared: the model invented the name, and the agent answered with an error.
+3. `tool_choice`, if present, has `type` `"auto"` or `"none"` (forced choice is
+   rejected).
+4. There are at most 4 `cache_control` markers in total: top-level, system blocks, tools
+   and top-level message content blocks.
+5. `thinking`, if present, equals `{"type": "adaptive"}`. `temperature`, `top_p` and
+   `top_k` are absent.
+6. On `BEDROCK_RUNTIME` there is no top-level `cache_control`: the real endpoint has no
+   automatic caching and answers that field with a 400.
+
+## Encoding
+
+### `stream_encoding.py`
+- `stream_events(message: Mapping) -> tuple[dict, ...]` gives the Messages stream events
+  in order: `message_start` (empty content, input usage), then per block a
+  `content_block_start`, one delta and a `content_block_stop`, then `message_delta`
+  (stop reason, output usage) and `message_stop`. The delta is:
+  - `text_delta` for text;
+  - `input_json_delta` with `json.dumps(input)` for tool_use;
+  - `thinking_delta` then `signature_delta` for thinking.
+- `message_start` carries `stop_reason: None` and `output_tokens: 0`, the shape the SDK
+  expects. Any other block type raises `InvalidSimulationError`.
+- `compact_json(value) -> str` writes JSON as the API does: compact, with raw characters.
+- `server_sent_events(message) -> bytes` gives each event as
+  `"event: <type>\ndata: <compact json>\n\n"`.
+
+### `aws_event_stream.py`
+`encode_message_as_event_stream_frames(message) -> tuple[bytes, ...]` gives one binary frame per
+stream event, as `InvokeModelWithResponseStream` sends them. `encode_event_stream_frame(headers,
+payload) -> bytes` writes one frame; the module docstring holds the byte layout.
+
+## Server
+
+### `request_handler.py`
+```python
+class FakeClaudeHttpServer(ThreadingHTTPServer):
+    daemon_threads = True
+    def __init__(self, policy: SimulatedModelPolicy, journal: RequestJournal) -> None
+        # super().__init__(("127.0.0.1", 0), FakeClaudeRequestHandler), then stores both
+        # as the public attributes policy and journal.
+```
+`class FakeClaudeRequestHandler(BaseHTTPRequestHandler)` with
+`protocol_version = "HTTP/1.1"`.
+- It reads `policy` and `journal` through `cast(FakeClaudeHttpServer, self.server)`.
+- `log_message` is silenced.
+
+`do_POST` does these steps in order:
+1. It reads exactly `Content-Length` bytes first, so the connection stays usable
+   whatever happens next.
+2. `route_request(self.path)`. `None` gives 404 and a journal failure.
+3. Invalid JSON, or a body that is not an object, gives 400 `invalid_request_error` and
+   a journal failure.
+4. It builds the `RecordedRequest` and calls `journal.record_request`.
+5. Checking the request and building the answer run inside one `try`. Any exception, whether in validation,
+   in `policy.respond`, or while building the answer, gives 500 with the header
+   `x-should-retry: false` (the SDK never retries a test bug), and a journal failure
+   with the exception text. Inside the `try`:
+   1. It computes
+      `message_violations(body) + request_violations({**body, "model": request.model_identifier}, surface=request.surface)`.
+      The bedrock-runtime body carries no `model`, so the path id fills it in; on the
+      other surfaces this changes nothing. A non-empty result gives 400
+      `invalid_request_error` with the violations joined by `"; "`, and a journal
+      failure. The policy is not asked.
+   2. It calls `policy.respond(request)`.
+   3. It builds the full answer bytes:
+      - a `SimulatedError` is answered with its status, its headers and `error_body`;
+      - a `SimulatedResponse` is first turned into a message with
+        `complete_message(reply, model=request.model_identifier)`, then encoded:
+        - streaming on ANTHROPIC or MANTLE: `text/event-stream` with `server_sent_events`;
+        - streaming on RUNTIME: `application/vnd.amazon.eventstream` with the
+          event-stream frames;
+        - otherwise: `application/json` with the message.
+6. It writes the answer. Every response sets `Content-Length` and writes the full body
+   at once.
+
+### `fake_claude_server.py`
+```python
+class FakeClaudeServer:
+    def __init__(self, policy: SimulatedModelPolicy) -> None
+    def __enter__(self) -> Self   # ThreadingHTTPServer(("127.0.0.1", 0), FakeClaudeRequestHandler) on a daemon thread
+    def __exit__(self, *exception_details: object) -> None   # shutdown() then server_close()
+    @property
+    def journal(self) -> RequestJournal
+    @property
+    def port(self) -> int
+    def base_url_for(self, surface: ClaudeSurface) -> str
+```
+- `__init__` creates the `RequestJournal` and stores the policy.
+- `__enter__` builds `FakeClaudeHttpServer(policy, journal)`, then
+  starts `serve_forever(poll_interval=0.05)` on a daemon `threading.Thread`, so each
+  exit takes about 50 ms.
+- `__exit__` calls `shutdown()`, then `server_close()`, then joins the thread.
+- `port` is `server_address[1]`, and `base_url_for` delegates to
+  `claude_surfaces.base_url_for`.
+- Handler threads are daemon threads. One may still serve an open keep-alive connection
+  briefly after `__exit__`; joining them could deadlock, so it is documented, not handled.
+- No other checks: for example, reading `port` before `__enter__` fails with the raw
+  `AttributeError`.
+
+### `testing_errors.py`
+`InvalidSimulationError`, an `AssertionError`. The policies raise plain `AssertionError`.
+
+## The safety net
+
+### `environment.py`
+`applied_fake_credentials()` is a context manager. While it is applied, no Anthropic API or
+Amazon Bedrock client can reach a real provider or use a real credential:
+- the credentials are fake, and a client built without a `base_url` aims at `127.0.0.1:9`, where
+  nothing listens;
+- every variable, profile and file from which the clients of the three surfaces read a real
+  credential is hidden;
+- no proxy sees a request, and LangSmith tracing is off.
+
+The previous environment is restored exactly at the end.
+
+### The root `conftest.py`
+It applies the safety net to every offline test session, for the library, the graphs and the evals.
+Its docstring is the contract. Never weaken it.
+
+### `__init__.py`
+Re-export: `FakeClaudeServer`, `ClaudeSurface`, `RecordedRequest`, `RequestJournal`,
+`SimulatedModelPolicy`, `SimulatedReply`, `ScriptedPolicy`, `RoutedPolicy`,
+`SimulatedResponse`, `SimulatedError`, `text_reply`, `tool_use_reply`,
+`multi_tool_use_reply`, `emit_output_reply`, `refusal_reply`, `max_tokens_reply`,
+`rate_limited`, `overloaded`, `authentication_failed`, `invalid_request`, `not_found`
+and `applied_fake_credentials`.
+
+## Tests
+
+| File | What it proves |
 |---|---|
-| `recorded_request.py` | `@dataclass(frozen=True, slots=True) class RecordedRequest`. Fields: `method: str`, `path: str`, `header_names: frozenset[str]` (lowercased), `authorization_scheme: str \| None` (the first token of `Authorization`, for example `AWS4-HMAC-SHA256`; **never store the header value**), `body: Mapping[str, object]` (parsed JSON, deep-frozen with MappingProxyType and tuples) and `endpoint_kind: Literal["mantle", "bedrock_runtime"]`. Helpers: `model_identifier` (property: from the body, or from the path for bedrock-runtime), `is_streaming` (property), `system_text() -> str`, `tool_names() -> tuple[str, ...]`, `messages() -> tuple[Mapping, ...]`. |
-| `request_journal.py` | `class RequestJournal` is thread-safe and append-only. Members: `record(request)`, `requests() -> tuple[RecordedRequest, ...]`, `last() -> RecordedRequest` (raises `AssertionError` if empty), `count`, `clear()`. |
-| `simulated_responses.py` | Pure builders for **response dicts** (the JSON a real Messages API returns):<br>- `text_response(text, *, model, stop_reason="end_turn", usage=None, thinking: str \| None = None)`;<br>- `tool_use_response(calls: Sequence[SimulatedToolCall], *, model, text: str \| None = None, thinking: str \| None = None, usage=None)`;<br>- `refusal_response(*, model, category="cyber", explanation="...")`;<br>- `truncated_response(*, model, partial_text)` (`stop_reason="max_tokens"`).<br>`SimulatedToolCall{name, arguments: Mapping, identifier: str \| None}` (ids are generated deterministically as `toolu_fake_<counter>` by a `ResponseIdentifierSequence` passed in, or derived from a hash). `SimulatedUsage{input_tokens=..., output_tokens=..., cache_creation_input_tokens=0, cache_read_input_tokens=0}`. A thinking block includes a deterministic fake `signature` (`"sig_" + sha256(thinking)[:24]`). |
-| `simulated_errors.py` | `@dataclass(frozen=True) class SimulatedHttpError{status: int, error_type: str, message: str, retry_after_seconds: float \| None = None}`, which the server returns as `{"type":"error","error":{"type":..,"message":..}}` with the status code. |
-| `simulated_policies.py` | `class SimulatedModelPolicy(Protocol)`: `respond(request: RecordedRequest) -> Mapping[str, object] \| SimulatedHttpError`. Implementations:<br>- `ScriptedPolicy(responses: Sequence[Mapping \| SimulatedHttpError \| Callable[[RecordedRequest], Mapping \| SimulatedHttpError]])` returns the responses in order and raises `ScriptExhaustedError`, a plain `AssertionError` subclass, when they run out; it is reported as HTTP 500 with a clear message plus a journal flag.<br>- `RuleBasedPolicy(rules: Sequence[tuple[Callable[[RecordedRequest], bool], SimulatedModelPolicy \| Callable]], fallback=None)`: the first matching predicate wins.<br>- `RoutedPolicy(routes: Mapping[str, SimulatedModelPolicy])` routes by a marker substring found in the system prompt text (for example the gate verifier's system prompt marker), with a default route.<br>- Helpers: `last_tool_results(request) -> tuple[Mapping, ...]` and `available_tool_names(request)`, for writing rule predicates. |
-| `server_sent_events.py` | `encode_message_as_events(message: Mapping[str, object]) -> bytes` turns a full response dict into the SSE byte stream described above. Text arrives in two deltas when it is longer than one character, and tool input JSON arrives in two `input_json_delta` chunks, to exercise the SDK's accumulation. It is deterministic. |
-| `fake_bedrock_server.py` | `class FakeBedrockServer`, a context manager (`__enter__` and `__exit__`, plus async `__aenter__` and `__aexit__`). Constructor: `(policy: SimulatedModelPolicy, *, require_signed_requests: bool = True, region: str = "us-east-1")`. It runs a `ThreadingHTTPServer` on `127.0.0.1:0` in a daemon thread. Properties: `base_url` (Mantle form, `http://127.0.0.1:<port>/anthropic`), `runtime_base_url` (bedrock-runtime form, `http://127.0.0.1:<port>`) and `journal: RequestJournal`. Routes:<br>- `POST <prefix>/v1/messages`: answered as JSON, or as SSE when `body["stream"]` is true. It also accepts `/v1/messages/count_tokens`, returning `{"input_tokens": len(json)/4}`.<br>- `POST /model/{model}/invoke`: answered as JSON.<br>- Anything else gets a 404 with an error body.<br>When `require_signed_requests` is true and the `Authorization` header is missing, it returns a 403 error, so tests prove the SDK signed the request. It sets a `request-id` response header (`req_fake_<n>`). The response `model` is filled in from the request when absent. Handler exceptions return a 500 with the traceback summary in the message, never hang. `stop()` is idempotent. |
-| `environment.py` | `fake_aws_environment() -> dict[str, str]` returns `{"AWS_ACCESS_KEY_ID": "fake-access-key", "AWS_SECRET_ACCESS_KEY": "fake-secret-key", "AWS_REGION": "us-east-1"}`. `@contextmanager applied_fake_aws_environment()` sets them and removes any `AWS_PROFILE`, `AWS_SESSION_TOKEN`, `AWS_BEARER_TOKEN_BEDROCK` and `ANTHROPIC_AWS_API_KEY` for the duration, then restores the previous values. Tests use it so real credentials are never picked up. |
-| `__init__.py` | Re-exports the public names. |
+| `unit/testing/test_fake_claude_environment.py` | The fake values are applied, every credential source in a written-out list is hidden, the environment is restored (also after an error), and the SDK or botocore really reads each credential and endpoint name. |
+| `unit/testing/test_fake_claude_message_validation.py` | Valid histories pass, and each way to break a rule gives one sentence. |
+| `unit/testing/test_fake_claude_request_validation.py` | The same for requests; only bedrock-runtime refuses automatic caching. |
+| `unit/testing/test_fake_claude_policies.py` | Script order and exhaustion; the first matching route answers, and no match raises. |
+| `unit/testing/test_fake_claude_stream_encoding.py` | The event order for thinking, text and tool_use blocks; an unknown block type raises. |
+| `unit/testing/test_fake_claude_aws_event_stream.py` | botocore and the SDK decode the frames. |
+| `integration/testing/test_fake_claude_surfaces.py` | On each surface the real SDK rebuilds the scripted reply, created or streamed. |
+| `integration/testing/test_fake_claude_errors.py` | Each simulated error raises the matching SDK exception; a protocol violation is refused and recorded, and the policy is never asked. |
+| `integration/testing/test_fake_claude_credential_tripwire.py` | A client built without a `base_url` hits the tripwire. |
+| `integration/testing/test_fake_claude_safety_net_processes.py` | The safety net holds in a fresh process, and a live session runs no offline test. |
 
-Tests, in `tests/unit/testing/` and `tests/integration/testing/`, use the **real**
-`AsyncAnthropicBedrockMantle` and `AsyncAnthropicBedrock` clients against the server:
-- `create` and `stream` with text, thinking (the signature is preserved) and tool use;
-- multiple tool uses in one response;
-- error statuses mapping to SDK exceptions;
-- the journal capturing bodies;
-- unsigned requests rejected;
-- script exhaustion reported;
-- concurrent requests.
+`tests/integration/testing/conftest.py` holds the `client_for` fixture, which builds the real SDK
+client for each surface.
