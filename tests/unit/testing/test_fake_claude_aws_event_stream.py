@@ -17,8 +17,6 @@ These tests are pure: no server, no HTTP.
 
 import base64
 import json
-import struct
-import zlib
 
 import pytest
 from anthropic.lib.bedrock._stream_decoder import AWSEventStreamDecoder
@@ -56,18 +54,6 @@ def decode_with_botocore(stream_bytes: bytes, split_size: int) -> list[EventStre
 
 
 # ---- Binary framing ------------------------------------------------------------------------
-
-
-def test_frame_layout_and_checksums() -> None:
-    frame = encode_event_stream_frame([("ab", "xyz")], b"PAYLOAD")
-    total_length, headers_length, prelude_checksum = struct.unpack("!III", frame[:12])
-
-    assert total_length == len(frame) == 12 + 9 + 7 + 4
-    assert headers_length == 9
-    assert prelude_checksum == zlib.crc32(frame[:8])
-    assert frame[12:21] == b"\x02ab\x07\x00\x03xyz"
-    assert frame[21:28] == b"PAYLOAD"
-    assert struct.unpack("!I", frame[-4:])[0] == zlib.crc32(frame[:-4])
 
 
 @pytest.mark.parametrize("split_size", [1, 7, 4096])

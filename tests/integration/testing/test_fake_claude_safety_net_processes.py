@@ -73,7 +73,6 @@ def run_python(
     )
 
 
-@pytest.mark.slow
 def test_missing_profiles_and_bearer_tokens_do_not_reach_the_sdk() -> None:
     completed = run_python(
         ["-c", SIGNING_SCRIPT],
@@ -87,7 +86,6 @@ def test_missing_profiles_and_bearer_tokens_do_not_reach_the_sdk() -> None:
     assert completed.returncode == 0, completed.stderr[-2000:]
 
 
-@pytest.mark.slow
 def test_a_live_session_deselects_every_offline_test() -> None:
     this_file = str(Path(__file__).relative_to(REPOSITORY_ROOT))
 
@@ -96,4 +94,4 @@ def test_a_live_session_deselects_every_offline_test() -> None:
         {"BASE_HARNESS_LIVE_TESTS": "1"},
     )
 
-    assert "no tests collected" in completed.stdout, completed.stdout[-2000:]
+    assert completed.returncode == pytest.ExitCode.NO_TESTS_COLLECTED, completed.stdout[-2000:]

@@ -5,8 +5,8 @@ Contract
 ``request_violations(body, *, surface) -> tuple[str, ...]`` returns one sentence per broken rule
 (describing its first offence), in rule order:
 1. ``model`` is a non-empty string, and ``max_tokens`` is a positive int.
-2. Every ``tool_use`` name in the history is declared in ``tools``, and every declared
-   name matches ``^[a-zA-Z0-9_-]{1,64}$``.
+2. Every declared tool name matches ``^[a-zA-Z0-9_-]{1,64}$``. The history may call a tool
+   that is not declared: the model invented the name, and the agent answered with an error.
 3. ``tool_choice``, if present, has ``type`` ``"auto"`` or ``"none"`` (forced choice is
    rejected).
 4. There are at most 4 ``cache_control`` markers in total: top-level, system blocks,
@@ -72,17 +72,12 @@ def _model_and_max_tokens_violation(body: Mapping[str, object]) -> str | None:
 
 
 def _tool_name_violation(body: Mapping[str, object]) -> str | None:
-    """Rule 2: history tool names are declared, and declared names are well formed."""
-    declared_names = [tool.get("name") for tool in _objects(body.get("tools"))]
+    """Rule 2: declared tool names are well formed."""
+    for tool in _objects(body.get("tools")):
+        name = tool.get("name")
 
-    for name in declared_names:
         if not isinstance(name, str) or TOOL_NAME_PATTERN.fullmatch(name) is None:
             return f"tool name {name!r} must match {TOOL_NAME_PATTERN.pattern}."
-
-    for message in _objects(body.get("messages")):
-        for block in _objects(message.get("content")):
-            if block.get("type") == "tool_use" and block.get("name") not in declared_names:
-                return f"tool_use calls {block.get('name')!r}, which is not declared in tools."
 
     return None
 

@@ -96,5 +96,4 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 markers = [
     "live: calls a real provider, the Anthropic API or Amazon Bedrock (skipped unless BASE_HARNESS_LIVE_TESTS=1; see the root conftest.py)",
-    "slow: starts subprocesses or servers",
 ]

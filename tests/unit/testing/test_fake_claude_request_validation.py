@@ -6,11 +6,13 @@ Contract under test
 call in the history, ``tool_choice`` auto, adaptive thinking, three cache markers), and
 exactly one sentence for a request that breaks exactly one rule:
 1. ``max_tokens`` is not positive, or ``model`` is empty or missing;
-2. the history calls a tool that is not declared, or a declared name is malformed;
+2. a declared tool name is malformed or over 64 characters (a call of a tool that is not
+   declared is valid);
 3. ``tool_choice`` forces a tool;
 4. five ``cache_control`` markers (top-level, two system blocks, a tool, a message
    block);
-5. a sampling parameter is present, or ``thinking`` is not adaptive.
+5. a sampling parameter is present, or ``thinking`` is not adaptive;
+6. on bedrock-runtime only, a top-level ``cache_control`` is present.
 
 These tests are pure: no server, no HTTP.
 """
@@ -73,9 +75,15 @@ CASES = [
     ),
     pytest.param(
         {**VALID_BODY, "tools": [{**WEATHER_TOOL, "name": "get_time"}]},
-        ("'get_weather'",),
-        id="rule-2-undeclared-tool",
+        (),
+        id="valid-call-of-an-undeclared-tool",
     ),
+    pytest.param(
+        {**VALID_BODY, "tools": [WEATHER_TOOL, {"name": "a" * 65}]},
+        ("must match",),
+        id="rule-2-long-name",
+    ),
+    pytest.param({**VALID_BODY, "tool_choice": {"type": "none"}}, (), id="valid-no-tool-choice"),
     pytest.param(
         {**VALID_BODY, "tool_choice": {"type": "tool", "name": "get_weather"}},
         ("forces",),

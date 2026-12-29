@@ -98,6 +98,12 @@ CASES = [
         ("exactly one tool_result",),
         id="rule-3-answered-twice",
     ),
+    pytest.param([], ("non-empty",), id="rule-1-no-messages"),
+    pytest.param(
+        [USER_TEXT, REPEATED_CALL, FIRST_RESULT_ONLY, FIRST_RESULT_ONLY],
+        ("answers no tool_use",),
+        id="rule-3-late-result",
+    ),
     pytest.param([FIRST_RESULT_ONLY], ("answers no tool_use",), id="rule-3-orphan-result"),
     pytest.param(
         [

@@ -16,8 +16,8 @@ safe for the real SDK clients:
 - no LangSmith tracing, which would upload every prompt and tool result: its four switches
   are removed;
 - no other credential source, even when a test deletes the dummy keys: it removes
-  every variable the SDK or botocore would read a real credential, token, profile or
-  extra header from (``REMOVED_VARIABLES``: ``ANTHROPIC_AUTH_TOKEN``,
+  every variable from which the clients of the three surfaces, or botocore, would read a
+  real credential, token, profile or extra header (``REMOVED_VARIABLES``: ``ANTHROPIC_AUTH_TOKEN``,
   ``ANTHROPIC_PROFILE``, ``ANTHROPIC_CUSTOM_HEADERS``, the federation variables,
   ``ANTHROPIC_AWS_API_KEY``, the AWS session token and its expiration, the account id,
   both profile variables, the web

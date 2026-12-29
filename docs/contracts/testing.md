@@ -138,8 +138,8 @@ blocks nested in a `tool_result`.
 ### `request_validation.py`
 `request_violations(body, *, surface) -> tuple[str, ...]`:
 1. `model` is a non-empty string, and `max_tokens` is a positive int.
-2. Every `tool_use` name in the history is declared in `tools`, and every declared name
-   matches `^[a-zA-Z0-9_-]{1,64}$`.
+2. Every declared tool name matches `^[a-zA-Z0-9_-]{1,64}$`. The history may call a tool that is
+   not declared: the model invented the name, and the agent answered with an error.
 3. `tool_choice`, if present, has `type` `"auto"` or `"none"` (forced choice is
    rejected).
 4. There are at most 4 `cache_control` markers in total: top-level, system blocks, tools
@@ -192,7 +192,7 @@ class FakeClaudeHttpServer(ThreadingHTTPServer):
 3. Invalid JSON, or a body that is not an object, gives 400 `invalid_request_error` and
    a journal failure.
 4. It builds the `RecordedRequest` and calls `journal.record_request`.
-5. Everything from here on runs inside one `try`. Any exception, whether in validation,
+5. Checking the request and building the answer run inside one `try`. Any exception, whether in validation,
    in `policy.respond`, or while building the answer, gives 500 with the header
    `x-should-retry: false` (the SDK never retries a test bug), and a journal failure
    with the exception text. Inside the `try`:
@@ -239,16 +239,17 @@ class FakeClaudeServer:
   `AttributeError`.
 
 ### `testing_errors.py`
-`FakeClaudeError` and `InvalidSimulationError`. The policies raise plain `AssertionError`.
+`InvalidSimulationError`, an `AssertionError`. The policies raise plain `AssertionError`.
 
 ## The safety net
 
 ### `environment.py`
-`applied_fake_credentials()` is a context manager. While it is applied, no SDK client can reach a
-real provider or use a real credential:
+`applied_fake_credentials()` is a context manager. While it is applied, no Anthropic API or
+Amazon Bedrock client can reach a real provider or use a real credential:
 - the credentials are fake, and a client built without a `base_url` aims at `127.0.0.1:9`, where
   nothing listens;
-- every variable, profile and file that could hold a real credential is hidden;
+- every variable, profile and file from which the clients of the three surfaces read a real
+  credential is hidden;
 - no proxy sees a request, and LangSmith tracing is off.
 
 The previous environment is restored exactly at the end.

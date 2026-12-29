@@ -2,15 +2,13 @@
 
 Contract under test
 -------------------
-- For the whole session the environment carries the fake credentials and tripwire base
-  URLs of ``applied_fake_credentials``: ``ANTHROPIC_BASE_URL`` and both Bedrock base URL
-  variables are ``http://127.0.0.1:9``.
 - The real SDK client of every surface, built without ``base_url``, aims at
   ``http://127.0.0.1:9`` and its request fails with ``anthropic.APIConnectionError``
   (nothing listens there): a test that forgets ``base_url`` never reaches a real host.
-"""
 
-import os
+The endpoint comes from the environment variables the safety net sets, one per surface, so
+this also proves that the whole test session runs inside it.
+"""
 
 import anthropic
 import pytest
@@ -32,15 +30,6 @@ def client_without_base_url(surface: ClaudeSurface) -> ClaudeClient:
         return AsyncAnthropicBedrockMantle(max_retries=0, timeout=CONNECT_TIMEOUT_SECONDS)
 
     return AsyncAnthropicBedrock(max_retries=0, timeout=CONNECT_TIMEOUT_SECONDS)
-
-
-def test_the_session_runs_inside_the_safety_net() -> None:
-    for name in (
-        "ANTHROPIC_BASE_URL",
-        "ANTHROPIC_BEDROCK_MANTLE_BASE_URL",
-        "ANTHROPIC_BEDROCK_BASE_URL",
-    ):
-        assert os.environ[name] == TRIPWIRE_BASE_URL
 
 
 @pytest.mark.parametrize("surface", tuple(ClaudeSurface))

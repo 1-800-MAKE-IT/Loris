@@ -9,8 +9,8 @@ Contract under test
   under test fails.
 - On exit, also when the body raises, ``os.environ`` equals what it was before, key for
   key (nested inside the session-wide application of the root ``conftest.py``).
-- Every variable name it touches is one the ``anthropic`` SDK or ``botocore`` actually
-  reads, so an SDK rename fails here instead of silently opening a hole.
+- Every credential and endpoint variable it touches is one the ``anthropic`` SDK or
+  ``botocore`` actually reads, so an SDK rename fails here instead of silently opening a hole.
 
 The pre-existing values used here are placeholders set through ``monkeypatch``; no real
 credential is read or printed. ``monkeypatch`` also restores the process environment.
@@ -93,6 +93,11 @@ def package_directory(package_name: str) -> Path:
     return Path(specification.origin).parent
 
 
+def not_hidden(name: str) -> bool:
+    """Whether a configuration variable still has its old value, or names a real path."""
+    return os.environ[name].startswith("placeholder-") or Path(os.environ[name]).exists()
+
+
 @pytest.fixture
 def placeholder_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     """Give every touched variable but one a placeholder, so hiding and restoring show."""
@@ -106,7 +111,7 @@ def placeholder_environment(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_fake_values_are_applied_and_real_ones_hidden() -> None:
     with applied_fake_credentials():
         assert {name: os.environ[name] for name in EXPECTED_VALUES} == EXPECTED_VALUES
-        assert [name for name in CONFIGURATION_PATHS if Path(os.environ[name]).exists()] == []
+        assert [name for name in CONFIGURATION_PATHS if not_hidden(name)] == []
         assert [name for name in MUST_BE_HIDDEN if name in os.environ] == []
 
 

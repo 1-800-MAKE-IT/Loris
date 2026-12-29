@@ -16,7 +16,7 @@ These tests are pure: no server, no HTTP.
 """
 
 from dataclasses import replace
-from typing import cast
+from typing import Any, cast
 
 import pytest
 
@@ -39,6 +39,8 @@ def test_thinking_text_and_tool_use_blocks_stream_in_order() -> None:
         for event in events
     ]
 
+    started = cast(dict[str, Any], events[0]["message"])
+    assert (started["stop_reason"], started["usage"]["output_tokens"]) == (None, 0)
     assert described_events == [
         ("message_start", None),
         ("content_block_start", None),

@@ -8,9 +8,9 @@ from ``BASE_HARNESS_LIVE_TESTS``, before any fixture runs:
   ``fake_credentials_for_the_session`` (autouse, session scope) applies
   ``base_harness.testing.applied_fake_credentials`` for the whole session. While it is
   applied:
-  - every SDK client can only authenticate with fake credentials (dummy AWS keys and a
-    dummy ``ANTHROPIC_API_KEY``); no real credential, token, profile, AWS or boto config
-    file or Anthropic profile can be picked up;
+  - every client of the three surfaces can only authenticate with fake credentials (dummy AWS
+    keys and a dummy ``ANTHROPIC_API_KEY``); no real credential, token, profile, AWS or boto
+    config file or Anthropic profile can be picked up;
   - a client built without an explicit ``base_url`` targets ``http://127.0.0.1:9``
     (``ANTHROPIC_BASE_URL``, ``ANTHROPIC_BEDROCK_MANTLE_BASE_URL``,
     ``ANTHROPIC_BEDROCK_BASE_URL``) and fails to connect, so no test reaches the
