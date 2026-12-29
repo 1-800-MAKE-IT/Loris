@@ -5,7 +5,8 @@ Contract under test
 - Two calls give two ``tool_result`` blocks in call order, and each call emits
   ``ToolCallStarted`` (arguments preview) then ``ToolCallCompleted`` (``succeeded``,
   output preview), with ``occurred_at`` from ``time.time()`` and ``duration_seconds``
-  from two ``time.perf_counter()`` readings.
+  from two ``time.perf_counter()`` readings. A call that fails is not ``succeeded``, and
+  both previews are cut to the dispatcher's limit.
 - A call naming an unknown tool gives an error block listing the available tools, sorted,
   and its events report the failure.
 
@@ -90,30 +91,31 @@ def frozen_clock(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.usefixtures("frozen_clock")
-async def test_two_calls_give_two_blocks_in_order_with_their_events() -> None:
+async def test_a_good_and_a_bad_call_give_two_blocks_in_order_with_their_events() -> None:
     sink = RecordingSink()
     calls = [
-        ToolCall(FIRST, ECHO, {"text": "first"}),
-        ToolCall(SECOND, ECHO, {"text": "second"}),
+        ToolCall(FIRST, ECHO, {"text": "first text"}),
+        ToolCall(SECOND, ECHO, {"text": 5}),
     ]
 
     blocks = await execute_tool_calls(
         calls,
         {ECHO: echo_tool("echo")},
         config=RunnableConfig(),
-        events=EventDispatcher([sink], max_preview_characters=400),
+        events=EventDispatcher([sink], max_preview_characters=8),
         scope=SCOPE,
     )
 
-    assert blocks == [
-        {"type": "tool_result", "tool_use_id": FIRST, "content": "first", "is_error": False},
-        {"type": "tool_result", "tool_use_id": SECOND, "content": "second", "is_error": False},
+    assert [(block["tool_use_id"], block.get("is_error")) for block in blocks] == [
+        (FIRST, False),
+        (SECOND, True),
     ]
+    assert blocks[0].get("content") == "first text"
     assert sink.events == [
-        ToolCallStarted(SCOPE, 100.0, ECHO, FIRST, '{"text": "first"}'),
-        ToolCallCompleted(SCOPE, 100.0, ECHO, FIRST, True, 0.25, "first"),
-        ToolCallStarted(SCOPE, 100.0, ECHO, SECOND, '{"text": "second"}'),
-        ToolCallCompleted(SCOPE, 100.0, ECHO, SECOND, True, 0.5, "second"),
+        ToolCallStarted(SCOPE, 100.0, ECHO, FIRST, '{"text"…'),
+        ToolCallCompleted(SCOPE, 100.0, ECHO, FIRST, True, 0.25, "first t…"),
+        ToolCallStarted(SCOPE, 100.0, ECHO, SECOND, '{"text"…'),
+        ToolCallCompleted(SCOPE, 100.0, ECHO, SECOND, False, 0.5, "The arg…"),
     ]
 
 
@@ -132,7 +134,8 @@ async def test_unknown_tool_gives_an_error_block() -> None:
         {
             "type": "tool_result",
             "tool_use_id": FIRST,
-            "content": "Unknown tool 'missing'. Available tools: add, echo.",
+            "content": "Unknown tool 'missing'. Call one of the tools you were given, by "
+            "its exact name.",
             "is_error": True,
         }
     ]

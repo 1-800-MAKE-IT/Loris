@@ -60,7 +60,10 @@ def template_fingerprint(environment: jinja2.Environment, template_name: str) ->
 
         for referenced_name in jinja2.meta.find_referenced_templates(environment.parse(source)):
             if referenced_name is None:
-                raise PromptRenderError("Dynamic includes cannot be versioned.")
+                raise PromptRenderError(
+                    f"The dynamic include in {name} cannot be versioned.",
+                    details={"name": name},
+                )
 
             pending_names.append(referenced_name)
 

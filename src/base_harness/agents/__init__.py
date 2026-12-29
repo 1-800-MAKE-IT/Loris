@@ -2,7 +2,7 @@
 
 Contract
 --------
-The brief's four agents, with one engine (``AgentLoop``, composition, not inheritance):
+The four agents, with one engine (``AgentLoop``, composition, not inheritance):
 - ReAct with structured output: ``ReactAgent``;
 - gated ReAct: ``GatedReactAgent``, the same loop plus one gate node whose verifier is
   one single structured-output model call;

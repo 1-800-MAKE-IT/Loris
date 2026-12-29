@@ -19,9 +19,9 @@ Public names:
 
 Errors: none of its own; the dispatcher logs and isolates anything that raises.
 
-Invariants: messages never contain ANSI codes: colour is a console concern, applied
-only by the console formatter of ``configured_logging``. The sink holds only immutable
-configuration and a logger, which is thread-safe, so the sink is thread-safe.
+Invariants: messages hold no unprintable characters, so no ANSI codes: colour is a console
+concern, applied only by the console formatter of ``configured_logging``. The sink holds only
+immutable configuration and a logger, which is thread-safe, so the sink is thread-safe.
 
 This module does NOT configure handlers or formatters (``logging_configuration.py``).
 """
@@ -63,7 +63,9 @@ class TraceLoggingSink:
         extra = None if outcome is None else {TRACE_OUTCOME_ATTRIBUTE: outcome}
 
         for line in lines:
-            self._logger.info("%s", line, extra=extra)
+            # A tool name comes from the model, so it could hold escape codes or a line break.
+            printable_line = "".join(character for character in line if character.isprintable())
+            self._logger.info("%s", printable_line, extra=extra)
 
 
 # ---- Outcomes ----

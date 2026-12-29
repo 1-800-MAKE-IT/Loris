@@ -92,25 +92,24 @@ class MetricsSnapshot(HarnessDataModel):
 
     def summary_lines(self) -> tuple[str, ...]:
         """Return one line per model, sorted by model id, then one total line."""
-        lines: list[str] = []
+        call_count = sum(model.call_count for model in self.models.values())
 
-        for model_identifier, model in sorted(self.models.items()):
-            usage = model.usage
-            lines.append(
-                f"{model_identifier}: {model.call_count} calls, {usage.total_input_tokens} "
-                f"input tokens ({usage.cache_read_input_tokens} cache reads), "
-                f"{usage.output_tokens} output tokens, {_cost_text(model.estimated_cost)}"
-            )
-
-        total_call_count = sum(model.call_count for model in self.models.values())
-        total_usage = self.total_usage
-        lines.append(
-            f"total: {total_call_count} calls, {total_usage.total_input_tokens} input tokens "
-            f"({total_usage.cache_read_input_tokens} cache reads), {total_usage.output_tokens} "
-            f"output tokens, {_cost_text(self.total_estimated_cost)}"
+        return (
+            *(
+                _summary_line(name, model.call_count, model.usage, model.estimated_cost)
+                for name, model in sorted(self.models.items())
+            ),
+            _summary_line("total", call_count, self.total_usage, self.total_estimated_cost),
         )
 
-        return tuple(lines)
+
+def _summary_line(label: str, call_count: int, usage: TokenUsage, cost: float | None) -> str:
+    """Return the calls, tokens and cost of one model, or of all of them, on one line."""
+    return (
+        f"{label}: {call_count} calls, {usage.total_input_tokens} input tokens "
+        f"({usage.cache_read_input_tokens} cache reads), {usage.output_tokens} output tokens, "
+        f"{_cost_text(cost)}"
+    )
 
 
 def _cost_text(cost: float | None) -> str:

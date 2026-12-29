@@ -95,6 +95,7 @@ def test_an_http_base_url_with_a_host_is_accepted(
         "http://",
         "http://secret-host/?key=secret",
         "http://secret-host/#secret",
+        "http://secret-host/api?",
         "http://[::secret",
         "http://secret-host:port/",
         "http://secret-host:99999/",

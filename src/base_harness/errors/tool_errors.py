@@ -10,7 +10,7 @@ Public names (all ``HarnessError`` subclasses; each sets only ``error_code``,
 - ``DuplicateToolError``: two tools of a registry or an agent share one name.
 - ``ToolExecutionError``: a tool function raised.
 
-The raisers live in ``base_harness.tools``. ``ToolExecutionError`` is
+``ToolExecutionError`` is
 ``recoverable_by_model``: it becomes an error tool result instead of ending the run.
 
 This module does NOT register, bind or run tools.

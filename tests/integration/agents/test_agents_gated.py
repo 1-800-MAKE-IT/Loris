@@ -59,6 +59,7 @@ GATE_SETTINGS = GateSettings(
     model=ModelSettings(model_identifier="claude-sonnet-5-5"),
     system_prompt=PromptName("gate_verifier_system"),
     review_prompt=PromptName("gate_review"),
+    transcript_max_characters=1000,
 )
 REVIEW_TEXT = """# Task given to the agent
     Count the apples.
@@ -151,7 +152,6 @@ async def test_a_rejection_is_fed_back_and_the_revised_emit_skips_the_gate(
     agent_settings: SettingsFactory,
 ) -> None:
     verdict = json.dumps({"approved": False, "feedback": "Recount."})
-    settings = agent_settings("counter")
     without_cache_markers = ModelSettings(
         model_identifier="claude-opus-5-5",
         prompt_caching=PromptCachingSettings(enabled=False),
@@ -159,8 +159,9 @@ async def test_a_rejection_is_fed_back_and_the_revised_emit_skips_the_gate(
     result, journal = await run_gated_agent(
         open_agent_dependencies,
         root_config,
-        settings.model_copy(update={"model": without_cache_markers}),
+        agent_settings("counter").model_copy(update={"model": without_cache_markers}),
         [
+            text_reply("One. " * 300),
             emit_output_reply({"total": 4}),
             text_reply("Recounting."),
             emit_output_reply({"total": 3}),
@@ -169,19 +170,18 @@ async def test_a_rejection_is_fed_back_and_the_revised_emit_skips_the_gate(
     )
 
     assert len(verifier_requests(journal)) == 1
-
     conversation = [request.messages for request in journal.requests if request.tool_names]
-    assert [len(messages) for messages in conversation] == [1, 3, 5]
-    assert conversation[2][:3] == conversation[1]
-    assert conversation[1][:1] == conversation[0]
+    assert [len(messages) for messages in conversation] == [1, 3, 5, 7]
+    assert conversation[3][:5] == conversation[2]
 
-    [rejection] = journal.requests[2].last_tool_results
+    assert "[earlier transcript truncated]" in str(verifier_requests(journal)[0].messages)
+    [rejection] = journal.requests[3].last_tool_results
     assert rejection["is_error"] is True
     assert rejection["content"] == (
         "A reviewer rejected this output. Feedback: Recount.\n"
         "Revise your work and call emit_output again."
     )
-    assert (result.output, result.model_call_count) == (Answer(total=3), 3)
+    assert (result.output, result.model_call_count) == (Answer(total=3), 4)
 
 
 async def test_an_invalid_verdict_ends_the_run(

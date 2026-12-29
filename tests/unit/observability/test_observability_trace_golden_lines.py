@@ -2,13 +2,12 @@
 
 Contract under test
 -------------------
-- At ``full`` verbosity each of the ten kept events gives its exact golden lines: run
-  start (thread, run label and tags, prompts) with its ``Task:`` preview, run finish,
-  output rejection and acceptance, the gate verdict with its prompt labels and
-  feedback, no line for ``ModelCallStarted``, the ``Text:`` and ``Model:`` lines of a
-  completed call, a failed call, and tool invocation and error. Previews are shown as
-  they arrive (already truncated at emission). Every scope here is a root agent (depth
-  1): boundaries are unindented, other lines are indented two spaces.
+- At ``full`` verbosity each of the ten events gives its exact golden lines: run start (thread,
+  run label and tags, prompts) with its ``Task:`` preview, run finish, output rejection and
+  acceptance, the gate verdict with its feedback, no line for ``ModelCallStarted``, the
+  ``Text:`` and ``Model:`` lines of a completed call, a failed call, and tool invocation and
+  error. Previews are shown as they arrive (already truncated at emission). Every scope here is
+  a root agent (depth 1): boundaries are unindented, other lines are indented two spaces.
 - ``summary`` hides the full-only lines and every preview, and indentation follows the
   agent depth: at depth 2 boundaries are indented two spaces and other lines four (and
   the run label and tags, shown on the root agent's line only, disappear). ``silent``
@@ -160,7 +159,7 @@ def test_full_verbosity_gives_the_golden_lines(
 def test_summary_hides_full_only_lines_and_indents_by_agent_depth() -> None:
     summary_lines = [
         line
-        for event, _ in GOLDEN_CASES
+        for event, _ in [*GOLDEN_CASES, *VARIANT_CASES]
         for line in format_trace_lines(
             dataclasses.replace(event, scope=NESTED), verbosity=TraceVerbosity.SUMMARY
         )
@@ -174,6 +173,10 @@ def test_summary_hides_full_only_lines_and_indents_by_agent_depth() -> None:
         "    " + MODEL_FAILED,
         "    Invoking: `sqlite_query`",
         "    " + TOOL_ERROR,
+        "  > Entering agent analyst (react) [thread 3f2a…]",
+        "  < Finished agent analyst: failed (agent.failed) | 1 model calls | in 0 / out 0 | 1.0 s",
+        "    Gate: APPROVED",
+        "    Tool result `sqlite_query` (20 ms)",
     ]
     assert all(
         format_trace_lines(event, verbosity=TraceVerbosity.SILENT) == ()

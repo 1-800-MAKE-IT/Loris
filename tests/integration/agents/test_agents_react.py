@@ -82,7 +82,7 @@ async def run_agent(
     return result, server.journal
 
 
-async def test_an_emit_on_the_first_call_ends_the_run(
+async def test_an_emit_on_the_other_call_ends_the_run(
     open_agent_dependencies: DependenciesOpener,
     root_config: RunnableConfig,
     agent_settings: SettingsFactory,
@@ -169,7 +169,7 @@ async def test_a_thinking_reply_with_two_tool_calls_goes_back_unchanged(
 
 
 @pytest.mark.parametrize(
-    ("first_call", "first_result"),
+    ("other_call", "other_result"),
     [
         (("add", {"a": 1, "b": 2}), ("3", False)),
         (("emit_output", {"total": 2}), (EMIT_ALONE_TEXT, True)),
@@ -180,19 +180,19 @@ async def test_an_emit_that_is_not_alone_gets_the_emit_alone_error(
     open_agent_dependencies: DependenciesOpener,
     root_config: RunnableConfig,
     agent_settings: SettingsFactory,
-    first_call: tuple[str, dict[str, object]],
-    first_result: tuple[str, bool],
+    other_call: tuple[str, dict[str, object]],
+    other_result: tuple[str, bool],
 ) -> None:
     settings = agent_settings("counter", tools=(ADD_BINDING,))
     replies = [
-        multi_tool_use_reply([first_call, ("emit_output", {"total": 3})]),
+        multi_tool_use_reply([("emit_output", {"total": 3}), other_call]),
         emit_output_reply({"total": 3}),
     ]
     result, journal = await run_agent(
         open_agent_dependencies, root_config, settings, replies, tool_definitions=[ADD_TOOL]
     )
 
-    first, emitted = journal.requests[1].last_tool_results
-    assert (first["content"], first["is_error"]) == first_result
+    emitted, other = journal.requests[1].last_tool_results
+    assert (other["content"], other["is_error"]) == other_result
     assert (emitted["content"], emitted["is_error"]) == (EMIT_ALONE_TEXT, True)
     assert result.output == Answer(total=3)

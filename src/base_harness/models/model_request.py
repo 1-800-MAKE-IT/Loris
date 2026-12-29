@@ -15,7 +15,6 @@ Public names (frozen, slotted dataclasses):
     free-form reply; a JSON schema asks for structured output (the gate).
 - ``ModelResponse``: one completed call.
   - ``message: ConversationMessage``: ``{"role": "assistant", "content": [block dicts]}``;
-  - ``tool_calls: tuple[ToolCall, ...]``: the message's ``tool_use`` blocks, in order;
   - ``usage: TokenUsage``: the call's token usage;
   - ``stop_reason: str``: the API's stop reason.
 
@@ -36,7 +35,7 @@ from anthropic.types import ToolParam
 from base_harness.models.model_settings import ModelSettings
 from base_harness.observability import EventScope
 from base_harness.runtime import RunBudgetLedger
-from base_harness.types import ConversationMessage, TokenUsage, ToolCall
+from base_harness.types import ConversationMessage, TokenUsage
 
 # ---- Request ----
 
@@ -59,9 +58,8 @@ class ModelRequest:
 
 @dataclass(frozen=True, slots=True)
 class ModelResponse:
-    """One completed model call: the assistant message, its tool calls, usage and stop reason."""
+    """One completed model call: the assistant message, usage and stop reason."""
 
     message: ConversationMessage  # {"role": "assistant", "content": [block dicts]}
-    tool_calls: tuple[ToolCall, ...]
     usage: TokenUsage
     stop_reason: str

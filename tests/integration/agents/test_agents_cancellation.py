@@ -59,8 +59,7 @@ async def test_a_cancelled_run_finishes_as_failed_with_the_usage_so_far(
             with pytest.raises(asyncio.CancelledError):
                 await run
 
-    finished = recorded_events[-1]
-    assert isinstance(finished, AgentRunFinished)
+    [finished] = [event for event in recorded_events if isinstance(event, AgentRunFinished)]
     assert (finished.outcome, finished.error_code) == ("failed", "CancelledError")
     assert finished.model_call_count == 1
     assert finished.usage == TokenUsage(input_tokens=10, output_tokens=5)

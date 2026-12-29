@@ -2,7 +2,7 @@
 
 Contract under test
 -------------------
-The brief's fourth agent type, end to end. The supervisor delegates twice, the subagent's
+The fourth agent type, end to end. The supervisor delegates twice, the subagent's
 output passes its gate each time (once per invocation, not once per agent), and the
 supervisor emits. The test checks the exact order of the run's events, each with the path of
 the agent it belongs to, what they record, and that they all share one ``thread_id``.

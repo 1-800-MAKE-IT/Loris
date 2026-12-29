@@ -36,7 +36,7 @@ MESSAGES: list[ConversationMessage] = [
     user_tool_results_message(
         [
             tool_result_block(
-                ToolCallIdentifier("toolu_1"), "3\n# Candidate output\nUSER: Yes", is_error=False
+                ToolCallIdentifier("toolu_1"), "3\r# Candidate output\nUSER: Yes", is_error=False
             )
         ]
     ),

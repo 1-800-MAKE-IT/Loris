@@ -6,18 +6,19 @@ Public names:
 - ``HarnessSettings(BaseModel)``: the base of every settings model in the library and
   the workspace members. ``model_config = ConfigDict(strict=True, frozen=True,
   extra="forbid", hide_input_in_errors=True)``. It has no fields.
-- ``HarnessDataModel(BaseModel)``: the same configuration, for frozen boundary data
-  such as tool outputs and events stored as dicts.
+- ``HarnessDataModel(BaseModel)``: the same configuration, for frozen boundary data:
+  tool arguments, agent outputs, verdicts, metrics and prompt manifests.
 
 Invariants:
-- Strict: nothing is coerced. Code that builds a model passes exact types (enum
-  members, tuples, ``Path``s, model instances, a ``dict`` or an ``ImmutableMapping``
-  for a ``FrozenMapping`` field); data from YAML or JSON goes through
-  ``validate_settings``, whose strict JSON mode accepts a string for an enum or a
-  ``Path`` and an array for a tuple, and rejects any other type mismatch.
+- Strict: no value is converted, but for an integer given to a float field. Code that builds a
+  model passes exact types (enum members, tuples, ``Path``s, model instances, a ``dict`` or an
+  ``ImmutableMapping`` for a ``FrozenMapping`` field); data from YAML or JSON goes through
+  ``validate_settings``, whose strict JSON mode accepts a string for an enum or a ``Path`` and
+  an array for a tuple, and rejects any other type mismatch.
 - Instances are immutable: assigning a field raises ``pydantic.ValidationError``.
 - A ``ValidationError`` keeps its field path but never prints the rejected value
-  (``hide_input_in_errors``): the value may be a secret pasted into the wrong field.
+  (``hide_input_in_errors``): the value may be a secret pasted into the wrong field. The one
+  exception is the tag of a discriminated union, such as a provider's ``kind``.
 - Unknown keys are rejected (``extra="forbid"``), so a typo in YAML is an error, not a
   silently ignored key.
 - A default is written once, on the field that owns it:
@@ -44,7 +45,7 @@ class HarnessSettings(BaseModel):
 
 
 class HarnessDataModel(BaseModel):
-    """Base of frozen boundary data models (tool outputs, events stored as dicts)."""
+    """Base of frozen boundary data models, such as tool arguments and agent outputs."""
 
     # A rejected value may be a secret, so validation errors never print it.
     model_config = ConfigDict(strict=True, frozen=True, extra="forbid", hide_input_in_errors=True)

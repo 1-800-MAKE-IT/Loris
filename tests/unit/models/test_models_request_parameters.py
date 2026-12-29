@@ -27,6 +27,7 @@ from base_harness.observability import EventScope
 from base_harness.runtime import RunBudgetLedger, RunBudgetSettings
 from base_harness.types import (
     AgentName,
+    ConversationMessage,
     EffortLevel,
     RunIdentifier,
     ThreadId,
@@ -65,6 +66,12 @@ def model_request(
     )
 
 
+TWO_BLOCK_MESSAGE: ConversationMessage = {
+    "role": "user",
+    "content": [{"type": "text", "text": "Go on."}, {"type": "text", "text": "Then stop."}],
+}
+
+
 def test_caching_on_marks_the_system_prompt_and_only_the_last_message_with_the_ttl() -> None:
     settings = ModelSettings(
         model_identifier="claude-opus-5-5",
@@ -73,7 +80,7 @@ def test_caching_on_marks_the_system_prompt_and_only_the_last_message_with_the_t
 
     request = replace(
         model_request(settings),
-        messages=(user_text_message("Plan the report."), user_text_message("Go on.")),
+        messages=(user_text_message("Plan the report."), TWO_BLOCK_MESSAGE),
     )
 
     parameters = build_request_parameters(request, native_model_identifier=WIRE_MODEL)
@@ -84,15 +91,22 @@ def test_caching_on_marks_the_system_prompt_and_only_the_last_message_with_the_t
     ]
     assert parameters["messages"] == [
         user_text_message("Plan the report."),
-        {"role": "user", "content": [{"type": "text", "text": "Go on.", "cache_control": marker}]},
+        {
+            "role": "user",
+            "content": [
+                {"type": "text", "text": "Go on."},
+                {"type": "text", "text": "Then stop.", "cache_control": marker},
+            ],
+        },
     ]
     assert "cache_control" not in parameters
-    assert request.messages[-1] == user_text_message("Go on.")
+    assert "cache_control" not in str(request.messages)
 
 
 def test_caching_off_gives_no_markers() -> None:
     settings = ModelSettings(
         model_identifier="claude-opus-5-5",
+        max_tokens=512,
         thinking="omitted",
         prompt_caching=PromptCachingSettings(enabled=False),
     )
@@ -103,7 +117,7 @@ def test_caching_off_gives_no_markers() -> None:
 
     assert parameters == {
         "model": WIRE_MODEL,
-        "max_tokens": 16000,
+        "max_tokens": 512,
         "system": [{"type": "text", "text": SYSTEM_PROMPT}],
         "messages": [user_text_message("Plan the report.")],
     }

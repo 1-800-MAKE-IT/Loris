@@ -47,7 +47,6 @@ from base_harness.observability import (
     EventSink,
     JsonlEventSink,
     MetricsRegistry,
-    MetricsSink,
     TraceLoggingSink,
     configured_logging,
 )
@@ -102,6 +101,10 @@ async def open_harness(
 
         prompts = PromptLibrary([*prompt_directories, default_prompt_directory()])
         tool_registry = ToolRegistry([*LIBRARY_TOOLS, *tool_definitions])
+
+        for tool_name in provided_tool_configurations:
+            tool_registry.get(tool_name)  # A mistyped name fails here, not silently.
+
         skills: Mapping[SkillName, Skill] = (
             {} if skills_directory is None else load_skill_catalogue(skills_directory)
         )
@@ -111,7 +114,7 @@ async def open_harness(
         observability = settings.observability
         sinks: list[EventSink] = [
             TraceLoggingSink(observability.trace_verbosity),
-            MetricsSink(metrics),
+            metrics,
         ]
 
         if observability.jsonl_event_path is not None:

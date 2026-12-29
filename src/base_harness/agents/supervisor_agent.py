@@ -11,7 +11,7 @@ Public name:
   - ``name -> AgentName`` and ``description -> str`` (properties): from ``settings``;
   - ``async run(task, config) -> AgentResult[OutputT]``: delegates to the loop.
 
-The brief's two supervisors are ``SupervisorAgent(subagents=[a ReactAgent])`` and
+The two shapes of supervisor are ``SupervisorAgent(subagents=[a ReactAgent])`` and
 ``SupervisorAgent(subagents=[a GatedReactAgent])``. Each subagent is a separate compiled
 graph with its own state; the supervisor also ends with validated output.
 

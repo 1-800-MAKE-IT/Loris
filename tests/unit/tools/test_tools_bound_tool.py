@@ -5,6 +5,7 @@ Contract under test
 - Invalid arguments give ``ToolOutcome(<feedback>, is_error=True)``: the header, one
   ``- <loc>: <msg>`` line per error, then the footer. Nothing is coerced (``"3"`` is not
   an int).
+- A nested error is located with dots, and an error of the whole model as ``(root)``.
 - A plain function runs in a worker thread (``asyncio.to_thread``) and an ``async def``
   function is awaited on the event loop's thread; success gives
   ``ToolOutcome(<text>, is_error=False)``. The arguments are an ``ImmutableMapping``,
@@ -20,14 +21,21 @@ thread.
 
 import threading
 from collections.abc import Awaitable, Callable
+from typing import Self
 
 import pytest
 from langchain_core.runnables import RunnableConfig
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from base_harness.config import HarnessDataModel
 from base_harness.errors import ConfigurationError, ToolError, ToolExecutionError
-from base_harness.tools import BoundTool, NoConfiguration, ToolDefinition, ToolOutcome
+from base_harness.tools import (
+    BoundTool,
+    NoConfiguration,
+    ToolDefinition,
+    ToolOutcome,
+    validate_tool_arguments,
+)
 from base_harness.types import ImmutableMapping, ToolName
 
 CONFIG = RunnableConfig()
@@ -67,6 +75,10 @@ async def async_probe(arguments: NameArguments, configuration: NoConfiguration) 
     return f"{arguments.name} ran in the {thread_kind()} thread"
 
 
+def wrapped_async_probe(arguments: NameArguments, configuration: NoConfiguration) -> Awaitable[str]:
+    return async_probe(arguments, configuration)
+
+
 # ---- Tests ----
 
 
@@ -85,8 +97,12 @@ async def test_invalid_arguments_give_the_feedback_outcome() -> None:
 
 @pytest.mark.parametrize(
     ("function", "thread"),
-    [(sync_probe, "worker"), (async_probe, "main")],
-    ids=["sync", "async"],
+    [
+        (sync_probe, "worker"),
+        (async_probe, "main"),
+        (wrapped_async_probe, "main"),
+    ],
+    ids=["sync", "async", "wrapped_async"],
 )
 async def test_sync_function_runs_in_a_thread_and_async_one_is_awaited(
     function: ProbeFunction, thread: str
@@ -131,3 +147,31 @@ async def test_non_recoverable_error_propagates(error: Exception) -> None:
         await bound(broken_probe).invoke({"name": "Ada"}, CONFIG)
 
     assert raised.value is error
+
+
+class Row(HarnessDataModel):
+    name: str
+
+
+class Table(HarnessDataModel):
+    rows: tuple[Row, ...]
+
+    @model_validator(mode="after")
+    def _require_rows(self) -> Self:
+        if not self.rows:
+            raise ValueError("Give at least one row.")
+
+        return self
+
+
+@pytest.mark.parametrize(
+    ("arguments", "expected_line"),
+    [
+        ({"rows": [{"name": 5}]}, "- rows.0.name: Input should be a valid string"),
+        ({"rows": []}, "- (root): Value error, Give at least one row."),
+    ],
+)
+def test_nested_and_whole_model_errors_are_located(
+    arguments: dict[str, object], expected_line: str
+) -> None:
+    assert expected_line in str(validate_tool_arguments(arguments, Table))

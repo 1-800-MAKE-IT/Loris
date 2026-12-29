@@ -83,16 +83,17 @@ def test_render_returns_the_text_and_its_version_label(
 
 
 def test_the_application_directory_wins_over_the_default_directory(
-    tmp_path: Path, write_tree: TreeWriter
+    tmp_path: Path, write_tree: TreeWriter, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    application = write_tree(tmp_path / "application", {"greeting.md.j2": "\ufeffapplication"})
+    write_tree(tmp_path / "application", {"greeting.md.j2": "\ufeffapplication"})
     default = write_tree(
         tmp_path / "default", {"greeting.md.j2": "default", "farewell.md.j2": "farewell"}
     )
     default_entry = PromptVersionEntry(version=5, fingerprint="0" * 64)
     default_entries = {GREETING: default_entry, FAREWELL: default_entry}
     write_manifest(default, PromptVersionManifest(prompts=default_entries))
-    library = PromptLibrary([application, default])
+    monkeypatch.chdir(tmp_path)
+    library = PromptLibrary([Path("application"), Path("default")])  # Relative paths work.
 
     rendered = library.render(GREETING, {})
     default_only = library.render(FAREWELL, {})

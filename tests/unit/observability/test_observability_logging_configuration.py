@@ -4,7 +4,8 @@ Contract under test
 -------------------
 - Inside the block a trace line is bare and wrapped in the ANSI colour of its outcome (bare
   only, without ``use_colour``) on the console, while any other record has the text format;
-  the log file has every record in the text format, without colour; quiet loggers are at
+  the log file is appended to, in UTF-8, with every record in the text format, without
+  colour; the root logger has the configured level; quiet loggers are at
   WARNING.
 - After the block, also when it raises, the handlers are closed and gone, the levels are as
   before, and a handler installed by somebody else is still there.
@@ -39,17 +40,19 @@ def logging_state() -> tuple[list[logging.Handler], int, int]:
 def test_console_and_file_formats_apply_until_the_block_ends(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    log_path = tmp_path / "logs" / "harness.log"
+    log_path = tmp_path / "harness.log"
+    log_path.write_text("An earlier run.\n", encoding="utf-8")
     trace_logger = logging.getLogger(TRACE_LOGGER_NAME)
     state_before = logging_state()
 
-    settings = LoggingSettings(log_file_path=log_path)
+    settings = LoggingSettings(level="DEBUG", log_file_path=log_path)
 
     with contextlib.suppress(RuntimeError), configured_logging(settings):
         for outcome in ("success", "failure", "warning"):
             trace_logger.info(outcome, extra={TRACE_OUTCOME_ATTRIBUTE: outcome})
-        logging.getLogger("application").info("Not a trace line.")
+        logging.getLogger("application").debug("Not a trace line: 東京.")
         assert QUIET_LOGGER.level == logging.WARNING
+        assert logging.getLogger("aiosqlite").level == logging.WARNING
         file_handler = cast(logging.FileHandler, logging.getLogger().handlers[-1])
         raise RuntimeError("The run broke")
 
@@ -60,9 +63,10 @@ def test_console_and_file_formats_apply_until_the_block_ends(
         "\x1b[31mfailure\x1b[0m",
         "\x1b[33mwarning\x1b[0m",
     ]
-    assert console_lines[3].endswith(" INFO application: Not a trace line.")
+    assert console_lines[3].endswith(" DEBUG application: Not a trace line: 東京.")
 
-    file_lines = log_path.read_text(encoding="utf-8").splitlines()
+    earlier_line, *file_lines = log_path.read_text(encoding="utf-8").splitlines()
+    assert earlier_line == "An earlier run."
     assert file_lines[0].endswith(f" INFO {TRACE_LOGGER_NAME}: success")
     assert file_lines[3] == console_lines[3]
     assert file_handler.stream is None  # Closed: the file can be moved or deleted.

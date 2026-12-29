@@ -8,10 +8,11 @@ Contract under test
   loosely typed value, and never print the rejected value: it may be a secret.
 - ``"3"`` for an int field raises the raw ``pydantic.ValidationError`` (strict mode).
 - A YAML tag that would run Python code is refused.
+- An error in a file says which file it is.
 - A missing file raises the raw ``FileNotFoundError``.
 - A packaged YAML resource loads through ``load_packaged_settings``.
 
-Every test reads real files under ``tmp_path``. The packaged resource lives in a small
+The file tests read real files under ``tmp_path``. The packaged resource lives in a small
 fixture package that the test puts on ``sys.path``.
 """
 
@@ -95,6 +96,7 @@ def test_a_wrong_value_in_a_file_raises_the_raw_validation_error(tmp_path: Path)
         load_settings(path, AgentSettings)
 
     assert caught.value.errors()[0]["loc"] == ("retries",)
+    assert caught.value.__notes__ == [f"In {path}"]
 
 
 def test_a_yaml_tag_that_would_run_code_is_refused() -> None:

@@ -17,8 +17,8 @@ This package re-exports, from its modules:
 - ``immutable_mapping.py``: ``ImmutableMapping`` (read-only, hashable, deepcopy- and
   pickle-safe; it imports nothing from ``base_harness``).
 
-This package imports only the standard library, ``pydantic``, ``anthropic.types`` and
-``base_harness.errors``. It holds no state and does no I/O.
+This package imports only the standard library, ``pydantic``, ``pydantic_core``,
+``anthropic.types`` and ``base_harness.errors``. It holds no state and does no I/O.
 """
 
 from base_harness.types.enumerations import EffortLevel, TraceVerbosity

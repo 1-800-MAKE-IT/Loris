@@ -4,7 +4,7 @@ Contract
 --------
 Public names (both ``HarnessSettings``: strict, frozen, unknown keys rejected):
 - ``PromptCachingSettings``: the two cache breakpoints of every request.
-  - ``enabled: bool`` (default ``True``): prompt caching is on by default (the brief).
+  - ``enabled: bool`` (default ``True``): prompt caching is on by default.
   - ``time_to_live: Literal["5m", "1h"]`` (default ``"5m"``): the cache lifetime of both
     breakpoints (the system prompt block and the last block of the conversation).
 - ``ModelSettings``: one agent's model call settings.
@@ -42,7 +42,7 @@ from base_harness.types import EffortLevel, ModelIdentifierField
 class PromptCachingSettings(HarnessSettings):
     """The cache breakpoints: the system prompt and the last block of the conversation."""
 
-    enabled: bool = Field(default=True, description="Prompt caching is on by default (brief).")
+    enabled: bool = Field(default=True, description="Prompt caching is on by default.")
     time_to_live: Literal["5m", "1h"] = Field(
         default="5m", description="Cache lifetime of both breakpoints."
     )

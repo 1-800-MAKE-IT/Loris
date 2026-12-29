@@ -7,10 +7,6 @@ Public names (internal to ``observability``; ``trace_formatting.py`` is the user
   ``separator + preview + closing`` (appended at full verbosity when ``preview`` is not
   empty); ``full_only`` (shown only at full verbosity); ``boundary`` (an agent
   boundary, not indented as a body line).
-- ``preview_line(label, preview) -> tuple[TraceLine, ...]``: a full-only
-  ``<label>: <preview>`` line, or nothing when ``preview`` is empty.
-- ``outcome_text(succeeded, error_code) -> str``: ``succeeded``, ``failed`` or
-  ``failed (<error code>)``.
 - ``describe_event(event) -> tuple[TraceLine, ...]``: the lines of one event:
   - ``> Entering agent <name> (<kind>) [thread 3f2a…]`` (four characters of the thread),
     then, on the root agent's line only (an agent path of one entry), the run's
@@ -54,7 +50,7 @@ class TraceLine:
     boundary: bool = False
 
 
-def preview_line(label: str, preview: str) -> tuple[TraceLine, ...]:
+def _preview_line(label: str, preview: str) -> tuple[TraceLine, ...]:
     """A full-only ``<label>: <preview>`` line, or nothing when the preview is empty."""
     if not preview:
         return ()
@@ -62,7 +58,7 @@ def preview_line(label: str, preview: str) -> tuple[TraceLine, ...]:
     return (TraceLine(label, preview, full_only=True),)
 
 
-def outcome_text(succeeded: bool, error_code: str | None) -> str:
+def _outcome_text(succeeded: bool, error_code: str | None) -> str:
     """``succeeded``, ``failed`` or ``failed (<error code>)``."""
     if succeeded:
         return "succeeded"
@@ -102,7 +98,7 @@ def _describe_agent_run(event: _AgentRunEvent) -> tuple[TraceLine, ...]:
     agent_name = event.scope.agent_path[-1]
 
     if isinstance(event, events.AgentRunFinished):
-        outcome = outcome_text(event.outcome == "succeeded", event.error_code)
+        outcome = _outcome_text(event.outcome == "succeeded", event.error_code)
         usage = event.usage
         finished = (
             f"< Finished agent {agent_name}: {outcome} | {event.model_call_count} model "
@@ -113,7 +109,7 @@ def _describe_agent_run(event: _AgentRunEvent) -> tuple[TraceLine, ...]:
 
     entering = _entering_text(event, agent_name)
 
-    return (TraceLine(entering, boundary=True), *preview_line("Task", event.task_preview))
+    return (TraceLine(entering, boundary=True), *_preview_line("Task", event.task_preview))
 
 
 def _entering_text(event: events.AgentRunStarted, agent_name: str) -> str:
@@ -155,7 +151,7 @@ def _describe_model_call(event: _ModelCallEvent) -> tuple[TraceLine, ...]:
                 f"{event.latency_seconds:.2f} s | stop {event.stop_reason}"
             )
             return (
-                *preview_line("Text", event.text_preview),
+                *_preview_line("Text", event.text_preview),
                 TraceLine(model_line, full_only=True),
             )
         case events.ModelCallFailed():

@@ -27,10 +27,10 @@
 The model classes are `ModelError`, `ModelAuthenticationError`, `ModelNotFoundError`,
 `ModelRequestInvalidError`, `ModelRateLimitError`, `ModelOverloadedError`,
 `ModelConnectionError`, `ModelRefusalError`, `ModelOutputTruncatedError`,
-`ModelContextWindowExceededError`, `ModelBudgetExceededError` and `ModelResponseInvalidError`.
+`ModelResponseInvalidError`, `ModelBudgetExceededError` and `ModelContextWindowExceededError`.
 `model_errors.py` says when each is raised.
 
-The code strings are public identifiers in logs, events and metrics: changing one breaks its
+The code strings are public identifiers in logs and events: changing one breaks its
 readers.
 
 ### Files
@@ -56,7 +56,6 @@ translated.
 - `test_errors_catalogue.py`: every code maps to one class and every class appears; the code
   strings are pinned.
 - `test_errors_recoverable.py`: the recoverable set is pinned.
-- `test_errors_import_order.py`: each low-layer package imports first in a fresh interpreter.
 
 ---
 
@@ -67,7 +66,7 @@ translated.
 | `enumerations.py` | `EffortLevel`, `TraceVerbosity` |
 | `identifiers.py` | the name and identifier types, their Pydantic fields and `validate_*` functions (`ConfigurationError`) |
 | `immutable_mapping.py` | `ImmutableMapping`, the read-only mapping behind `FrozenMapping` |
-| `messages.py` | the conversation message and content block types, and their readers |
+| `messages.py` | the conversation message and content block types, their constructors and readers |
 | `tool_calls.py` | `ToolCall` and `tool_calls_in_message` |
 | `usage.py` | `TokenUsage` and its dict form |
 
@@ -82,7 +81,8 @@ They never test Python, Pydantic or the standard library, nor the same rule twic
 
 - `settings_base.py`: `HarnessSettings` and `HarnessDataModel`, both strict, frozen,
   `extra="forbid"` and `hide_input_in_errors=True`. The last flag keeps a `ValidationError` from
-  printing the rejected value, which may be a secret pasted into the wrong field. A default is
+  printing the rejected value, which may be a secret pasted into the wrong field (the one exception
+  is the tag of a union, such as a provider's `kind`). A default is
   written once, as `Field(default=..., description=...)`; a mapping default is
   `Field(default_factory=ImmutableMapping, ...)`.
 - `frozen_mapping.py`: `FrozenMapping[K, V]`, the type of every mapping field. It accepts a `dict`
@@ -112,7 +112,7 @@ The docstring states:
   `yaml.YAMLError`, `TypeError` (from `json.dumps`, for example a YAML date) and
   `pydantic.ValidationError`;
 - that strict JSON mode accepts a string for an enum or `Path` and an array for a tuple,
-  and rejects any other type mismatch;
+  an integer for a float, and rejects any other type mismatch;
 - that `yaml.safe_load` follows YAML 1.1 and is used as is: `yes`/`on`/`off` load as
   booleans, `010` as octal, `1:30` as sexagesimal, a repeated key keeps its last value,
   and `json.dumps` turns non-string keys into strings. Quote a value to keep it a string.
@@ -125,6 +125,7 @@ The package re-exports `HarnessSettings`, `HarnessDataModel`, `FrozenMapping`, `
 ### Tests (`tests/unit/config/`)
 - `test_config_settings_loading.py`: a valid file (UTF-8, an enum, a tuple) loads; both bases are
   strict, frozen, closed and never print the rejected value; a wrong value in a file raises the raw
-  `ValidationError`; a missing file raises `FileNotFoundError`; a packaged resource loads.
+  `ValidationError`; a missing file raises `FileNotFoundError`; a packaged
+  resource loads; a YAML tag that would run code is refused.
 - `test_config_frozen_mapping_fields.py`: `FrozenMapping` as a model field: what it accepts, what
   it stores, how it dumps, and its JSON schema.

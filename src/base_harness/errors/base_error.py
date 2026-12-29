@@ -31,8 +31,8 @@ Invariants:
   ``base_harness.types`` (not even ``types.immutable_mapping``): any ``types`` import
   runs ``types/__init__.py``, which imports ``errors`` and would form an import cycle.
 
-This module does NOT translate SDK or LangGraph exceptions (``models`` and ``agents`` do
-that at their boundaries) and never logs.
+This module does NOT translate third-party exceptions (each raising package does, at its
+own boundary) and never logs.
 """
 
 from collections.abc import Mapping

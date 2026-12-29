@@ -65,8 +65,17 @@ class LoggingSettings(HarnessSettings):
         default=None, description="File that receives every record; None means no file handler."
     )
     quiet_loggers: tuple[str, ...] = Field(
-        default=("httpx", "httpx2", "httpcore", "httpcore2", "anthropic", "botocore", "urllib3"),
-        description="Loggers set to WARNING, to keep HTTP and SDK chatter out of the logs.",
+        default=(
+            "httpx",
+            "httpx2",
+            "httpcore",
+            "httpcore2",
+            "anthropic",
+            "botocore",
+            "urllib3",
+            "aiosqlite",  # At DEBUG it logs every checkpoint, so whole conversations.
+        ),
+        description="Loggers set to WARNING, to keep library chatter out of the logs.",
     )
 
 

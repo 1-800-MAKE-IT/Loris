@@ -1,4 +1,4 @@
-"""``ReactAgent``: the brief's ReAct agent with Pydantic-validated structured output.
+"""``ReactAgent``: a ReAct agent with Pydantic-validated structured output.
 
 Contract
 --------

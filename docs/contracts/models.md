@@ -3,13 +3,13 @@
 Each module's docstring states its rules in full; this page is the public API and the behaviour
 other packages rely on.
 
-Layer 3: it imports `errors`, `types`, `config`, `runtime`, `observability`, `providers`
-and `anthropic` (types and exceptions only). It never constructs an SDK client.
+Layer 3: it imports `errors`, `types`, `config`, `runtime`, `observability`, `providers`,
+`pydantic` and `anthropic` (types and exceptions only). It never constructs an SDK client.
 
 ### `model_settings.py`
 ```python
 class PromptCachingSettings(HarnessSettings):
-    enabled: bool = Field(default=True, description="Prompt caching is on by default (brief).")
+    enabled: bool = Field(default=True, description="Prompt caching is on by default.")
     time_to_live: Literal["5m", "1h"] = Field(default="5m", description="Cache lifetime of both breakpoints.")
 
 class ModelSettings(HarnessSettings):
@@ -35,7 +35,6 @@ class ModelRequest:
 @dataclass(frozen=True, slots=True)
 class ModelResponse:
     message: ConversationMessage          # {"role": "assistant", "content": [block dicts]}
-    tool_calls: tuple[ToolCall, ...]
     usage: TokenUsage
     stop_reason: str
 ```
@@ -78,9 +77,10 @@ checks in this order:
    → `ModelConnectionError`;
 8. any other `APIStatusError` (for example 402, 409, 412, 499) → the area base
    `ModelError`: an unclassified API error, not an invalid response;
-9. anything else → `None`, and the caller re-raises the original.
+9. `AssertionError` (the SDK's, for a stream without a message) → `ModelResponseInvalidError`;
+10. anything else → `None`, and the caller re-raises the original.
 
-Each message is `f"{provider.provider_name}: {error}"`, and the details are
+Each message is `f"{provider.provider_name}: {error}"` (rule 9 has its own text), and the details are
 `{"provider_name": ...}`. The caller chains the cause with `raise ... from error`.
 
 ### `model_client.py`
@@ -93,7 +93,7 @@ Clocks: every event's `occurred_at` is `time.time()`. Latency is measured with
 `time.perf_counter()` around step 4.
 
 `call` does these steps in order:
-1. `request.budget.reserve_model_call(is_priced=provider.price_table.price_for(settings.model_identifier) is not None)`.
+1. `request.budget.reserve_model_call(model_identifier, is_priced=provider.price_table.price_for(settings.model_identifier) is not None)`.
    It may raise `ModelBudgetExceededError`, or `ConfigurationError` for an unpriced model
    under a cost cap. Nothing is sent and no event is emitted in either case.
 2. It emits `ModelCallStarted`.
@@ -132,7 +132,7 @@ Clocks: every event's `occurred_at` is `time.time()`. Latency is measured with
    Each uses its class's default hint and no details.
    These are raised after the events and the budget record.
 10. It returns
-    `ModelResponse(assistant_message, tool_calls_in_message(assistant_message), usage, message.stop_reason)`.
+    `ModelResponse(assistant_message, usage, message.stop_reason)`.
 
 A cancelled call, or one that dies on a bug, leaves `ModelCallStarted` without a partner: the
 `AgentRunFinished` of the agent around it carries the error code.
@@ -151,7 +151,7 @@ Re-export exactly: `PromptCachingSettings`, `ModelSettings`, `ModelRequest`,
   2-8, plus one unlisted status; the provider's own translation wins.
 - `tests/integration/models/test_models_client.py`, against `FakeClaudeServer`:
   1. a text reply gives usage, cost, the ledger record and both events;
-  2. a tool_use reply gives `tool_calls`, and the request carried the tools, thinking and markers;
+  2. a tool_use reply gives the tool call in its message, and the request carried the tools, thinking and markers;
   3. two rate limits then success; three raise `ModelRateLimitError` after `ModelCallFailed`;
   4. on Bedrock only the request carries the native model id, and an unpriced call has no cost.
 - `tests/integration/models/test_models_client_failures.py`, against `FakeClaudeServer`:

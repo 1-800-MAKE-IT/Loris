@@ -7,8 +7,9 @@ Claude through the Anthropic API or Amazon Bedrock, chosen by the injected
 ``ModelProvider``, and is a flat set of subpackages in layers (see its README), each a
 folder of small single-purpose modules:
 
-- ``errors``, ``types``: the central error catalogue (every raised error is a
-  ``HarnessError``) and shared custom types (identifiers, token usage, messages).
+- ``errors``, ``types``: the central error catalogue (every error the library detects is a
+  ``HarnessError``; a wrong config raises the raw error) and shared custom types
+  (identifiers, token usage, messages).
 - ``config``: load-and-crash settings loading (``load_settings``,
   ``load_packaged_settings``, ``validate_yaml_text``, ``validate_settings``),
   ``FrozenMapping`` and the settings bases.
@@ -30,5 +31,3 @@ nothing, so importing ``base_harness`` stays cheap and has no side effects.
 
 See ``README.md`` and ``docs/architecture.md`` for the design.
 """
-
-__version__ = "0.1.0"

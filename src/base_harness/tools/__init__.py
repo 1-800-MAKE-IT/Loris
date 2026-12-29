@@ -2,7 +2,7 @@
 
 Contract
 --------
-The brief's rule: a tool is a pure function. It is registered once, bound to an agent by
+A tool is a pure function. It is registered once, bound to an agent by
 name from the agent's YAML, and gets its own configuration object from that YAML (or
 from the composition root for run-time values). Tool arguments are validated strictly,
 and invalid arguments go back to the model as feedback (the one self-healing rule);

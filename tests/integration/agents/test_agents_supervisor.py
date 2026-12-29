@@ -14,6 +14,7 @@ Each agent's requests are routed by its system-prompt marker:
 
 from collections.abc import Callable, Sequence
 from contextlib import AbstractAsyncContextManager
+from typing import cast
 
 import pytest
 from langchain_core.runnables import RunnableConfig
@@ -60,8 +61,7 @@ async def run_supervisor(
     agent_settings: SettingsFactory,
     supervisor_replies: Sequence[SimulatedReply],
     researcher_replies: Sequence[SimulatedReply],
-    *,
-    researcher_max_model_calls: int = 20,
+    **researcher_fields: int,
 ) -> tuple[AgentResult[Answer], RequestJournal]:
     policy = RoutedPolicy(
         {
@@ -72,9 +72,7 @@ async def run_supervisor(
 
     with FakeClaudeServer(policy) as server:
         async with open_agent_dependencies(server) as dependencies:
-            researcher_settings = agent_settings(
-                "researcher", max_model_calls=researcher_max_model_calls
-            )
+            researcher_settings = agent_settings("researcher", **researcher_fields)
             researcher = ReactAgent(
                 researcher_settings, output_model=Answer, dependencies=dependencies
             )
@@ -115,6 +113,8 @@ async def test_each_delegation_starts_fresh_and_shares_the_run_budget(
         "Count them again.",
     ]
     assert [len(request.messages) for request in researcher_requests] == [1, 1]
+    [delegation_tool, _] = cast(list[dict[str, str]], journal.requests[0].body["tools"])
+    assert delegation_tool["description"].startswith("Delegate a task to the researcher subagent: ")
     [delegation_result] = journal.requests[-1].last_tool_results
     assert (delegation_result["content"], delegation_result["is_error"]) == (
         '{"total": 3}',
@@ -139,7 +139,7 @@ async def test_a_subagent_iteration_limit_becomes_an_error_tool_result(
             emit_output_reply({"total": 0}),
         ],
         [text_reply("Still counting.")],
-        researcher_max_model_calls=1,
+        max_model_calls=1,
     )
 
     [limit_result] = journal.requests[-1].last_tool_results

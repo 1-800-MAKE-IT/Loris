@@ -17,7 +17,7 @@ Rules for users of this package:
 - Catch an area base (for example ``ModelError``) to handle a whole area.
 
 This package imports only the standard library. It does NOT translate third-party
-exceptions; ``models`` and ``agents`` do that at their boundaries.
+exceptions; each package that raises these does that at its own boundary.
 """
 
 from base_harness.errors.agent_errors import AgentError, AgentIterationLimitError

@@ -10,7 +10,8 @@ Contract under test
   closing line) raises ``SkillFormatError`` with its message, naming the file.
 - A frontmatter name that differs from the directory name raises ``SkillFormatError``
   with its message, naming the file.
-- Invalid frontmatter raises the raw ``ValidationError``, with a note naming the file.
+- Invalid frontmatter raises the raw ``ValidationError`` or ``YAMLError``, with a note
+  naming the file.
 
 Each test builds its skills directory in ``tmp_path``.
 """
@@ -18,7 +19,6 @@ Each test builds its skills directory in ``tmp_path``.
 from pathlib import Path
 
 import pytest
-from pydantic import ValidationError
 
 from base_harness.errors import SkillFormatError
 from base_harness.skills import Skill, load_skill_catalogue, skills_index_text
@@ -44,7 +44,8 @@ def test_two_skills_load_with_the_index_text(tmp_path: Path) -> None:
     write_skill(
         tmp_path,
         "sql-style",
-        "---\nname: sql-style\ndescription: SQLite query style.\n---\n\nName the columns.\n",
+        "---\nname: sql-style\ndescription: SQLite query style.\n---\n"
+        "\nName the columns.\n---\nMore.\n",
     )
     write_skill(
         tmp_path,
@@ -61,7 +62,7 @@ def test_two_skills_load_with_the_index_text(tmp_path: Path) -> None:
         (SkillName("charts"), Skill(SkillName("charts"), "How to draw charts.", "Use bars.")),
         (
             SkillName("sql-style"),
-            Skill(SkillName("sql-style"), "SQLite query style.", "Name the columns."),
+            Skill(SkillName("sql-style"), "SQLite query style.", "Name the columns.\n---\nMore."),
         ),
     ]
     assert skills_index_text(list(catalogue.values())) == (
@@ -104,11 +105,21 @@ def test_name_that_differs_from_the_directory_raises_skill_format_error(tmp_path
     assert raised.value.details == {"path": str(skill_file)}
 
 
-def test_a_description_over_two_lines_raises_and_names_the_file(tmp_path: Path) -> None:
-    frontmatter = 'name: charts\ndescription: "Charts.\\n- fake: skill"'
+@pytest.mark.parametrize(
+    ("frontmatter", "message"),
+    [
+        ('name: charts\ndescription: "Charts.\\n- fake: skill"', "SkillMetadata\ndescription"),
+        ("name: charts\ndescription: |\n  Charts.", "SkillMetadata\ndescription"),
+        ("name: [charts", "while parsing a flow sequence"),
+    ],
+    ids=["two_lines", "two_lines_in_a_block", "bad_yaml"],
+)
+def test_invalid_frontmatter_raises_the_raw_error_and_names_the_file(
+    tmp_path: Path, frontmatter: str, message: str
+) -> None:
     skill_file = write_skill(tmp_path, "charts", f"---\n{frontmatter}\n---\nUse bars.\n")
 
-    with pytest.raises(ValidationError, match="description") as raised:
+    with pytest.raises(Exception, match=message) as raised:
         load_skill_catalogue(tmp_path)
 
     assert raised.value.__notes__ == [f"In {skill_file}"]

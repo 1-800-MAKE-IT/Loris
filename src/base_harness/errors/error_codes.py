@@ -15,7 +15,7 @@ Value rules:
   whose code is ``configuration.invalid``.
 
 Invariants:
-- Values are stable public identifiers that appear in logs, events and metrics. Never
+- Values are stable public identifiers that appear in logs and events. Never
   reuse or rename a value; add a new member instead.
 
 This module does NOT map codes to classes (``error_catalogue.py`` does) and defines no

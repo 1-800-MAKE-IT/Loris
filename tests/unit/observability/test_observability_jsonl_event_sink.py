@@ -8,12 +8,16 @@ Contract under test
 
 - A line is in the file as soon as ``handle`` returns, and a second sink on the same path
   appends to it. The sink creates missing parent directories.
+- An event after ``close``, and a path that cannot be opened, raise ``ConfigurationError``.
 """
 
 import dataclasses
 import json
 from pathlib import Path
 
+import pytest
+
+from base_harness.errors import ConfigurationError
 from base_harness.observability import (
     EventScope,
     JsonlEventSink,
@@ -54,5 +58,21 @@ def test_two_events_give_two_json_lines_with_their_event_name(tmp_path: Path) ->
         "agent_path": ["analyst"],
     }
     assert first["usage"] == dataclasses.asdict(COMPLETED.usage)
-    assert first["estimated_cost"] is None
+    assert set(first) == {"event", *(field.name for field in dataclasses.fields(COMPLETED))}
+    assert b"\r" not in path.read_bytes()
     assert second["output_model_name"] == "AnalysisReport"
+
+
+def test_an_unusual_character_is_escaped_and_a_closed_or_unusable_file_raises(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "events.jsonl"
+    sink = JsonlEventSink(path)
+    sink.handle(dataclasses.replace(ACCEPTED, output_model_name="\ud800"))
+    sink.close()
+
+    assert json.loads(path.read_text("utf-8"))["output_model_name"] == "\ud800"
+    with pytest.raises(ConfigurationError, match="after it was closed"):
+        sink.handle(ACCEPTED)
+    with pytest.raises(ConfigurationError, match="cannot be opened"):
+        JsonlEventSink(tmp_path)

@@ -3,7 +3,7 @@
 Contract
 --------
 Flow: emitters build frozen events, then ``EventDispatcher.emit`` passes each one to
-every sink: ``TraceLoggingSink``, ``MetricsSink`` (feeding ``MetricsRegistry``) and
+every sink: ``TraceLoggingSink``, ``MetricsRegistry`` and
 ``JsonlEventSink``. The composition root builds the dispatcher and its sinks itself.
 
 This package re-exports exactly, from its modules:
@@ -13,7 +13,7 @@ This package re-exports exactly, from its modules:
 - ``event_dispatcher.py``: ``EventSink`` (Protocol) and ``EventDispatcher``.
 - ``trace_sink.py``: ``TraceLoggingSink``, ``TRACE_LOGGER_NAME`` and
   ``TRACE_OUTCOME_ATTRIBUTE``.
-- ``metrics_registry.py``: ``MetricsRegistry``; ``metrics_sink.py``: ``MetricsSink``;
+- ``metrics_registry.py``: ``MetricsRegistry``;
   ``metrics_snapshot.py``: ``MetricsSnapshot``, ``ModelMetrics``, ``AgentMetrics``,
   ``ToolMetrics`` and ``OutputMetrics``.
 - ``jsonl_event_sink.py``: ``JsonlEventSink``.
@@ -48,7 +48,6 @@ from base_harness.observability.events import (
 from base_harness.observability.jsonl_event_sink import JsonlEventSink
 from base_harness.observability.logging_configuration import LoggingSettings, configured_logging
 from base_harness.observability.metrics_registry import MetricsRegistry
-from base_harness.observability.metrics_sink import MetricsSink
 from base_harness.observability.metrics_snapshot import (
     AgentMetrics,
     MetricsSnapshot,
@@ -77,7 +76,6 @@ __all__ = [
     "JsonlEventSink",
     "LoggingSettings",
     "MetricsRegistry",
-    "MetricsSink",
     "MetricsSnapshot",
     "ModelCallCompleted",
     "ModelCallFailed",

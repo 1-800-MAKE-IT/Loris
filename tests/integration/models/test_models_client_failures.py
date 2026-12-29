@@ -55,7 +55,7 @@ from base_harness.testing import (
     text_reply,
 )
 from base_harness.testing.simulated_responses import DEFAULT_USAGE
-from base_harness.types import AgentName, RunIdentifier, ThreadId, TokenUsage, user_text_message
+from base_harness.types import AgentName, ModelIdentifier, RunIdentifier, ThreadId, TokenUsage
 
 
 class RecordingSink(list[HarnessEvent]):
@@ -80,7 +80,7 @@ async def failed_call[ErrorT: Exception](
             prompt_caching=PromptCachingSettings(time_to_live=time_to_live),
         ),
         system_prompt="You answer briefly.",
-        messages=(user_text_message("Hello"),),
+        messages=({"role": "user", "content": [{"type": "text", "text": "Hello"}]},),
         tools=(),
         budget=ledger if ledger is not None else RunBudgetLedger(RunBudgetSettings()),
     )
@@ -167,7 +167,7 @@ async def test_a_refused_reservation_sends_and_emits_nothing(
     budget: RunBudgetSettings, error_type: type[HarnessError]
 ) -> None:
     ledger = RunBudgetLedger(budget)
-    ledger.reserve_model_call(is_priced=True)
+    ledger.reserve_model_call(ModelIdentifier("claude-opus-5-5"), is_priced=True)
 
     _, request_count, events = await failed_call(error_type, ledger=ledger)
 

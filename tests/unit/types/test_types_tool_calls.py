@@ -10,16 +10,13 @@ Contract under test
   turns it into an error tool result.
 """
 
-import copy
 import dataclasses
-import pickle
 from typing import cast
 
 import pytest
 
 from base_harness.types import (
     ConversationMessage,
-    ImmutableMapping,
     ToolCall,
     ToolCallIdentifier,
     ToolName,
@@ -27,7 +24,7 @@ from base_harness.types import (
 )
 
 
-def test_tool_call_is_immutable_and_survives_copies() -> None:
+def test_tool_call_is_immutable() -> None:
     raw_arguments: dict[str, object] = {"terms": ["a"]}
     tool_call = ToolCall(ToolCallIdentifier("toolu_1"), ToolName("search"), raw_arguments)
 
@@ -36,10 +33,8 @@ def test_tool_call_is_immutable_and_survives_copies() -> None:
     assert tool_call.arguments == {"terms": ["a"]}
     with pytest.raises(dataclasses.FrozenInstanceError):
         tool_call.tool_name = ToolName("other")  # type: ignore[misc]  # proving immutability
-
-    for restored in [copy.deepcopy(tool_call), pickle.loads(pickle.dumps(tool_call))]:
-        assert restored == tool_call
-        assert type(restored.arguments) is ImmutableMapping
+    with pytest.raises(TypeError):
+        tool_call.arguments["terms"] = "changed"  # type: ignore[index]  # proving immutability
 
 
 def test_only_local_tool_calls_are_extracted_in_order() -> None:

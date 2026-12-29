@@ -7,9 +7,9 @@ Public name:
   list[ToolResultBlockParam]``: runs the calls sequentially, in call order (no
   timeouts). For each call:
   1. it emits ``ToolCallStarted`` with ``arguments_preview=events.preview(arguments)``;
-  2. an unknown tool name gives the outcome ``"Unknown tool '<name>'. Available tools:
-     <sorted names>."`` (an error, so the model can correct itself); otherwise it awaits
-     ``tool.invoke(call.arguments, config)``;
+  2. an unknown tool name gives the outcome ``"Unknown tool '<name>'. Call one of the
+     tools you were given, by its exact name."`` (an error, so the model can correct
+     itself); otherwise it awaits ``tool.invoke(call.arguments, config)``;
   3. it emits ``ToolCallCompleted`` with ``succeeded = not outcome.is_error`` and
      ``output_preview=events.preview(outcome.content)``;
   4. it appends ``tool_result_block(call identifier, outcome content, is_error=...)``.
@@ -72,9 +72,10 @@ async def execute_tool_calls(
         tool = tools.get(call.tool_name)
 
         if tool is None:
-            available_names = ", ".join(sorted(tools))
             outcome = ToolOutcome(
-                f"Unknown tool '{call.tool_name}'. Available tools: {available_names}.", True
+                f"Unknown tool '{call.tool_name}'. Call one of the tools you were given, by its "
+                "exact name.",
+                is_error=True,
             )
         else:
             outcome = await tool.invoke(call.arguments, config)

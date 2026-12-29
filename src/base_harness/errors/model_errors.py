@@ -27,7 +27,8 @@ Public names (all ``HarnessError`` subclasses; each sets only ``error_code``,
 
 Every class and default hint is provider-neutral: they hold for any model provider. The
 raisers are ``models/error_translation.py``, ``models/model_client.py``, the run budget
-ledger, the providers and ``base_harness.types``. A provider passes its own ``hint`` at
+ledger, the gate node, the providers and ``base_harness.types``. A provider passes its
+own ``hint`` at
 the raise site when it knows more (which credentials, which quota). Details never carry
 credentials or headers.
 

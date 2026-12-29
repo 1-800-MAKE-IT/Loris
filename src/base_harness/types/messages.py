@@ -11,9 +11,7 @@ Public names:
 - ``tool_result_block(tool_call_identifier, content, *, is_error) -> ToolResultBlockParam``:
   a ``tool_result`` block with string content; ``is_error`` is always present.
 - ``user_tool_results_message(blocks) -> ConversationMessage``: all the tool results of
-  one assistant message in ONE user message, in the given order. Empty ``blocks`` raise
-  ``ToolError`` (a caller bug: an assistant message without tool calls needs no results
-  message, and the API rejects a user message with empty content).
+  one assistant message in ONE user message, in the given order.
 - ``text_of_message(message) -> str``: the message's text blocks joined with no
   separator (for transcripts); string content is returned as is.
 
@@ -39,7 +37,6 @@ from anthropic.types import (
     UserMessageParam,
 )
 
-from base_harness.errors import ToolError
 from base_harness.types.identifiers import ToolCallIdentifier
 
 # ---- Type aliases ----
@@ -88,16 +85,7 @@ def user_tool_results_message(blocks: Sequence[ToolResultBlockParam]) -> Convers
 
     Returns:
         A new user message dict.
-
-    Raises:
-        ToolError: ``blocks`` is empty.
     """
-    if len(blocks) == 0:
-        raise ToolError(
-            "A tool results message needs at least one tool_result block.",
-            hint="Build a tool results message only for an assistant message with tool calls.",
-        )
-
     content: list[ToolResultBlockParam] = list(blocks)
 
     return UserMessageParam(role="user", content=content)

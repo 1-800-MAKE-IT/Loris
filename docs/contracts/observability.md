@@ -5,7 +5,7 @@ other packages rely on.
 
 - Layer 2. It imports `errors`, `types`, `config`, `pydantic` and the standard library.
 - Flow: an emitter builds a frozen event, and `EventDispatcher.emit` passes it to every sink:
-  `TraceLoggingSink`, `MetricsSink` (feeding `MetricsRegistry`) and `JsonlEventSink`.
+  `TraceLoggingSink`, `MetricsRegistry` and `JsonlEventSink`.
 
 ## Events
 `EventScope(thread_id, run_identifier, agent_path)` (`event_scope.py`) says who emitted an event.
@@ -43,11 +43,10 @@ starts with `scope: EventScope` and `occurred_at: float`, then has exactly:
   verbosity (`silent`, `summary`, `full`) and indents by agent depth.
 
 ## Metrics
-- `MetricsRegistry` (`metrics_registry.py`), thread-safe: `record(event)`;
+- `MetricsRegistry` (`metrics_registry.py`), a thread-safe sink: `handle(event)`;
   `snapshot(run_identifier=None)` gives the process totals or one run's (empty when unknown);
   `finish_run(run_identifier)` returns the run's snapshot and forgets the run. A long-lived
   application calls it for failed runs too, or their entries stay in memory.
-- `MetricsSink(registry)` (`metrics_sink.py`) forwards every event.
 - `MetricsSnapshot` (`metrics_snapshot.py`): `total_usage`, `models: ModelMetrics` by model id,
   `agents: AgentMetrics` by agent path (`lead/analyst`), `tools: ToolMetrics` by tool name,
   `outputs: OutputMetrics`, `total_estimated_cost` and `prompt_version_labels`.
@@ -64,7 +63,7 @@ flushes it at once. `close()` closes the file.
 - `ObservabilitySettings`: `trace_verbosity = summary`, `max_preview_characters = 400` (at least
   1), `jsonl_event_path = None`.
 - `LoggingSettings`: `level = "INFO"`, `use_colour = True`, `log_file_path = None`,
-  `quiet_loggers` (the HTTP and SDK loggers).
+  `quiet_loggers` (the HTTP, SDK and SQLite loggers).
 - `configured_logging(settings)` (`logging_configuration.py`) is a context manager: a console
   handler, a file handler when there is a path, and the levels, all undone when the block ends.
   Logging is process-wide, so keep one harness open at a time: two print every line twice, and
@@ -73,7 +72,7 @@ flushes it at once. `close()` closes the file.
 ## `__init__.py`
 Re-exports exactly: `EventScope`, `HarnessEvent`, `event_name`, the ten event classes, `EventSink`,
 `EventDispatcher`, `TraceLoggingSink`, `TRACE_LOGGER_NAME`, `TRACE_OUTCOME_ATTRIBUTE`,
-`MetricsRegistry`, `MetricsSink`, `MetricsSnapshot`, `ModelMetrics`,
+`MetricsRegistry`, `MetricsSnapshot`, `ModelMetrics`,
 `AgentMetrics`, `ToolMetrics`, `OutputMetrics`, `JsonlEventSink`, `LoggingSettings`,
 `configured_logging` and `ObservabilitySettings`.
 
@@ -84,6 +83,6 @@ Re-exports exactly: `EventScope`, `HarnessEvent`, `event_name`, the ten event cl
 | `test_observability_event_dispatcher.py` | Every sink gets each event; a failing sink is logged and skipped, an interrupt is not swallowed; the preview rules. |
 | `test_observability_trace_golden_lines.py` | The exact lines of every event at `full`; `summary` hides, `silent` is empty, depth indents. |
 | `test_observability_trace_sink.py` | One INFO record per line, with the outcome of each event. |
-| `test_observability_metrics.py` | One of each event against the whole snapshot; unknown costs; process and run totals; `summary_lines`. |
+| `test_observability_metrics.py` | One of each counted event against the whole snapshot; unknown costs; process and run totals; `summary_lines`. |
 | `test_observability_jsonl_event_sink.py` | One flushed line per event; a second sink appends. |
 | `test_observability_logging_configuration.py` | Console and file formats; everything is undone, also after an error; an unusable file changes nothing. |

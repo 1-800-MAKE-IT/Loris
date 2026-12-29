@@ -65,5 +65,5 @@ def test_windows_and_unix_line_endings_give_the_same_fingerprint(
 def test_a_dynamic_include_cannot_be_versioned(tmp_path: Path, write_tree: TreeWriter) -> None:
     prompts = write_tree(tmp_path / "prompts", {ROOT_TEMPLATE: "{% include fragment_name %}"})
 
-    with pytest.raises(PromptRenderError, match="Dynamic includes cannot be versioned"):
+    with pytest.raises(PromptRenderError, match=f"dynamic include in {ROOT_TEMPLATE}"):
         fingerprint_of(prompts)

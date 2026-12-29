@@ -3,8 +3,9 @@
 Contract
 --------
 Public names:
-- ``MetricsRegistry()``: empty. One ``threading.Lock`` guards every method.
-  - ``record(event) -> None``: adds the event to the process accumulator and to the run
+- ``MetricsRegistry()``: an ``EventSink`` (structurally), empty at first. One
+  ``threading.Lock`` guards every method.
+  - ``handle(event) -> None``: adds the event to the process accumulator and to the run
     accumulator for ``event.scope.run_identifier``, created on first use (see
     ``metrics_accumulator.py`` for what each event type adds). Token usage and cost come
     **only** from ``ModelCallCompleted``, never from ``AgentRunFinished`` (which would
@@ -21,8 +22,8 @@ Invariants:
 - Metrics are in-process only: nothing is persisted, so after a resume they cover only
   the calls made since.
 
-This module does NOT know prices (each event carries its cost), does NOT log, raises
-nothing and does NOT receive events by itself (``MetricsSink`` forwards them).
+This module does NOT know prices (each event carries its cost), does NOT log and
+raises nothing.
 """
 
 import threading
@@ -43,7 +44,7 @@ class MetricsRegistry:
 
     # ---- Recording ----
 
-    def record(self, event: HarnessEvent) -> None:
+    def handle(self, event: HarnessEvent) -> None:
         """Aggregate one event in the process totals and in its run."""
         run_identifier = event.scope.run_identifier
 

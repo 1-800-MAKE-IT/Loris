@@ -1,8 +1,8 @@
 # Contracts: `agents/` and `composition/`
 
-**The brief's four agents, with one engine:**
+**The four agents, with one engine:**
 
-| Brief | Built as |
+| Agent | Built as |
 |---|---|
 | ReAct with structured output | `ReactAgent` |
 | Gated ReAct | `GatedReactAgent`: the same loop plus one gate node. The verifier is **one single model call** with structured output. |
@@ -13,7 +13,7 @@ All three classes wrap one `AgentLoop` (composition, not inheritance). A subagen
 separate compiled graph with its own `AgentState`. Every agent ends with output
 validated by its Pydantic `output_model`, which is injected in code.
 
-`agents/` is layer 5. It may import every lower package, and `langgraph`.
+`agents/` is layer 5. It may import every lower package except `providers`, and `langgraph`.
 
 Conventions for every module below:
 - every event's `occurred_at` is `time.time()`; durations use `time.perf_counter()`;
@@ -116,7 +116,7 @@ writes one entry per block, joined with `"\n"`; the further lines of an entry ar
 no text in the conversation can pass for another entry or for a heading of the review prompt:
 - a message whose content is a string gives `USER: <text>` or `ASSISTANT: <text>`;
 - a `text` block gives `USER: <text>` or `ASSISTANT: <text>`, by the message's role;
-- a `tool_use` block gives `TOOL CALL <name> <json.dumps(input, sort_keys=True)>`;
+- a `tool_use` block gives `TOOL CALL <name> <input as sorted JSON>`, non-ASCII text kept;
 - a `tool_result` block gives `TOOL RESULT: <content>`, or `TOOL RESULT (error): <content>`
   when `is_error` is true (the library's tool results always hold string content);
 - `thinking` and `redacted_thinking` blocks are skipped. When the result is longer than `max_characters`, it keeps
@@ -187,7 +187,7 @@ message:
 `build_gate_node(parts) -> async node(state, config) -> dict` does these steps in order:
 1. `emit_call` is the single `emit_output` call of the last message; `task` is
    `text_of_message(state["messages"][0])`.
-2. `review = prompts.render(gate.settings.review_prompt, {"task": task, "transcript": render_transcript(state["messages"], max_characters=gate.settings.transcript_max_characters), "candidate_output_json": json.dumps(state["candidate_output"], indent=2, sort_keys=True)})`.
+2. `review = prompts.render(gate.settings.review_prompt, {"task": task, "transcript": render_transcript(state["messages"], max_characters=gate.settings.transcript_max_characters), "candidate_output_json": json.dumps(state["candidate_output"], indent=2, sort_keys=True, ensure_ascii=False)})`.
 3. **One single model call**, with no tools and no loop:
    ```python
    ModelRequest(scope_of(context), gate.settings.model, gate.system_prompt.text,
@@ -296,7 +296,7 @@ Each has `name`, `description` and `run`, and delegates to its `AgentLoop`.
      child config: the same `thread_id`, its own state.
   3. A `HarnessError` with `recoverable_by_model` gives
      `outcome_for_recoverable_error(error)`. Every other exception propagates.
-  4. Success gives `ToolOutcome(json.dumps(result.output_json, sort_keys=True), is_error=False)`.
+  4. Success gives `ToolOutcome(json.dumps(result.output_json, sort_keys=True, ensure_ascii=False), is_error=False)`.
 
 ### `workflow_node.py`
 `agent_workflow_node[StateT](agent: Agent, *, task_from_state: Callable[[StateT], str], update_from_result: Callable[[AgentResult[Any]], dict[str, object]]) -> Callable[..., Awaitable[dict[str, object]]]`
@@ -338,7 +338,7 @@ file, build a config with `root_config` on the same `thread_id`, and call
 | `integration/agents/test_agents_cancellation.py` | 1: a run cancelled during its second call finishes as failed, with the first call's usage. |
 | `integration/agents/test_agents_gated.py` | 3, with the verifier routed by its system-prompt marker and answering `text_reply(<verdict JSON>)`: (1) approved on the first review, where the verifier request has no tools, one user message, `output_config.format` set, the gate's own model id despite a run override, and the exact review text; (2) rejected, then a text reply, then the revised emit goes straight to END, so the gate ran exactly once, and every request starts with the whole conversation so far; (3) a verdict that does not match its schema ends the run instead of approving. |
 | `integration/agents/test_agents_supervisor.py` | 4: invalid delegation arguments go back as feedback; a subagent refusal, which is not recoverable, ends the whole run; a delegation returns the subagent JSON as a tool result, each delegation starts with only its task, and every call counts towards one run budget; a subagent `AgentIterationLimitError` becomes an error tool result, and the subagent's failed `AgentRunFinished` carries its code and the usage of its calls. |
-| `integration/agents/test_agents_supervisor_gated.py` | 1: a supervisor over a `GatedReactAgent` (the brief's fourth agent), delegated to twice, so the gate runs once in each: the exact ordered events, what each records, and their agent paths `(supervisor,)` and `(supervisor, subagent)`, all on one `thread_id`. |
+| `integration/agents/test_agents_supervisor_gated.py` | 1: a supervisor over a `GatedReactAgent` (the fourth agent), delegated to twice, so the gate runs once in each: the exact ordered events, what each records, and their agent paths `(supervisor,)` and `(supervisor, subagent)`, all on one `thread_id`. |
 | `integration/agents/test_agents_output_round_trip.py` | 1: an output model with an alias, a validation-only alias and a computed field survives emit, state and the final validation. |
 | `integration/agents/test_agents_workflow_node.py` | 1: a two-node workflow fails inside its second agent, then resumes from its SQLite file through a newly opened saver: the first agent does not run again and the second continues its own conversation. |
 | `integration/agents/test_agents_overrides.py` | 2: `RunSettings` overrides change the model id, the effort and the call cap of one agent only; an override can raise the cap, up to its last call, and change the effort alone. |

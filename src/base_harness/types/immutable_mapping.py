@@ -17,8 +17,6 @@ Public names:
     ``base_harness.config.FrozenMapping`` uses this schema; annotate model fields with
     ``FrozenMapping``, not with this class.
 
-Users: ``ToolCall.arguments``, ``FrozenMapping`` fields in settings and data models.
-
 Invariants:
 - Item assignment, item deletion and attribute assignment or deletion raise
   ``TypeError``. The mutating dict methods (``update``, ``pop``, ``clear``...) do not

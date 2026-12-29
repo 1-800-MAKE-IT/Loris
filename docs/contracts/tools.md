@@ -57,7 +57,7 @@ The other two implementations are `LoadSkillTool` (skills) and `DelegationTool` 
 | What happens in `BoundTool.invoke` | Result |
 |---|---|
 | Invalid arguments | An error outcome with the feedback text |
-| An `async def` function | Awaited; any other function runs in a worker thread |
+| An `async def` function | Awaited; any other function runs in a worker thread, and an awaitable it returns is awaited |
 | A `HarnessError` that is `recoverable_by_model` | `outcome_for_recoverable_error(error)` |
 | Any other exception | Propagates and ends the run |
 | A result that is not text | `ToolError`, before it enters the conversation |
@@ -75,13 +75,14 @@ time, such as a database path. Each agent's YAML gives the others, so two agents
 tool differently.
 - The two are validated together, as one configuration object. A field in neither takes the model's
   default, and validation errors propagate raw.
-- A field in both raises `ConfigurationError`.
+- A field in both raises `ConfigurationError`. `open_harness` checks that every name in
+  `provided_configurations` is a registered tool.
 
 ### `tool_executor.py`
 `execute_tool_calls(calls, tools, *, config, events, scope) -> list[ToolResultBlockParam]` runs the
 calls one after another and returns their blocks in call order; the caller puts all of them into
 **one** user message. Each call emits `ToolCallStarted` and `ToolCallCompleted`. An unknown tool
-name gives an error block that lists the available tools.
+name gives an error block that tells the model to use the tools it was given.
 
 ### `__init__.py`
 Re-exports exactly: `NoConfiguration`, `ToolDefinition`, `tool_parameter_for`, `ToolRegistry`,
@@ -98,7 +99,8 @@ Re-exports exactly: `NoConfiguration`, `ToolDefinition`, `tool_parameter_for`, `
   `SELECT` needs: no write, no `ATTACH` or `VACUUM INTO` (they create files), no `PRAGMA` (some
   change SQLite for the whole process) except `data_version`, which full-text search reads.
   R-tree tables cannot be queried: SQLite prepares writes to read them.
-- Any `sqlite3.Error` of the query becomes `ToolExecutionError("SQL error: ...")`.
+- Any `sqlite3.Error` of the query becomes `ToolExecutionError("SQL error: ...")`. A file that is
+  missing or not a database is a setup error and propagates raw.
 - `SQLITE_QUERY_TOOL` is its definition, named `sqlite_query`.
 
 ### `__init__.py`

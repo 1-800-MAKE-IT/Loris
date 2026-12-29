@@ -14,9 +14,9 @@ Public names:
     raises such an exception. ``BaseException``s that are not ``Exception``s
     (cancellation, ``KeyboardInterrupt``) propagate.
   - ``preview(value: str | Mapping[str, object]) -> str``: the one way emitters make a
-    ``*_preview`` field, and the only place previews are truncated. Every whitespace
-    run (newlines and tabs included) becomes one space, both ends are stripped and
-    unprintable characters are dropped, so text from a model or a tool can neither send
+    ``*_preview`` field, and the only place previews are truncated. Unprintable
+    characters are dropped, every whitespace run (newlines and tabs included) becomes one
+    space and both ends are stripped, so text from a model or a tool can neither send
     escape codes to a terminal nor fail to encode. A result longer than
     ``max_preview_characters`` is cut to one character less (trailing whitespace dropped)
     followed by ``"…"``. A mapping (tool arguments) is first serialised with
@@ -89,8 +89,10 @@ class EventDispatcher:
 
 def _preview_text(text: str, limit: int) -> str:
     """Return ``text`` on one line, cut to at most ``limit`` characters with ``"…"``."""
-    words = " ".join(text.split())
-    single_line = "".join(character for character in words if character.isprintable())
+    printable = "".join(
+        character for character in text if character.isprintable() or character.isspace()
+    )
+    single_line = " ".join(printable.split())
 
     if len(single_line) <= limit:
         return single_line

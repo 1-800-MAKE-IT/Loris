@@ -10,9 +10,10 @@ Public names (both ``HarnessSettings``: strict, frozen, unknown keys rejected):
     prompt and in a supervisor's delegation tool text;
   - ``model`` (required): the agent's ``ModelSettings``;
   - ``system_prompt`` (required): the template name of the system prompt;
-  - ``prompt_variables`` (default empty): extra static template variables;
+  - ``prompt_variables`` (default empty): extra static template variables, none of them
+    one the agent sets itself (``agent_name``, ``description``, ``skills_index``);
   - ``tools`` (default ``()``): the registered tools bound to this agent;
-  - ``skills`` (default ``()``): the skills selected from the skills directory;
+  - ``skills`` (default ``()``): the skills selected from the skills directory, each once;
   - ``max_model_calls`` (default 20, at least 1): model calls per invocation, which also
     bounds every self-healing retry.
 - ``GateSettings``: the single verifier call of a gated agent.
@@ -28,12 +29,18 @@ references. The composition root injects those in code.
 This module does NOT build agents or render prompts.
 """
 
-from pydantic import Field
+from collections.abc import Mapping
+from typing import Final
+
+from pydantic import Field, field_validator
 
 from base_harness.config import FrozenMapping, HarnessSettings, ImmutableMapping
 from base_harness.models import ModelSettings
 from base_harness.tools import ToolBindingSettings
 from base_harness.types import AgentNameField, PromptName, SkillName
+
+# The template variables AgentLoop sets for every system prompt.
+_AGENT_PROMPT_VARIABLES: Final = frozenset({"agent_name", "description", "skills_index"})
 
 # ---- Agent ----
 
@@ -62,6 +69,24 @@ class AgentSettings(HarnessSettings):
     max_model_calls: int = Field(
         default=20, ge=1, description="Model calls per invocation; bounds self-healing too."
     )
+
+    @field_validator("prompt_variables")
+    @classmethod
+    def _require_free_names(cls, variables: Mapping[str, str]) -> Mapping[str, str]:
+        """Refuse a variable the agent sets itself, which would be silently ignored."""
+        if reserved := sorted(_AGENT_PROMPT_VARIABLES & variables.keys()):
+            raise ValueError(f"The agent itself sets {', '.join(reserved)}.")
+
+        return variables
+
+    @field_validator("skills")
+    @classmethod
+    def _require_unique_skills(cls, skills: tuple[SkillName, ...]) -> tuple[SkillName, ...]:
+        """Refuse a skill selected twice, which would be listed twice in the prompt."""
+        if len(set(skills)) < len(skills):
+            raise ValueError("A skill is selected twice.")
+
+        return skills
 
 
 # ---- Gate ----

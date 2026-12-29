@@ -6,8 +6,7 @@ Contract under test (``agent_loop.py``, the constructor)
 - The same tool bound twice raises ``DuplicateToolError``, and so does a registered tool that
   takes the reserved name ``emit_output``.
 - A supervisor without subagents raises ``ConfigurationError``.
-
-The fake server's empty script proves that no request is sent.
+- A skill selected twice, and a prompt variable the agent sets itself, are wrong settings.
 """
 
 from collections.abc import Callable
@@ -15,6 +14,7 @@ from contextlib import AbstractAsyncContextManager
 from typing import Any
 
 import pytest
+from pydantic import ValidationError
 
 from base_harness.agents import AgentDependencies, AgentSettings, ReactAgent, SupervisorAgent
 from base_harness.config import HarnessDataModel
@@ -86,3 +86,15 @@ async def test_a_supervisor_needs_a_subagent(
                     output_model=Text,
                     dependencies=dependencies,
                 )
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [{"skills": ("charts", "charts")}, {"prompt_variables": {"description": "Ignored."}}],
+    ids=["repeated_skill", "reserved_variable"],
+)
+def test_settings_the_agent_would_ignore_are_refused(
+    agent_settings: SettingsFactory, fields: dict[str, object]
+) -> None:
+    with pytest.raises(ValidationError, match=next(iter(fields))):
+        agent_settings("counter", **fields)

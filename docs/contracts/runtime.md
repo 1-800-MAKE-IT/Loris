@@ -37,7 +37,7 @@ max_estimated_cost}`, each `| None` (None means no cap). It is configured as
 ```python
 class RunBudgetLedger:
     def __init__(self, settings: RunBudgetSettings) -> None
-    def reserve_model_call(self, *, is_priced: bool) -> None
+    def reserve_model_call(self, model_identifier: ModelIdentifier, *, is_priced: bool) -> None
     def record_usage(self, usage: TokenUsage, estimated_cost: float | None) -> None
     @property
     def model_call_count(self) -> int
@@ -48,7 +48,7 @@ class RunBudgetLedger:
 ```
 - `reserve_model_call` first checks the price, so no unpriced call is ever paid for.
   When `is_priced` is false and `max_estimated_cost` is set, it raises
-  `ConfigurationError("No price for this model, so the cost cap cannot be enforced.", hint="Add the price of every model of the run to provider.model_prices.")`.
+  `ConfigurationError("There is no price for <model id>, so the cost cap cannot be enforced.", hint="Add the price of every model of the run to provider.model_prices.")`.
 - It then raises `ModelBudgetExceededError` when any cap is **already
   reached**. The checks are, in this order:
   1. `model_call_count >= max_model_calls`;

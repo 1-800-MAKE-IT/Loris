@@ -16,8 +16,8 @@ This package re-exports exactly, from its modules:
 - ``model_client.py``: ``ClaudeModelClient``.
 
 Layer 3: it imports ``errors``, ``types``, ``config``, ``runtime``, ``observability``,
-``providers`` and ``anthropic`` (types and exceptions only). It never constructs an SDK
-client and never retries: the provider owns its client, and the SDK does the retries.
+``providers``, ``pydantic`` and ``anthropic`` (types and exceptions only). It never constructs
+an SDK client and never retries: the provider owns its client, and the SDK does the retries.
 """
 
 from base_harness.models.error_translation import translate_model_error

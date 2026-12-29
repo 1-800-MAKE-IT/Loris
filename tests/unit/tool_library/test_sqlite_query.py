@@ -13,8 +13,8 @@ Contract under test
 - SQL without a statement gives no columns and no rows.
 - Bad SQL fails as ``ToolExecutionError("SQL error: ...")``.
 
-The database file name holds a space, so the ``file:///`` URI quoting is exercised on
-every test.
+The database file name holds a ``#``, which an unquoted ``file:///`` URI would cut off, so the
+quoting is exercised on every test.
 """
 
 import json
@@ -35,7 +35,7 @@ from base_harness.tool_library import (
 
 @pytest.fixture
 def sales_database(tmp_path: Path) -> Path:
-    database_path = tmp_path / "sales data.sqlite"
+    database_path = tmp_path / "sales #1 data.sqlite"
     connection = sqlite3.connect(database_path)
 
     try:
@@ -94,15 +94,16 @@ def test_every_part_of_a_select_is_allowed(sales_database: Path, sql: str) -> No
     assert result["rows"] == [[3]]
 
 
-def test_a_relative_path_and_a_blob_value_work(
+def test_a_relative_path_a_blob_and_non_ascii_text_work(
     sales_database: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.chdir(sales_database.parent)
-    arguments = SqliteQueryArguments(sql="SELECT x'41' AS value")
+    arguments = SqliteQueryArguments(sql="SELECT x'41', '東京'")
 
-    result = json.loads(run_sqlite_query(arguments, configuration(Path(sales_database.name))))
+    result = run_sqlite_query(arguments, configuration(Path(sales_database.name)))
 
-    assert result["rows"] == [["b'A'"]]
+    assert json.loads(result)["rows"] == [["b'A'", "東京"]]
+    assert "東京" in result  # Not escaped, which would cost several times the tokens.
 
 
 @pytest.mark.parametrize(
@@ -141,6 +142,14 @@ def test_a_missing_database_raises_and_is_not_created(tmp_path: Path) -> None:
         )
 
     assert list(tmp_path.iterdir()) == []
+
+
+def test_a_file_that_is_not_a_database_is_a_setup_error(tmp_path: Path) -> None:
+    path = tmp_path / "sales.csv"
+    path.write_text("region,total\n" * 100, encoding="utf-8")
+
+    with pytest.raises(sqlite3.DatabaseError, match="not a database"):
+        run_sqlite_query(SqliteQueryArguments(sql="SELECT 1"), configuration(path))
 
 
 def test_sql_without_a_statement_gives_an_empty_result(sales_database: Path) -> None:

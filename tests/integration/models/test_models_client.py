@@ -54,6 +54,7 @@ from base_harness.types import (
     RunIdentifier,
     ThreadId,
     TokenUsage,
+    tool_calls_in_message,
     user_text_message,
 )
 
@@ -106,7 +107,7 @@ async def test_a_text_reply_gives_usage_cost_the_ledger_record_and_both_events()
     cache_split = {"ephemeral_5m_input_tokens": 100, "ephemeral_1h_input_tokens": 200}
     reply_usage = {**counts, "cache_creation": cache_split}
     sink = RecordingSink()
-    ledger = RunBudgetLedger(RunBudgetSettings())
+    ledger = RunBudgetLedger(RunBudgetSettings(max_estimated_cost=1.0))
     with FakeClaudeServer(ScriptedPolicy([text_reply("Hi.", usage=reply_usage)])) as server:
         response = await call_model(anthropic_settings(server), model_request(ledger), sink)
 
@@ -116,7 +117,7 @@ async def test_a_text_reply_gives_usage_cost_the_ledger_record_and_both_events()
         cache_creation_one_hour_input_tokens=200,
     )
     cost = (1000 * 4.0 + 200 * 20.0 + 100 * 5.0 + 200 * 8.0 + 400 * 0.5) / 1e6
-    assert (response.usage, response.tool_calls, response.stop_reason) == (usage, (), "end_turn")
+    assert (response.usage, response.stop_reason) == (usage, "end_turn")
     assert (ledger.model_call_count, ledger.usage, ledger.estimated_cost) == (1, usage, cost)
     started, completed = sink
     assert started == ModelCallStarted(SCOPE, started.occurred_at, NEUTRAL_MODEL, "anthropic")
@@ -132,7 +133,7 @@ async def test_a_tool_use_reply_gives_tool_calls_for_a_complete_request() -> Non
         request = model_request(RunBudgetLedger(RunBudgetSettings()), LOOKUP_TOOL)
         response = await call_model(anthropic_settings(server), request, sink)
 
-    [tool_call] = response.tool_calls
+    [tool_call] = tool_calls_in_message(response.message)
     assert (tool_call.tool_name, dict(tool_call.arguments)) == ("lookup", {"term": "cache"})
     completed = sink[-1]
     assert isinstance(completed, ModelCallCompleted)
@@ -166,7 +167,10 @@ async def test_rate_limits_are_retried_by_the_sdk_then_translated(
     last_event = ModelCallCompleted if caught is None else ModelCallFailed
     assert len(server.journal.requests) == 3
     assert [type(event) for event in sink] == [ModelCallStarted, last_event]
-    assert caught is None or isinstance(caught.value.__cause__, anthropic.RateLimitError)
+    if caught is not None:
+        assert isinstance(caught.value.__cause__, anthropic.RateLimitError)
+        assert isinstance(sink[-1], ModelCallFailed)
+        assert sink[-1].error_code == ModelRateLimitError.error_code
 
 
 async def test_events_carry_the_neutral_model_id_and_the_request_the_native_one() -> None:

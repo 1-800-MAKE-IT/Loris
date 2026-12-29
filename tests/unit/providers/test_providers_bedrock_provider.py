@@ -5,6 +5,7 @@ Contract under test (``providers/bedrock_provider.py``, ``providers/bedrock_erro
   builds ``AsyncAnthropicBedrock``, each with the settings' region and
   ``aws_profile``, and ``async with`` closes it;
 - ``native_model_identifier``: the override when present, else the prefix plus the id;
+- ``price_table`` holds the settings' ``model_prices``;
 - ``translate_provider_error`` turns the SDK's missing-credentials ``RuntimeError`` and
   botocore's errors into ``ModelAuthenticationError``, whose details carry the
   per-endpoint provider name and which never quotes the original text; any other
@@ -23,7 +24,7 @@ from botocore.exceptions import (  # type: ignore[import-untyped]  # untyped
 )
 
 from base_harness.errors import ModelAuthenticationError
-from base_harness.providers import BedrockProvider, BedrockProviderSettings
+from base_harness.providers import BedrockProvider, BedrockProviderSettings, ModelPrice
 from base_harness.types import ModelIdentifier
 
 type Endpoint = Literal["mantle", "runtime"]
@@ -33,6 +34,15 @@ REGION = "eu-west-2"
 
 # The exact text of the SDK's RuntimeError (anthropic/lib/aws/_auth.py).
 CLIENT_MISSING_CREDENTIALS_MESSAGE = "Could not resolve AWS credentials from session"
+
+OPUS_PRICE = ModelPrice(
+    model_identifier="claude-opus-5-5",
+    input_per_million=1.0,
+    output_per_million=2.0,
+    cache_write_five_minutes_per_million=3.0,
+    cache_write_one_hour_per_million=4.0,
+    cache_read_per_million=0.5,
+)
 
 
 def bedrock_settings(
@@ -45,6 +55,7 @@ def bedrock_settings(
         endpoint=endpoint,
         aws_profile=aws_profile,
         model_identifier_overrides={"claude-haiku-4-5": "arn:aws:bedrock:profile/haiku"},
+        model_prices=(OPUS_PRICE,),
     )
 
 
@@ -66,13 +77,15 @@ async def test_each_endpoint_builds_its_client_class(
     assert client.is_closed()
 
 
-async def test_native_model_identifier_uses_the_override_else_the_prefix() -> None:
+async def test_model_ids_use_the_override_else_the_prefix_and_prices_are_kept() -> None:
     async with BedrockProvider(bedrock_settings()) as provider:
         haiku = provider.native_model_identifier(ModelIdentifier("claude-haiku-4-5"))
         opus = provider.native_model_identifier(ModelIdentifier("claude-opus-5-5"))
+        price = provider.price_table.price_for(ModelIdentifier("claude-opus-5-5"))
 
     assert haiku == "arn:aws:bedrock:profile/haiku"
     assert opus == "global.anthropic.claude-opus-5-5"
+    assert price == OPUS_PRICE
 
 
 @pytest.mark.parametrize(
@@ -87,6 +100,11 @@ async def test_native_model_identifier_uses_the_override_else_the_prefix() -> No
             ClientError({"Error": {"Code": "ExpiredToken", "Message": "CANARY"}}, "op"),
             "ClientError",
             "ExpiredToken",
+        ),
+        (
+            ClientError({"Error": {"Code": "CANARY secret", "Message": ""}}, "op"),
+            "ClientError",
+            "unrecognised",
         ),
         (
             CredentialRetrievalError(provider="process", error_msg="CANARY"),
@@ -107,6 +125,7 @@ async def test_each_credential_error_translates_without_its_text(
         "failure_type": failure_type,
     }
     assert expected_text in translated.message
+    assert "AWS_BEARER_TOKEN_BEDROCK" in str(translated.hint)
     assert "CANARY" not in translated.render()
 
 

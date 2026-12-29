@@ -5,7 +5,8 @@ Contract
 Public names:
 - ``RunBudgetLedger(settings: RunBudgetSettings)``: the running totals of one run, held
   in its ``RunContext`` so that every agent and subagent of the run shares one ledger.
-  - ``reserve_model_call(*, is_priced: bool) -> None``: called before each model call.
+  - ``reserve_model_call(model_identifier, *, is_priced: bool) -> None``: called before
+    each model call.
     When the model has no price and ``max_estimated_cost`` is set, it raises
     ``ConfigurationError``, so no unpriced call is ever paid for. It then raises
     ``ModelBudgetExceededError`` when any cap is already reached, checked in this order:
@@ -36,7 +37,7 @@ This module does NOT price model calls (the provider does) and does NOT call mod
 
 from base_harness.errors import ConfigurationError, ModelBudgetExceededError
 from base_harness.runtime.run_budget_settings import RunBudgetSettings
-from base_harness.types import TokenUsage
+from base_harness.types import ModelIdentifier, TokenUsage
 
 # ---- Ledger ----
 
@@ -52,11 +53,11 @@ class RunBudgetLedger:
 
     # ---- Before a model call ----
 
-    def reserve_model_call(self, *, is_priced: bool) -> None:
+    def reserve_model_call(self, model_identifier: ModelIdentifier, *, is_priced: bool) -> None:
         """Count one more model call, unless a cap is reached or cannot be enforced."""
         if not is_priced and self._settings.max_estimated_cost is not None:
             raise ConfigurationError(
-                "No price for this model, so the cost cap cannot be enforced.",
+                f"There is no price for {model_identifier}, so the cost cap cannot be enforced.",
                 hint="Add the price of every model of the run to provider.model_prices.",
             )
 

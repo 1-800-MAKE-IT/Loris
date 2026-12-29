@@ -10,7 +10,8 @@ Public name:
     ``ASSISTANT: <text>``;
   - a ``text`` block gives ``USER: <text>`` or ``ASSISTANT: <text>``, by the message's
     role;
-  - a ``tool_use`` block gives ``TOOL CALL <name> <json.dumps(input, sort_keys=True)>``;
+  - a ``tool_use`` block gives ``TOOL CALL <name> <input as sorted JSON>``, non-ASCII
+    text kept;
   - a ``tool_result`` block gives ``TOOL RESULT: <content>``, or
     ``TOOL RESULT (error): <content>`` when ``is_error`` is true (the library's tool
     results always hold string content);
@@ -57,7 +58,7 @@ def render_transcript(messages: Sequence[ConversationMessage], *, max_characters
                 entries.append(f"{speaker}: {block['text']}")
 
             elif block["type"] == "tool_use":
-                arguments_json = json.dumps(block["input"], sort_keys=True)
+                arguments_json = json.dumps(block["input"], sort_keys=True, ensure_ascii=False)
                 entries.append(f"TOOL CALL {block['name']} {arguments_json}")
 
             elif block["type"] == "tool_result":

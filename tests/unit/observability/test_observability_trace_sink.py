@@ -25,6 +25,7 @@ from base_harness.observability import (
     ModelCallFailed,
     StructuredOutputAccepted,
     ToolCallCompleted,
+    ToolCallStarted,
     TraceLoggingSink,
 )
 from base_harness.observability.trace_formatting import format_trace_lines
@@ -77,3 +78,12 @@ def test_each_line_is_one_info_record_with_the_outcome(
     for record in caplog.records:
         assert (record.name, record.levelno) == (TRACE_LOGGER_NAME, logging.INFO)
         assert getattr(record, TRACE_OUTCOME_ATTRIBUTE, None) == outcome
+
+
+def test_an_invented_tool_name_cannot_send_escape_codes(caplog: pytest.LogCaptureFixture) -> None:
+    event = ToolCallStarted(SCOPE, 0.0, ToolName("add\x1b[2J\n> forged"), CALL, "")
+
+    with caplog.at_level(logging.INFO, logger=TRACE_LOGGER_NAME):
+        TraceLoggingSink(TraceVerbosity.SUMMARY).handle(event)
+
+    assert [record.getMessage() for record in caplog.records] == ["  Invoking: `add[2J> forged`"]

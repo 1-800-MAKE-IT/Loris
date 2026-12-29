@@ -76,7 +76,7 @@ def _require_endpoint_address(address: str) -> str:
     if parts.scheme not in _ENDPOINT_ADDRESS_SCHEMES or not host:
         raise ValueError(_ENDPOINT_ADDRESS_RULE)
 
-    if parts.query or parts.fragment:
+    if "?" in address or "#" in address:
         raise ValueError(_ENDPOINT_ADDRESS_RULE)
 
     return address
@@ -160,7 +160,7 @@ class BedrockProviderSettings(HarnessSettings):
         description="'mantle' (AsyncAnthropicBedrockMantle) or 'runtime' (AsyncAnthropicBedrock).",
     )
     aws_profile: str | None = Field(
-        default=None, description="The AWS profile; None means the default AWS credential chain."
+        default=None, min_length=1, description="The AWS profile; None: the default AWS chain."
     )
     base_url: _EndpointAddress | None = Field(
         default=None,

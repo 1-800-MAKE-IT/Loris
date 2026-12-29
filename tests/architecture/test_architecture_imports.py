@@ -2,10 +2,10 @@
 
 Contract under test
 -------------------
-- ``LIBRARY_LAYERS`` is the one layer table of ``src/base_harness``. A library package
+- ``LIBRARY_LAYERS`` enforces the layer table of ``src/base_harness/README.md``. A library package
   may import a package in a lower layer, a same-layer package only for the pairs in
   ``SAME_LAYER_IMPORTS``, and ``providers`` only if it is in ``PROVIDER_IMPORTERS``.
-  The side package ``testing`` imports no other library package and nothing in the
+  The side package ``testing`` imports only the standard library and nothing in the
   library imports it; the data package ``prompt_templates`` (read through
   ``importlib.resources``) imports nothing and is imported by nothing; the root
   ``base_harness/__init__.py`` imports no subpackage. A package missing from the table
@@ -22,6 +22,7 @@ Contract under test
 """
 
 import ast
+import sys
 
 import pytest
 
@@ -124,6 +125,12 @@ def test_library_imports_follow_the_layer_table(python_source_texts: dict[str, s
 
         for module in imported_modules(path, text):
             parts = module.split(".")
+            if source == SIDE_PACKAGE and parts[0] not in {
+                *sys.stdlib_module_names,
+                "base_harness",
+            }:
+                violations.append(f"{path}: {source} may not import {module}")
+
             if parts[0] != "base_harness" or len(parts) < 2 or parts[1] == source:
                 continue
 

@@ -104,7 +104,7 @@ class PromptLibrary:
         fingerprint = template_fingerprint(self._environment, f"{name}{TEMPLATE_SUFFIX}")
 
         # FileSystemLoader always sets the filename and normalises it, so resolve both sides.
-        template_directory = Path(cast(str, template.filename)).resolve().parent
+        template_directory = Path(cast(str, template.filename)).parent.resolve()
         entry = self._manifests[template_directory].prompts.get(name)
 
         return version_label_for(name, entry, fingerprint)

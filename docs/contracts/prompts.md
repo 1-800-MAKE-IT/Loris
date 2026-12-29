@@ -4,7 +4,7 @@ Each module's docstring states its rules in full; this page is the public API an
 other packages rely on.
 
 ## `prompts/`
-Layer 3. It imports `errors`, `types`, `config`, `jinja2` and the standard library.
+Layer 3. It imports `errors`, `types`, `config`, `jinja2`, `pydantic` and the standard library.
 
 - **Templates** are `<name>.md.j2` files directly inside a prompts directory. **Fragments** live
   in `<directory>/fragments/` and are pulled in with `{% include "fragments/<file>.md.j2" %}`.

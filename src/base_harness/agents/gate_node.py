@@ -9,7 +9,7 @@ Public name:
      the text of the first message;
   2. ``review`` renders ``gate.settings.review_prompt`` with ``task``, ``transcript``
      (``render_transcript`` of the messages, cut to ``transcript_max_characters``) and
-     ``candidate_output_json`` (``json.dumps(..., indent=2, sort_keys=True)``);
+     ``candidate_output_json`` (sorted, indented JSON, non-ASCII text kept);
   3. ONE model call, with no tools and no loop: the gate's own model settings (run
      overrides do not apply), the gate's system prompt, one user message holding the
      review, and ``output_schema=GateVerdict.model_json_schema()``;
@@ -81,7 +81,7 @@ def build_gate_node(
                 "task": task,
                 "transcript": transcript,
                 "candidate_output_json": json.dumps(
-                    state["candidate_output"], indent=2, sort_keys=True
+                    state["candidate_output"], indent=2, sort_keys=True, ensure_ascii=False
                 ),
             },
         )

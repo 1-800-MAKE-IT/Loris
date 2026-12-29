@@ -111,13 +111,16 @@ def test_the_cli_exit_codes_and_messages(
     write_files(GREETING_FILES)
     directory = str(repository_root / "app" / "prompts")
 
-    assert main(["check", directory]) == 1
-    assert main(["record", directory]) == 0
-    assert main(["check", directory]) == 0
+    current = str(repository_root)  # A directory without prompts is always current.
+
+    assert main(["check", current, directory]) == 1
+    assert main(["record", current, directory]) == 0
+    assert main(["check", current, directory]) == 0
 
     assert capsys.readouterr().out.splitlines() == [
         f"{directory}: stale: greeting",
         f"Run: base-harness-prompts record {directory}",
+        f"{current}: unchanged",
         f"{directory}: recorded greeting",
         "prompt versions are current",
     ]
@@ -132,12 +135,17 @@ def test_a_directory_git_cannot_read_crashes_instead_of_resetting_versions(tmp_p
     assert not (tmp_path / "prompt_versions.json").exists()
 
 
-def test_the_git_commit_marks_uncommitted_edits_and_is_none_outside_a_repository(
-    repository_root: Path, write_files: FileWriter, git: GitCommand, commit: Committer
+def test_the_git_commit_marks_uncommitted_edits_and_is_none_without_a_repository_or_git(
+    repository_root: Path,
+    write_files: FileWriter,
+    git: GitCommand,
+    commit: Committer,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     write_files(GREETING_FILES)
     git("add", ".")
     commit("Add the greeting.")
+    git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "tag", "-a", "v1", "-m", "v1")
     committed = git("rev-parse", "HEAD").strip()
 
     assert git_commit_of(repository_root / "app") == committed
@@ -145,3 +153,6 @@ def test_the_git_commit_marks_uncommitted_edits_and_is_none_outside_a_repository
     write_files({SIGN_OFF: "Bye.\n"})
     assert git_commit_of(repository_root / "app") == f"{committed}-dirty"
     assert git_commit_of(repository_root.parent) is None
+
+    monkeypatch.setenv("PATH", "")  # A deployed container has no git.
+    assert git_commit_of(repository_root / "app") is None

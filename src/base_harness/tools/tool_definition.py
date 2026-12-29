@@ -2,7 +2,7 @@
 
 Contract
 --------
-The brief's rule: a tool is a pure function. It is registered once, bound to an agent by
+A tool is a pure function. It is registered once, bound to an agent by
 name from the agent's YAML, and gets its own configuration object from that YAML (or
 from the composition root for run-time values such as a database path).
 
@@ -78,5 +78,6 @@ def tool_parameter_for(
     return {
         "name": name,
         "description": description,
-        "input_schema": arguments_model.model_json_schema(),
+        # Pydantic leaves "type" out for a model that refers to itself; the API requires it.
+        "input_schema": {"type": "object", **arguments_model.model_json_schema()},
     }

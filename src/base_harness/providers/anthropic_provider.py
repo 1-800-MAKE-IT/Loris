@@ -8,7 +8,8 @@ Contract
   ``AsyncAnthropic(base_url=settings.base_url, timeout=settings.timeouts.client_timeout(),
   max_retries=settings.max_retries)``. A ``base_url`` of ``None`` is passed as is, so
   the SDK resolves its own endpoint. The SDK resolves credentials (an API key, an auth
-  token, a profile or federation); this code never handles a key. When it finds none,
+  token, a profile or federation); this code never handles a key. A credential given
+  only in ``ANTHROPIC_CUSTOM_HEADERS`` is not supported. When it finds none,
   or a profile it cannot use (``CredentialsError``), ``ModelAuthenticationError`` is
   raised at once: left alone, the SDK would fail with a ``TypeError`` on the first call.
 - ``messages`` is the client's ``AsyncMessages``.

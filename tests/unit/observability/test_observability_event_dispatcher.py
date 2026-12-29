@@ -110,7 +110,7 @@ def test_preview_truncates_text_and_serialises_a_mapping() -> None:
 
     assert dispatcher.preview("exactly 12 c") == "exactly 12 c"
     assert dispatcher.preview("cut at the space") == "cut at the…"
-    assert dispatcher.preview("\x1b[2J\ud800 red") == "[2J red"
+    assert dispatcher.preview("\x1b [2J \ud800 red") == "[2J red"
     assert dispatcher.preview("Analyse  the\nsales figures") == "Analyse the…"
     assert dispatcher.preview({"query": "SELECT 1", "limit": 5}) == '{"limit": 5…'
     assert (

@@ -111,5 +111,7 @@ def test_bad_yaml_configuration_raises_validation_error() -> None:
         "name: greet\nconfiguration:\n  greeting: 5\n", ToolBindingSettings
     )
 
-    with pytest.raises(ValidationError, match="greeting"):
+    with pytest.raises(ValidationError, match="greeting") as raised:
         bind_tools([binding], REGISTRY, provided_configurations={})
+
+    assert raised.value.__notes__ == ["In the configuration of the tool 'greet'"]

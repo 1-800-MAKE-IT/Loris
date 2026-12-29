@@ -27,7 +27,7 @@ This module does NOT register tools (``tool_registry.py``) or run them
 
 from collections.abc import Mapping, Sequence
 
-from pydantic import Field, JsonValue
+from pydantic import Field, JsonValue, ValidationError
 
 from base_harness.config import HarnessSettings, validate_settings
 from base_harness.errors import ConfigurationError
@@ -76,9 +76,14 @@ def bind_tools(
                     "application."
                 )
 
-        configuration = validate_settings(
-            {**binding.configuration, **provided}, definition.configuration_model
-        )
+        try:
+            configuration = validate_settings(
+                {**binding.configuration, **provided}, definition.configuration_model
+            )
+        except ValidationError as error:
+            error.add_note(f"In the configuration of the tool '{binding.name}'")
+            raise
+
         bound_tools.append(BoundTool(definition, configuration))
 
     return tuple(bound_tools)

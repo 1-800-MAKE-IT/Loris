@@ -16,7 +16,8 @@ Public names:
   1. ``validate_tool_arguments(arguments, definition.arguments_model)``; feedback text
      (invalid arguments) gives ``ToolOutcome(<feedback>, is_error=True)``;
   2. runs the function: awaited when ``inspect.iscoroutinefunction`` says it is a
-     coroutine function, otherwise run in a worker thread with ``asyncio.to_thread``;
+     coroutine function, otherwise run in a worker thread with ``asyncio.to_thread``. An
+     awaitable it returns there (a wrapped ``async def``) is then awaited;
   3. a ``HarnessError`` that is ``recoverable_by_model`` gives
      ``outcome_for_recoverable_error(error)``;
   4. every other exception propagates;
@@ -135,6 +136,9 @@ class BoundTool:
                 result = await function(validated_arguments, self._configuration)
             else:
                 result = await asyncio.to_thread(function, validated_arguments, self._configuration)
+
+                if inspect.isawaitable(result):
+                    result = await result
 
         # ---- 3 and 4. Errors: recoverable ones go back to the model, others propagate ----
         except HarnessError as error:

@@ -117,7 +117,7 @@ def _read_skill(path: Path) -> Skill:
         )
 
     # ---- Validate the frontmatter ----
-    metadata = validate_yaml_text(frontmatter, SkillMetadata)
+    metadata = validate_yaml_text(frontmatter + "\n", SkillMetadata)
     directory_name = path.parent.name
 
     if metadata.name != directory_name:

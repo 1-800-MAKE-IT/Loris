@@ -2,8 +2,9 @@
 
 Contract under test
 -------------------
-- ``TokenUsage`` is frozen and keyword-only, defaults to zero, adds field by field and
-  derives ``cache_creation_input_tokens`` and ``total_input_tokens``.
+- ``TokenUsage`` is frozen and keyword-only, defaults to zero, adds field by field
+  (and only to another ``TokenUsage``) and derives
+  ``cache_creation_input_tokens`` and ``total_input_tokens``.
 - A negative or non-int count (``bool`` included) raises ``ModelResponseInvalidError``
   naming the field.
 - ``to_dict`` and ``from_dict`` round-trip the five counts. ``from_dict`` reads our own
@@ -25,6 +26,10 @@ USAGE = TokenUsage(
     cache_creation_one_hour_input_tokens=4,
     cache_read_input_tokens=5,
 )
+MISSING_KEYS = (
+    "cache_creation_five_minutes_input_tokens, cache_creation_one_hour_input_tokens, "
+    "cache_read_input_tokens, output_tokens"
+)
 
 
 def test_usage_is_frozen_and_keyword_only() -> None:
@@ -43,6 +48,8 @@ def test_addition_is_field_by_field() -> None:
         "cache_creation_one_hour_input_tokens": 8,
         "cache_read_input_tokens": 10,
     }
+    with pytest.raises(TypeError):
+        USAGE + 1  # proving only usages add
 
 
 def test_cache_creation_and_total_input_tokens_are_derived() -> None:
@@ -63,14 +70,21 @@ def test_dict_round_trip() -> None:
     assert TokenUsage.from_dict(USAGE.to_dict()) == USAGE
 
 
-def test_from_dict_names_missing_and_unknown_keys() -> None:
-    data = {**USAGE.to_dict(), "thinking_tokens": 1}
-    del data["output_tokens"]
-
+@pytest.mark.parametrize(
+    ("data", "details"),
+    [
+        ({"input_tokens": 1}, {"missing_keys": MISSING_KEYS, "unknown_keys": ""}),
+        (
+            {**USAGE.to_dict(), "thinking_tokens": 1},
+            {"missing_keys": "", "unknown_keys": "thinking_tokens"},
+        ),
+    ],
+    ids=["missing", "unknown"],
+)
+def test_from_dict_names_missing_and_unknown_keys(
+    data: dict[str, int], details: dict[str, str]
+) -> None:
     with pytest.raises(ModelResponseInvalidError, match="exactly the five counts") as caught:
         TokenUsage.from_dict(cast("TokenUsageDict", data))
 
-    assert caught.value.details == {
-        "missing_keys": "output_tokens",
-        "unknown_keys": "thinking_tokens",
-    }
+    assert caught.value.details == details

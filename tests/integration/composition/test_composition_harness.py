@@ -3,13 +3,13 @@
 Contract under test (``composition/harness.py``)
 -----------------------------------------------
 Against ``FakeClaudeServer``, ``open_harness`` yields a ``Harness`` whose
-``agent_dependencies`` construct a working ``ReactAgent``. A run under ``root_config``
-reaches every configured sink: ``metrics.finish_run`` reports the run's usage, and the
-JSONL file holds its events. The application's tool is bound, the configured checkpointer is
-open, and ``root_config`` applies the configured recursion limit and run budget. Closing the
-harness closes the provider's SDK client and the JSONL file, and undoes its logging. The
-application's own prompt is found and gets the agent's ``prompt_variables``. A wrong folder
-fails before the checkpoint file is created.
+``agent_dependencies`` construct a working ``ReactAgent``. A run under ``root_config`` reaches
+the metrics and the JSONL file: ``metrics.finish_run`` reports the run's usage, and the JSONL
+file holds its events. The application's tool is bound, the configured checkpointer is open, and
+``root_config`` applies the configured recursion limit and run budget. Closing the harness
+closes the provider's SDK client and the JSONL file, and undoes its logging. The application's
+own prompt replaces the library's of the same name and gets the agent's ``prompt_variables``. A
+wrong folder fails before the checkpoint file is created.
 """
 
 import json
@@ -23,7 +23,7 @@ from base_harness.agents import AgentSettings, ReactAgent
 from base_harness.checkpointing import CheckpointerKind, CheckpointerSettings
 from base_harness.composition import RuntimeSettings, open_harness
 from base_harness.config import HarnessDataModel
-from base_harness.errors import ModelBudgetExceededError
+from base_harness.errors import ModelBudgetExceededError, ToolNotRegisteredError
 from base_harness.models import ModelSettings
 from base_harness.observability import ObservabilitySettings
 from base_harness.providers import AnthropicProviderSettings
@@ -53,16 +53,16 @@ def hello(arguments: NoArguments, configuration: NoConfiguration) -> str:
 HELLO_TOOL = ToolDefinition(ToolName("hello"), "Say hello.", NoArguments, NoConfiguration, hello)
 
 
-async def test_an_opened_harness_runs_an_agent_and_feeds_every_sink(tmp_path: Path) -> None:
+async def test_an_opened_harness_runs_an_agent_and_feeds_metrics_and_jsonl(tmp_path: Path) -> None:
     event_path = tmp_path / "events.jsonl"
     prompt_directory = tmp_path / "prompts"
     prompt_directory.mkdir()
-    (prompt_directory / "counter_system.md.j2").write_text(
+    (prompt_directory / "react_agent_system.md.j2").write_text(
         "You are {{ agent_name }}. {{ tone }}", encoding="utf-8"
     )
     handlers_before = list(logging.getLogger().handlers)
     settings = RuntimeSettings(
-        observability=ObservabilitySettings(jsonl_event_path=event_path),
+        observability=ObservabilitySettings(jsonl_event_path=event_path, max_preview_characters=10),
         checkpointer=CheckpointerSettings(kind=CheckpointerKind.MEMORY),
         run_budget=RunBudgetSettings(max_model_calls=1),
         recursion_limit=7,
@@ -71,7 +71,7 @@ async def test_an_opened_harness_runs_an_agent_and_feeds_every_sink(tmp_path: Pa
         name="counter",
         description="Counts apples.",
         model=ModelSettings(model_identifier="claude-opus-5-5"),
-        system_prompt=PromptName("counter_system"),
+        system_prompt=PromptName("react_agent_system"),
         prompt_variables={"tone": "Be brief."},
         tools=(ToolBindingSettings(name="hello"),),
     )
@@ -92,6 +92,7 @@ async def test_an_opened_harness_runs_an_agent_and_feeds_every_sink(tmp_path: Pa
             agent = ReactAgent(
                 agent_settings, output_model=Answer, dependencies=harness.agent_dependencies
             )
+            assert harness.agent_dependencies.events.preview("a" * 50) == "a" * 9 + "…"
             config = harness.root_config(thread_id=ThreadId("thread-1"), run_settings=RunSettings())
             result = await agent.run("Count the apples.", config)
             checkpointer = harness.checkpointer
@@ -142,3 +143,20 @@ async def test_a_wrong_folder_fails_before_the_checkpoint_file_is_created(tmp_pa
             pass
 
     assert not sqlite_path.parent.exists()
+
+
+async def test_run_time_values_for_an_unknown_tool_are_refused() -> None:
+    with pytest.raises(ToolNotRegisteredError, match="sqlite_qeury"):
+        async with open_harness(
+            RuntimeSettings(
+                checkpointer=CheckpointerSettings(kind=CheckpointerKind.NONE),
+                run_budget=RunBudgetSettings(),
+            ),
+            AnthropicProviderSettings(kind="anthropic"),
+            tool_definitions=(),
+            provided_tool_configurations={ToolName("sqlite_qeury"): {}},
+            prompt_directories=(),
+            skills_directory=None,
+            git_commit=None,
+        ):
+            pass

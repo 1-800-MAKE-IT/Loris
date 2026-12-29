@@ -10,7 +10,8 @@ Public names:
     "run_identifier", "agent_path": [...]}, "occurred_at", ...every other field}``,
     with ``TokenUsage`` values as dicts of their five counts
     (five-minute and one-hour cache writes apart), tuples as lists, sorted keys and
-    non-ASCII text kept; then flushes. Writing and flushing happen under a
+    non-ASCII text kept (half of a surrogate pair, which UTF-8 cannot hold, is escaped);
+    then flushes. Writing and flushing happen under a
     ``threading.Lock``, so concurrent events never interleave.
   - ``close()`` closes the file; calling it again does nothing.
 
@@ -42,7 +43,7 @@ class JsonlEventSink:
 
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
-            self._file = path.open("a", encoding="utf-8", newline="\n")
+            self._file = path.open("a", encoding="utf-8", errors="backslashreplace", newline="\n")
         except OSError as error:
             raise ConfigurationError(
                 "The JSONL event file cannot be opened for appending.",

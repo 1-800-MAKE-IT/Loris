@@ -2,8 +2,8 @@
 
 Contract
 --------
-The library ships one tool: ``sqlite_query``, the brief's config-injection
-example, which the example graph reuses.
+The library ships one tool: ``sqlite_query``, the example of a configured tool,
+which the example graph uses.
 
 This package defines ``LIBRARY_TOOLS``, the tuple of every shipped ``ToolDefinition``
 (today only ``SQLITE_QUERY_TOOL``), for ``ToolRegistry(LIBRARY_TOOLS)``, and re-exports

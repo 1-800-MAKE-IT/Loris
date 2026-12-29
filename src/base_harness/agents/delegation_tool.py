@@ -17,8 +17,8 @@ Public names:
        in;
     3. a ``HarnessError`` that is ``recoverable_by_model`` gives
        ``outcome_for_recoverable_error(error)``; every other exception propagates;
-    4. success gives ``ToolOutcome(json.dumps(result.output_json, sort_keys=True),
-       is_error=False)``: only the output JSON comes back.
+    4. success gives a ``ToolOutcome`` with the subagent's output as sorted JSON,
+       non-ASCII text kept: only the output comes back.
 
 This module does NOT emit events (the tool executor and the subagent do).
 """
@@ -93,4 +93,6 @@ class DelegationTool:
             return outcome_for_recoverable_error(error)
 
         # ---- 4. Success: the subagent's output JSON ----
-        return ToolOutcome(json.dumps(result.output_json, sort_keys=True), is_error=False)
+        output_text = json.dumps(result.output_json, sort_keys=True, ensure_ascii=False)
+
+        return ToolOutcome(output_text, is_error=False)

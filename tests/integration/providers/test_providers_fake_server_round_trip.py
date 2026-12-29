@@ -1,8 +1,8 @@
 """Integration: each provider, used against ``FakeClaudeServer``, creates and streams once.
 
 Contract under test (``providers``, end to end with the real SDK clients):
-- ``build_model_provider`` turns validated settings into a provider of the right kind,
-  used with ``async with`` and no lifecycle checks;
+- ``build_model_provider`` turns validated settings into a provider of the right kind, used
+  with ``async with``;
 - on each surface (``anthropic``, ``bedrock_mantle``, ``bedrock_runtime``), one
   ``provider.messages.create`` and one ``provider.messages.stream`` reach the
   server; the journal shows the native model id on the wire (identity, the

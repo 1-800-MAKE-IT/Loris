@@ -2,7 +2,7 @@
 
 Contract
 --------
-The brief's rule: a skill is ``<skills_directory>/<skill-name>/SKILL.md``, YAML
+A skill is ``<skills_directory>/<skill-name>/SKILL.md``, YAML
 frontmatter (``name``, ``description``) then a Markdown body. An agent selects skills by
 name in its YAML; its system prompt lists the selected skills (the skills index), and the
 ``load_skill`` tool returns a skill's full body on demand, so long instructions stay out

@@ -3,8 +3,8 @@
 Contract
 --------
 Layer 3: imports only ``base_harness.errors``, ``base_harness.types``,
-``base_harness.config``, ``jinja2`` and the standard library (the versioning tools run
-read-only ``git`` commands).
+``base_harness.config``, ``jinja2``, ``pydantic`` and the standard library (the versioning tools
+run read-only ``git`` commands).
 
 Templates are ``<name>.md.j2`` files directly in a prompts directory, with no
 frontmatter; fragments live in ``<directory>/fragments/`` and are pulled in with

@@ -5,14 +5,11 @@ Contract under test
 - ``user_text_message`` builds a user message with one text block.
 - ``tool_result_block`` builds a ``tool_result`` block with an explicit ``is_error``.
 - ``user_tool_results_message`` puts every result in ONE user message, in order, in a new
-  content list; no results raise ``ToolError`` (the API rejects an empty user message).
+  content list.
 - ``text_of_message`` joins text blocks, skips other blocks, and returns string content
   unchanged.
 """
 
-import pytest
-
-from base_harness.errors import ToolError
 from base_harness.types import (
     ConversationMessage,
     ToolCallIdentifier,
@@ -56,11 +53,6 @@ def test_tool_results_go_in_one_message_in_order() -> None:
         ],
     }
     assert message["content"] is not blocks
-
-
-def test_tool_results_message_without_results_is_rejected() -> None:
-    with pytest.raises(ToolError, match="at least one tool_result block"):
-        user_tool_results_message([])
 
 
 def test_text_of_message_joins_text_blocks_and_skips_others() -> None:

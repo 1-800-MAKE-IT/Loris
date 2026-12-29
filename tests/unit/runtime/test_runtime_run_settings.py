@@ -13,7 +13,10 @@ from base_harness.runtime import AgentRuntimeOverrides, RunSettings
 from base_harness.types import AgentName, EffortLevel
 
 SETTINGS = RunSettings(
-    agent_overrides={"analyst": AgentRuntimeOverrides(effort=EffortLevel.HIGH)},
+    agent_overrides={
+        # An explicit None, as "model_identifier: null" gives in YAML, does not win.
+        "analyst": AgentRuntimeOverrides(model_identifier=None, effort=EffortLevel.HIGH)
+    },
     default_overrides=AgentRuntimeOverrides(
         model_identifier="claude-opus-5-5", effort=EffortLevel.LOW, max_model_calls=5
     ),

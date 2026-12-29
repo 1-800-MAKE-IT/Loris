@@ -5,6 +5,7 @@ Contract under test (``providers/anthropic_provider.py``):
   (``TimeoutSettings.client_timeout``) and ``max_retries``, and ``native_model_identifier``
   is the identity;
 - ``async with`` closes the client at the end of the block;
+- an auth token alone is enough;
 - no credentials at all, or a profile that does not exist, raise ``ModelAuthenticationError``,
   which gives the reason and names the variable to set.
 The SDK resource's private ``_client`` is the only handle on the built client. No
@@ -14,7 +15,7 @@ request is sent: the safety net's fake credentials are enough to build the clien
 from pathlib import Path
 
 import pytest
-from anthropic import Timeout
+from anthropic import AsyncAnthropic, Timeout
 
 from base_harness.errors import ModelAuthenticationError
 from base_harness.providers import AnthropicProvider, AnthropicProviderSettings, TimeoutSettings
@@ -47,6 +48,16 @@ async def test_async_with_closes_the_client() -> None:
         assert not client.is_closed()
 
     assert client.is_closed()
+
+
+async def test_an_auth_token_alone_is_enough(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    monkeypatch.setenv("ANTHROPIC_AUTH_TOKEN", "fake-token")
+
+    async with AnthropicProvider(AnthropicProviderSettings(kind="anthropic")) as provider:
+        client = provider.messages._client
+        assert isinstance(client, AsyncAnthropic)
+        assert (client.api_key, client.auth_token) == (None, "fake-token")
 
 
 @pytest.mark.parametrize(

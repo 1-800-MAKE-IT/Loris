@@ -6,15 +6,17 @@ Contract under test
   each of the four caps, with details ``{"cap": <field name>, "limit": <limit>}``. The
   input-token total sums the plain, both cache-creation and the cache-read counts.
 - ``record_usage`` adds each call's usage, and its cost when the cost is not ``None``.
-- ``reserve_model_call(is_priced=False)`` while a cost cap is set raises
-  ``ConfigurationError`` and counts nothing.
+- ``reserve_model_call`` for an unpriced model while a cost cap is set raises
+  ``ConfigurationError``, which names the model, and counts nothing.
 """
 
 import pytest
 
 from base_harness.errors import ConfigurationError, ModelBudgetExceededError
 from base_harness.runtime import RunBudgetLedger, RunBudgetSettings
-from base_harness.types import TokenUsage
+from base_harness.types import ModelIdentifier, TokenUsage
+
+MODEL = ModelIdentifier("claude-opus-5-5")
 
 # ---- Caps ----
 
@@ -59,11 +61,11 @@ def test_each_cap_raises_when_reached(
     limit: float,
 ) -> None:
     ledger = RunBudgetLedger(settings)
-    ledger.reserve_model_call(is_priced=True)
+    ledger.reserve_model_call(MODEL, is_priced=True)
     ledger.record_usage(usage, estimated_cost)
 
     with pytest.raises(ModelBudgetExceededError) as caught:
-        ledger.reserve_model_call(is_priced=True)
+        ledger.reserve_model_call(MODEL, is_priced=True)
 
     assert caught.value.details == {"cap": cap_name, "limit": limit}
 
@@ -85,7 +87,7 @@ def test_usage_and_cost_accumulate() -> None:
 def test_an_unpriced_call_under_a_cost_cap_is_refused_before_it_is_made() -> None:
     ledger = RunBudgetLedger(RunBudgetSettings(max_estimated_cost=1.0))
 
-    with pytest.raises(ConfigurationError, match="cost cap cannot be enforced"):
-        ledger.reserve_model_call(is_priced=False)
+    with pytest.raises(ConfigurationError, match=f"no price for {MODEL}, so the cost cap"):
+        ledger.reserve_model_call(MODEL, is_priced=False)
 
     assert ledger.model_call_count == 0

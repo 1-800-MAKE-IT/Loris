@@ -15,9 +15,9 @@ Public names (each generic over a PEP 695 type parameter ``SettingsT`` bound to
   ``importlib.resources`` (wheel-safe), then ``validate_yaml_text``.
 
 Validation:
-- Strict JSON mode accepts a string for an enum member or a ``Path`` and an array for
-  a tuple, and rejects any other type mismatch: ``"3"`` for an int, ``"true"`` for a
-  bool and a string for a list all fail.
+- Strict JSON mode accepts a string for an enum member or a ``Path``, an array for a
+  tuple and an integer for a float, and rejects any other type mismatch: ``"3"`` for an
+  int, ``"true"`` for a bool and a string for a list all fail.
 - ``yaml.safe_load`` follows YAML 1.1 and is used as is: ``yes``/``on``/``off`` load as
   booleans, ``010`` as octal, ``1:30`` as sexagesimal, a repeated key keeps its last
   value, ``.nan`` and ``.inf`` load as floats, and ``json.dumps`` turns non-string keys
@@ -75,7 +75,13 @@ def load_settings[SettingsT: BaseModel](
     settings_type: type[SettingsT],
 ) -> SettingsT:
     """Load the YAML file at ``path`` into ``settings_type``."""
-    return validate_yaml_text(path.read_text(encoding="utf-8"), settings_type)
+    text = path.read_text(encoding="utf-8")
+
+    try:
+        return validate_yaml_text(text, settings_type)
+    except Exception as error:
+        error.add_note(f"In {path}")
+        raise
 
 
 def load_packaged_settings[SettingsT: BaseModel](

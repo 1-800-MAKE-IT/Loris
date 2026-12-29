@@ -14,7 +14,7 @@ Contract
   5. ``TokenUsage``, with cache writes per lifetime; a reply without that split counts
      them all under the configured ``prompt_caching.time_to_live``;
   6-7. the cost, and the assistant message as plain block dicts;
-  8. emits ``ModelCallCompleted`` (preview, tool call names, ``stream.request_id``),
+  8. emits ``ModelCallCompleted`` (preview, ``stream.request_id``),
      then ``request.budget.record_usage(usage, cost)``;
   9. raises ``ModelResponseInvalidError`` for a reply cut off before its stop reason, and
      ``ModelOutputTruncatedError``, ``ModelRefusalError`` or
@@ -55,7 +55,6 @@ from base_harness.types import (
     ModelIdentifier,
     TokenUsage,
     text_of_message,
-    tool_calls_in_message,
 )
 
 # ---- Client ----
@@ -76,7 +75,7 @@ class ClaudeModelClient:
 
         # ---- 1. Reserve the call in the run budget ----
         is_priced = self._provider.price_table.price_for(model_identifier) is not None
-        request.budget.reserve_model_call(is_priced=is_priced)
+        request.budget.reserve_model_call(model_identifier, is_priced=is_priced)
 
         # ---- 2. Started ----
         self._events.emit(
@@ -153,7 +152,6 @@ class ClaudeModelClient:
         # ---- 7. The assistant message as plain block dicts ----
         content = [block.model_dump(mode="json", exclude_none=True) for block in message.content]
         assistant_message = cast(ConversationMessage, {"role": "assistant", "content": content})
-        tool_calls = tool_calls_in_message(assistant_message)
 
         # ---- 8. Completed ----
         self._events.emit(
@@ -193,4 +191,4 @@ class ClaudeModelClient:
             )
 
         # ---- 10. Response ----
-        return ModelResponse(assistant_message, tool_calls, usage, stop_reason)
+        return ModelResponse(assistant_message, usage, stop_reason)
