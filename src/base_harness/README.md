@@ -32,8 +32,8 @@ API, and changes in the same commit as the code.
 
 ## The shortest complete agent
 
-This calls the real model and costs money. A real project loads its settings from YAML; see
-`graphs/src/harness_graphs/composition.py`.
+This calls the real model and costs money. A real project loads its settings from YAML, as
+`graphs/src/harness_graphs/cli.py` does.
 
 ```python
 """One agent, start to finish."""

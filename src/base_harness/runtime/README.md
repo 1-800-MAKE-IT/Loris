@@ -3,8 +3,8 @@
 **Job: carry everything that belongs to one run, unchanged, to every agent and subagent in it.**
 That is the thread, the run identifier, the overrides for this run and the one shared budget.
 
-Layer 2. Applications start a run with it (through `Harness.root_config`), and agents, tools and the
-model client read it.
+Layer 2. Applications start a run with it (through `Harness.root_config`). Agents read it,
+and hand the budget to the model client.
 
 ## What is in here
 
@@ -46,6 +46,8 @@ default, field by field. The gate's verifier takes no overrides: the reviewer sh
 because you made the author cheaper.
 
 ## The budget
+
+Each cap is optional, and one you leave out is no limit.
 
 | Cap | Counts |
 |---|---|

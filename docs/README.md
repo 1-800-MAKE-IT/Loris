@@ -39,5 +39,6 @@ the specification: it changes in the same commit as the code.
 | You changed | Update |
 |---|---|
 | A public name, a behaviour or an error | Its contract, and the package README if the explanation is now wrong |
+| A mechanism or a coding rule | `architecture.md` |
 | A design decision | `blueprint.md` |
 | A requirement | `plan.md`, and only with the owner's agreement |

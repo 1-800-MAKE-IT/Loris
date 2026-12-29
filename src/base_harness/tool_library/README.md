@@ -36,8 +36,9 @@ The SQL is written by a model, so it is not trusted.
 
 1. The file is opened **read-only**.
 2. SQLite itself asks an **allow-list** before each action, and only what a `SELECT` needs passes.
-   This also stops `ATTACH` and `VACUUM INTO`, which could create other files, and settings
-   changes through `PRAGMA`.
+   This also stops `ATTACH` and `VACUUM INTO`, which could create other files, and `PRAGMA`,
+   which could change settings (reading the schema works through `sqlite_master`). R-tree tables
+   cannot be queried.
 3. At most `max_rows` rows come back, and `truncated` tells the model there were more.
 
 What it does not do: limit the size of a single value, or stop a slow query. Point it at a database

@@ -43,7 +43,8 @@ uv run harness-graphs create-sample-database sales.sqlite
 uv run harness-evals run --suite evals/suites/sales_analysis.yaml --provider-config graphs/configs/providers/anthropic.yaml --database sales.sqlite --output eval_report.json
 ```
 
-This calls the real model and costs money: about $0.10 for the three shipped cases on the Anthropic
+Skip the first command if you already have the database. The second calls the real model and costs
+money: about $0.10 for the three shipped cases on the Anthropic
 API (2026-12-29). All four options are required.
 
 ```
@@ -52,6 +53,8 @@ revenue_change  score 5/5  PASS
 top_category  score 5/5  PASS
 pass rate: 100%
 ```
+
+The calls, tokens and cost of each model follow.
 
 | Exit code | Meaning |
 |---|---|
@@ -104,6 +107,9 @@ Then write a command like `src/harness_evals/cli.py`, the only file here that kn
 workflow. Its core, inside `open_harness`:
 
 ```python
+from langchain_core.runnables import RunnableConfig
+
+from base_harness.config import load_settings
 from harness_evals.report import render_report, write_report_json
 from harness_evals.runner import evals_prompt_directory, run_suite
 from harness_evals.suite_settings import EvalSuiteSettings

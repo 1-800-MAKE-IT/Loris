@@ -24,7 +24,7 @@ Layer 0. It imports only the standard library, so every package can raise from i
 
 | Part | Example |
 |---|---|
-| `error_code` | `agent.iteration_limit_exceeded`, which never changes, so logs can be searched for it |
+| `error_code` | `model.budget_exceeded`, which never changes, so logs can be searched for it |
 | `message` | What happened |
 | `hint` | What to do about it |
 | `details` | Facts such as `{"cap": "max_model_calls", "limit": 60}` |
@@ -41,7 +41,10 @@ hint and the details.
 | `True` | The message and hint go back to the model as an error tool result, and the run goes on | `ToolExecutionError`, `ModelOutputTruncatedError`, `AgentIterationLimitError` |
 | `False` | The error propagates and ends the run | Every other class |
 
-The last two help only a supervisor: when its subagent fails with one of them, it can delegate a
+An ordinary exception from your own tool, such as a `ValueError`, also ends the run. Raise
+`ToolExecutionError` when the model should hear about it.
+
+`ModelOutputTruncatedError` and `AgentIterationLimitError` help only a supervisor: when its subagent fails with one of them, it can delegate a
 smaller task. In an agent that nobody supervises they end the run like any other error.
 
 ## What is not in the catalogue

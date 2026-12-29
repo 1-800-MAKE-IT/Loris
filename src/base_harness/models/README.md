@@ -44,7 +44,7 @@ model:
 
 It is on by default and uses two markers. The first is on the system prompt and covers the tools and
 the system prompt. The second is on the last message and moves forward with the conversation, so
-each call reads what the previous one wrote. It works because nothing before the marker changes:
+a call made before the cache expires reads what the previous one wrote. It works because nothing before the marker changes:
 tools are always in the same order and the history is only ever added to.
 
 ## Structured output

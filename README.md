@@ -21,7 +21,7 @@ uv run harness-graphs run "Which region sold the most units?" --provider-config 
 
 ## Use it in your own project
 
-Clone this repository next to your project and add the library to it:
+You need Python 3.13 or newer. Clone this repository next to your project and add the library to it:
 
 ```
 uv add --editable ../base_harness
@@ -92,7 +92,8 @@ Keep to these when you change anything:
 ## Privacy
 
 The library sends prompts only to the configured provider, but it writes run data in plain
-text: the checkpoint file holds whole conversations, and the JSONL and log files hold previews.
+text: the checkpoint file holds whole conversations, an eval report holds the full answers, and the JSONL
+file, and the log at `full` trace verbosity, hold previews.
 Keep those files out of git. LangChain can also upload every run to LangSmith: it does so when
 `LANGSMITH_TRACING`, `LANGCHAIN_TRACING` or either name with `_V2` is `true` in your environment.
 Nothing here sets them.

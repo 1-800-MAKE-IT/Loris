@@ -20,7 +20,8 @@ question → plan → analyse → report → answer
 
 Each stage is a fresh agent. It gets the question and the previous stage's output, never the
 previous stage's conversation. The agents run on Claude Sonnet 5.6 and the SQL subagent on the
-cheaper Claude Haiku 5.5.
+cheaper Claude Haiku 5.5. What SQL it may run is described in
+[`tool_library`](../src/base_harness/tool_library/README.md).
 
 ## Run it
 
@@ -33,7 +34,8 @@ uv run harness-graphs create-sample-database sales.sqlite
 uv run harness-graphs run "Which region sold the most units?" --provider-config graphs/configs/providers/anthropic.yaml --database sales.sqlite
 ```
 
-`run` calls the real model and costs money. It prints the report, then the tokens and cost of each
+Create the database once; the command refuses an existing file. `run` calls the real model and costs
+money. It prints the report, then the tokens and cost of each
 model.
 
 | Option | Meaning |
@@ -49,7 +51,7 @@ A failure the library recognises is printed with a hint, and the command exits w
 
 | Path | What it holds |
 |---|---|
-| `configs/providers/` | One YAML per provider: connection, prices. Copy one for your project |
+| `configs/providers/` | One YAML per provider: the connection, and prices for the Anthropic API (add your own for Bedrock). Copy one for your project |
 | `src/harness_graphs/composition.py` | Builds the agents and opens everything. **Start reading here** |
 | `src/harness_graphs/configs/sales_analysis.yaml` | The settings of every agent, the budget and the checkpointer |
 | `src/harness_graphs/workflow_settings.py` | The model that YAML must fit |
@@ -73,8 +75,7 @@ A failure the library recognises is printed with a hint, and the command exits w
 ## Build your own
 
 Copy the shape: output models, a settings class with its YAML, a state, the task functions and
-edges, then a composition root that joins them. Which SQL is allowed is described in
-[`tool_library`](../src/base_harness/tool_library/README.md).
+edges, then a composition root that joins them.
 
 The sample database is part of the evals: their expected facts are computed from its rows. If you
 change a row, recompute them in `evals/suites/`.

@@ -19,8 +19,8 @@ Layer 0. It imports `errors` and nothing else from the library.
 ## Why each exists
 
 - **Identifiers** cost nothing at run time and catch mix-ups in the type check. Names that come
-  from a configuration file are also checked against a pattern, so a bad agent, tool, prompt, skill
-  or model name fails when the file is loaded.
+  from a configuration file are also checked against a pattern, so a bad agent, tool or model
+  name fails when the file is loaded. A wrong prompt or skill name fails when the agent is built.
 - **Messages are plain dictionaries** in the shape of the Anthropic API. Any LangGraph checkpointer
   can save them, and they go back to the API unchanged. The functions here
   build every user message, so all the tool results of one reply always share a single message.

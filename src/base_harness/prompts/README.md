@@ -3,7 +3,8 @@
 **Job: find prompt files, fill in their variables, and record exactly which version of each prompt a
 run used.** When a score or an answer changes, you can tell whether a prompt changed with it.
 
-Layer 3. Agents render their prompts here when they are built. The library's own prompts are in
+Layer 3. Agents render their system prompts here when they are built, and the gate renders its
+review message during the run. The library's own prompts are in
 [`prompt_templates`](../prompt_templates/README.md).
 
 ## What is in here
@@ -22,7 +23,7 @@ Layer 3. Agents render their prompts here when they are built. The library's own
 A prompt is a Jinja file, `<name>.md.j2`, in a prompts directory. Shared pieces live in that
 directory's `fragments/` and are pulled in with `{% include "fragments/<file>.md.j2" %}`. The
 application's directories are searched before the library's, so a file with the same name replaces
-the library's.
+the library's. Give your folders to `open_harness(prompt_directories=[...])`.
 
 An agent's system prompt gets `agent_name`, `description`, `skills_index` and the
 `prompt_variables` of its YAML. An agent with skills needs `{{ skills_index }}` in its prompt, or
@@ -62,9 +63,11 @@ line ending is not a change.
    ```
 
 3. A new prompts directory must also be added to the `check` line in `.githooks/pre-commit`. Your
-   own project needs its own hook: copy that file and `git config core.hooksPath .githooks`.
+   own project needs its own hook: copy that file, put your folders in it, and run
+   `git config core.hooksPath .githooks`.
 
-The hook refuses a commit whose versions are out of date and prints the command to run. The
+The hook refuses a commit whose versions are out of date and prints the command to run. It looks at the
+files on disk, not at what is staged, so stage both. The
 directory must be in a git repository.
 
 Exact API: [`docs/contracts/prompts.md`](../../../docs/contracts/prompts.md).

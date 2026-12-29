@@ -33,7 +33,8 @@ A body is text for the model. Nothing in it is executed.
 
 ## Add a skill
 
-1. Create `<skills directory>/<skill-name>/SKILL.md`. The folder and the `name` must match:
+1. Create `<skills directory>/<skill-name>/SKILL.md`. The folder and the `name` must match, in
+   lowercase letters, digits and hyphens. The description is one line:
 
    ```
    ---

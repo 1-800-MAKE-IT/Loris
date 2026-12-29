@@ -62,15 +62,16 @@ Subagents are indented under their supervisor. This is a real run, shortened:
 
 They are always on. A snapshot has tokens, calls, failures, latency and cost per model; runs and
 calls per agent; calls, failures and time per tool; and how often outputs were rejected and the gate
-approved. `metrics.snapshot()` gives the process, and `metrics.finish_run(run_identifier)` gives one
-run and forgets it. A program that runs for long should call `finish_run` for every run, failed ones
+approved. `harness.metrics.snapshot()` gives the process. `harness.metrics.finish_run(run_identifier)`
+gives one run and forgets it; the identifier is `read_run_context(config).run_identifier`. A program that runs for long should call `finish_run` for every run, failed ones
 too, or their entries stay in memory.
 
 If one call has no price, the total cost is reported as unknown, not as too low.
 
 ## Settings
 
-Under `runtime` in the workflow's YAML:
+Under `runtime` in the workflow's YAML. The defaults are `summary`, 400 characters, `INFO`, and no
+files:
 
 ```yaml
 runtime:
@@ -83,8 +84,10 @@ runtime:
     log_file_path: run.log
 ```
 
-A sink that fails is logged and never stops a run. Previews of text and arguments reach the trace
-and the JSONL file, so treat both as sensitive if the data is.
+- A `level` above `INFO` hides the whole trace, failures included.
+- The JSONL file gets previews of text and arguments at every verbosity, and the trace at `full`. Treat
+  both as sensitive if the data is.
+- A sink that fails is logged and never stops a run.
 
 ## Add an event
 

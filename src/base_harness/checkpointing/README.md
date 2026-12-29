@@ -41,10 +41,11 @@ await workflow.ainvoke(None, config)
 - Finished nodes and finished model calls are not repeated. An agent that stopped halfway continues
   its own conversation.
 - If the run stopped while it was running the tool calls of a reply, **all** of that reply's tools
-  run again. A tool with side effects must tolerate that.
+  run again. A tool with side effects must tolerate that. A finished delegation is read back instead.
 - Keep the prompts, tools, skills and YAML as they were: the conversation goes on, and Claude can
   reject a changed system prompt or tool list.
-- The resumed run gets a new run identifier and a new budget.
+- The resumed run gets a new run identifier and a new budget. An agent's own call count carries on, so
+  one that failed at its `max_model_calls` needs a higher cap to continue.
 
 ## Know before you use it
 

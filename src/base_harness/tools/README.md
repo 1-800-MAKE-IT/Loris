@@ -24,7 +24,8 @@ ToolDefinition      ToolRegistry      an agent's YAML       the model asks,
 | Bind | Each agent, when it is built | The tool exists and its configuration is valid |
 | Call | The model, at run time | The arguments fit the arguments model |
 
-An agent can call only the tools its YAML lists. Two agents can bind the same tool with different
+Of the registered tools, an agent can call only those its YAML lists. The library itself adds
+`emit_output`, `load_skill` for an agent with skills, and one delegation tool per subagent. Two agents can bind the same tool with different
 configurations.
 
 ## What is in here

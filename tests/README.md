@@ -30,12 +30,14 @@ uv run python -m pytest tests/unit/tools      # one package
 ### Architecture
 
 These tests fail when a package imports from a higher layer, when a file passes 200 lines, or when a
-file has no contract at the top. A new package must be added to their layer table first.
+file does not start with a docstring of at least 8 lines, its contract. They also
+keep some imports in one place, such as `yaml` in `config`. A new package must be added to their layer table first.
 
-## No test can spend money
+## A normal test run cannot spend money
 
-The root `conftest.py` replaces all credentials with fake ones for the whole session, and a client
-without an address calls a local port where nothing listens. Never weaken it.
+The root `conftest.py` replaces the credentials with fake ones for the whole session, and a client
+without an address calls a local port where nothing listens. Never weaken it. A live mode
+(`BASE_HARNESS_LIVE_TESTS=1`) leaves this out for tests marked `live`; there are none today.
 
 ## Write a test
 

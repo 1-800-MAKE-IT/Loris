@@ -5,7 +5,7 @@ the end.** This is the library's composition root: the one place that decides wh
 objects are created and in which order. Every other package is given its collaborators and never
 builds them.
 
-Layer 6, the top. It may import every other library package, and none of them imports it.
+Layer 6, the top. It may import every package below it, and none of them imports it.
 
 ## What is in here
 
@@ -49,6 +49,8 @@ Everything is closed in reverse order, also when a step or your own code raises.
 
 ## The settings
 
+`runtime` is the name the example workflow gives to its `RuntimeSettings` field:
+
 ```yaml
 runtime:
   checkpointer: {kind: memory}                              # required
@@ -59,7 +61,8 @@ runtime:
 ```
 
 The checkpointer and the budget are required on purpose: no saver is right for every application,
-and a cost cap should be a decision.
+and a cost cap should be a decision. Each cap inside `run_budget` is optional, and one you leave out is no
+limit.
 
 ## Know before you use it
 

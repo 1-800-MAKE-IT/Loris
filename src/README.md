@@ -65,7 +65,8 @@ The repository also has an example application in [`graphs/`](../graphs/README.m
 
 ### Layers
 
-A package may import only from the layers below it. A test enforces this, so the arrows cannot
+A package may import only from the layers below it, with two exceptions inside a layer (`types` uses
+`errors`, and `tool_library` uses `tools`). A test enforces this, so the arrows cannot
 quietly turn into a knot.
 
 | Layer | Packages | Role |
@@ -83,7 +84,7 @@ is data, and [`testing`](base_harness/testing/README.md) is for tests only.
 
 ### Dependency injection
 
-No class creates its own collaborators, and there are no globals. One function, `open_harness`,
+Shared collaborators are passed in; no class builds them or looks them up globally. One function, `open_harness`,
 builds them from the settings. Your **composition root**, one module of your application, uses the
 result to construct the agents and the workflow. To change a part, you change what is passed in.
 
@@ -91,8 +92,9 @@ result to construct the agents and the workflow. To change a part, you change wh
 
 1. A command loads two YAML files: the workflow's settings and the provider's.
 2. `open_harness` sets up logging, prompts, tools, skills, event sinks, the provider and the
-   checkpointer. A mistake in any file shows here, before a model is called.
-3. Your composition root constructs the agents and compiles the workflow.
+   checkpointer.
+3. Your composition root constructs the agents and compiles the workflow. A wrong setting, or an
+   unknown tool, skill or prompt, has shown itself by now, before a model is called.
 4. `harness.root_config(...)` starts a run: a thread, a new run identifier, this run's overrides and
    a new budget.
 5. Each workflow step gives its agent a task and stores the validated output in the workflow's state.
@@ -109,7 +111,7 @@ which reaches every agent and subagent at any depth:
 | Thread id | The same everywhere in the run; also the key of saved progress |
 | Run identifier | Tells one run from another in the logs and metrics |
 | Agent path | `analyst/sql_analyst`: who is working for whom |
-| Overrides | A different model, effort or call cap, for one agent or all of them, for this run only |
+| Overrides | A different model, effort or call cap, for one agent or all of them, for this run only. The gate's reviewer never takes them |
 | Budget | One shared counter of calls, tokens and cost |
 
 Each agent works with a copy that has its own name added. Nothing changes the original.
@@ -151,9 +153,10 @@ given as plain text. Each attempt is an ordinary model call and counts towards t
 ### The gate
 
 A gated agent's first valid output goes to a reviewer before it is accepted. The reviewer is one
-single model call, with no tools and no loop. It sees the task, a transcript of the work and the
-candidate output, and answers `approved` or gives feedback. After a rejection the agent revises, and
-its next valid output is final. This is a second opinion at a cost you know in advance.
+single model call, with no tools and no loop. It sees the task, a transcript of the work (the last
+40,000 characters, unless you change that) and the candidate output, and answers `approved` or gives
+feedback. After a rejection the agent revises, and its next valid output is final: it is not reviewed
+again. So the review costs one call, plus the calls of one revision.
 
 In a real run of the example, the reviewer noticed that a report said 931.79 where the sum gave
 931.76, and the agent corrected it.
@@ -173,8 +176,8 @@ writes the task from the workflow's state, and one that says where to store the 
 
 ## 4. Guardrails
 
-A guardrail is a check in code. It holds whatever the model writes. They are listed here in the order
-a run meets them.
+A guardrail is a check in code, so it holds whatever the model writes. The one exception is the gate,
+which is another model's opinion. They are listed here in the order a run meets them.
 
 ### Before a run
 
@@ -188,11 +191,11 @@ a run meets them.
 
 | Guardrail | What it prevents |
 |---|---|
-| An agent has only the tools its YAML lists | Use of a tool it was not meant to have |
+| Of your tools, an agent has only those its YAML lists. The library adds `emit_output`, `load_skill` for an agent with skills, and the delegation tools of a supervisor | Use of a tool it was not meant to have |
 | Tool arguments are checked against a strict model, without conversion | A function running on arguments of the wrong shape |
 | Tool settings, such as the database path, are never shown to the model or taken from it | The model choosing its own database |
-| `sqlite_query` opens files read-only, and SQLite refuses anything but a `SELECT` | Changed or deleted data, new files, changed database settings |
-| `sqlite_query` returns at most `max_rows` rows | A huge result filling the conversation |
+| `sqlite_query` opens files read-only, and SQLite allows only what reading needs | Changed or deleted data, new files, changed database settings |
+| `sqlite_query` returns at most `max_rows` rows | Thousands of rows filling the conversation. A single huge value is not cut |
 
 ### What an agent can hand in
 
@@ -200,7 +203,7 @@ a run meets them.
 |---|---|
 | Output must fit the Pydantic model, and is checked again when the run ends | Badly formed data reaching the next step |
 | Output must be handed in alone, after the tool results were read | An answer written before the facts arrived |
-| The gate, on agents that have one | An answer that is well formed but wrong or incomplete |
+| The gate, on agents that have one | Many answers that are well formed but wrong or incomplete; it can miss some |
 | A reply that was cut off or refused raises an error | Half an answer treated as a whole one |
 
 ### What a run can cost
@@ -210,12 +213,14 @@ a run meets them.
 | `max_tokens` (16,000) | One reply | An error. A supervisor hears of it and can ask for less |
 | `max_model_calls` of an agent (20) | One task of one agent | The same |
 | `run_budget`: calls, input tokens, output tokens, cost | The whole run, subagents, gate and judge included | The next call is refused and the run ends |
-| SDK retries (2) and timeouts (600 seconds) | One request | An error |
+| SDK retries (2) | One request | An error |
+| SDK timeout (600 seconds) | Each wait for data, not the whole reply | An error |
 | LangGraph's recursion limit | The graph | A backstop; the caps above come first |
 
 The numbers in brackets are defaults you can change. The budget section is required, but each of its
 caps is optional, so set the ones you rely on. A budget is checked before each call, so the last call
 can pass a token or cost cap by its own size. With a cost cap, a model without a price is refused.
+A resumed run gets a new budget, so the caps hold for each attempt.
 
 ### Text that tries to give orders
 
@@ -227,8 +232,8 @@ instructions". What is done about it:
 - In the reviewer's message, the task and the transcript are indented, so text inside them cannot
   pass for a new section or a fake tool result.
 - An agent's power is limited by its tools and their checks, not by its good behaviour.
-- Unprintable characters are removed from the trace and the printed report, so a reply cannot send
-  commands to your terminal.
+- Unprintable characters are removed from the trace, and from what the example commands print, so a
+  reply cannot send commands to your terminal.
 
 The first is an instruction to a model, and a model can be fooled. The library does **not** scan
 input or output for harmful content, and its standard prompt does not warn ordinary agents about
@@ -238,8 +243,10 @@ misuse.
 ### Secrets
 
 - Keys come only from the provider's own credential chain. No setting can hold one.
-- A settings error does not print the rejected value, in case someone pasted a key there.
-- Connection and credential errors are reworded so that they cannot quote a key.
+- A validation error hides the rejected value, in case someone pasted a key there (a provider's `kind`
+  is the one exception). A YAML syntax error does quote the broken line.
+- Two errors that could quote a credential are cleaned: connection errors, and Bedrock credential
+  errors.
 
 ### Not included
 
@@ -316,7 +323,8 @@ one line in the prompt until it is opened. Put facts in a database or files, beh
 
 Claude's provider can keep the part of a request it has already read, and charge much less for it
 next time. The library marks two places: the end of the system prompt, and the newest message. It is
-on by default. It saves money and time and changes nothing about what the model knows.
+on by default. Storing text costs a little more than sending it, and reading it back costs far less,
+so it pays as soon as the text is used again. It changes nothing about what the model knows.
 
 ---
 
@@ -324,18 +332,21 @@ on by default. It saves money and time and changes nothing about what the model 
 
 ### Prompts
 
-Prompts are Jinja files in folders, never text inside code. Your folder is searched before the
+System prompts and the reviewer's message are Jinja files in folders. Only short fixed texts, such as
+the reminder to call `emit_output`, are in the code. Your folder is searched before the
 library's, so you can replace a standard prompt by using its name. A missing variable is an error.
 
 **Every prompt has a version.** The number goes up when the text, or a piece it includes, changes. A
 label such as `react_agent_system@v2#2e07e1e0f986` goes with every run, together with the git commit.
-A git hook refuses a commit that changes a prompt without recording its version. So for any answer or
-score you can find the exact words that produced it. More: [`prompts`](base_harness/prompts/README.md).
+You record a new version with one command, and a git hook, once you switch it on, refuses a commit that
+forgot to. So for a run on committed prompts you can find the exact words behind any answer or score.
+A prompt that was edited and not recorded is marked `+dirty`. More: [`prompts`](base_harness/prompts/README.md).
 
 ### Skills
 
 A skill is a folder with a `SKILL.md`. The agent's prompt lists each skill's name and one-line
-description, and the agent opens one with the `load_skill` tool when it needs it. More:
+description, and the agent opens one with the `load_skill` tool when it needs it. The list appears only
+where the prompt prints `skills_index`, so keep that in a prompt of your own. More:
 [`skills`](base_harness/skills/README.md).
 
 ### Tools
@@ -378,7 +389,7 @@ You switch provider by passing another YAML file. More:
 | Workflow YAML | Models, prompts, tools, skills, limits, budget, logging, checkpointer |
 | Provider YAML | Where Claude is served, retries, timeouts, prices |
 | The command line | What differs per run: the question, a database path, an override |
-| The environment | Credentials, and nothing else |
+| The environment | Credentials. The SDK also reads its endpoint there when `base_url` is not set, and LangChain its LangSmith switch |
 
 A file is loaded into one strict model. There are no environment variables inside it, no override
 files and no automatic conversion. A mistake shows the raw error and stops the program. Each default
@@ -401,7 +412,7 @@ The code that does the work never writes to a log itself, so you can add a liste
 it. A listener that fails is reported and never stops a run. More, with a sample trace:
 [`observability`](base_harness/observability/README.md).
 
-The trace and the file hold short previews of real content. LangChain can also send every run to its
+The JSONL file, and the trace at `full` verbosity, hold short previews of real content. LangChain can also send every run to its
 LangSmith service. That happens only if you turn it on in your environment; see "Privacy" in the
 [root README](../README.md#privacy).
 
@@ -409,8 +420,8 @@ LangSmith service. That happens only if you turn it on in your environment; see 
 
 ## 10. Errors
 
-Every failure the library detects has a class, a code that never changes and a hint. One attribute
-decides what happens:
+Every failure the library detects while it works has a class, a code that never changes and a hint.
+(A wrong config file keeps its raw error, see section 8.) One attribute decides what happens:
 
 ```
                          can the model fix it?
@@ -419,9 +430,10 @@ decides what happens:
         as an error tool result             with its code, message and hint
 ```
 
-Three errors can go back: a tool that failed, a reply that was too long, and an agent that ran out of
-calls. The last two go to a supervisor, if there is one. Everything else ends the run, and so does
-any exception the library does not know. Nothing is swallowed. More:
+Three errors can go back: a tool that raised `ToolExecutionError`, a reply that was too long, and an
+agent that ran out of calls. The last two go to a supervisor, if there is one. Everything else ends the
+run, and so does any other exception, one from inside a tool included. Only a failing event listener
+is logged and passed over. More:
 [`errors`](base_harness/errors/README.md).
 
 ---
@@ -478,7 +490,7 @@ model's thinking is the code that runs in production.
 | Integration | Whole agents, workflows and commands against the fake server |
 | Architecture | Layers, file length, a contract at the top of every file |
 
-A safety net replaces all credentials during tests, so a mistake cannot cost money. More:
+A safety net replaces the credentials in every normal test run, so a mistake cannot cost money. More:
 [`testing`](base_harness/testing/README.md) and [`tests/`](../tests/README.md).
 
 ---
@@ -493,7 +505,8 @@ What the system does not do, so that nobody has to find out:
 - **After a crash in the middle of tool calls, those calls run again** on resume.
 - **Claude only.** Other models are not supported, on purpose.
 - **Bedrock has not been used with real calls**, and the code has only been run on Windows.
-- **Cost is an estimate** from the prices in your provider file.
+- **Cost is an estimate** from the prices in your provider file. Claude Haiku 5.5 costs five times more
+  for prompts over 100,000 tokens, which is not counted, so a cost cap can be passed there.
 
 ---
 

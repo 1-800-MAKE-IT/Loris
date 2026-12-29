@@ -25,7 +25,7 @@ START → call_model → execute_tools ─┬─ output accepted ─────
               └───────────────────────────────────┴──────────────────────────────┘
 ```
 
-The model never answers in plain text. It finishes by calling a tool named `emit_output`, whose
+A plain-text reply does not end the run. The model finishes by calling a tool named `emit_output`, whose
 arguments are your output model. If they are valid, the run ends. If not, the model reads what was
 wrong and tries again.
 
@@ -37,14 +37,16 @@ wrong and tries again.
 | Submits an output next to other calls, or twice | An error for the output; the other calls still run |
 | Stops without submitting | A reminder to call `emit_output` |
 
-Every one of these uses up a model call, and `max_model_calls` (20 by default) ends the loop.
+Every one of these uses up a model call. At `max_model_calls` (20 by default) the run fails with
+`AgentIterationLimitError`. A reply that was refused or cut off also fails the run. There is never a
+partial output.
 
 ## The gate
 
-The reviewer is **one model call**, not an agent: no tools and no loop. It reads the task, a
-transcript of the work and the candidate output, and returns `approved` and `feedback`. It runs once
-per task: after a rejection, the next valid output is final. That keeps the cost of a second opinion
-known in advance.
+The reviewer is **one model call**, not an agent: no tools and no loop. It reads the task, the
+end of the transcript (`transcript_max_characters`, 40,000 by default) and the candidate output, and
+returns `approved` and `feedback`. It runs once per task: after a rejection, the next valid output is
+final and is not reviewed again.
 
 ## Supervisors and subagents
 
@@ -86,6 +88,9 @@ known in advance.
      tools: [{name: sqlite_query}]
      skills: [sql-style]
    ```
+
+   This example is from `graphs/`, whose composition root gives `open_harness` its database path,
+   prompt folder and skills folder.
 
 3. Construct it in the composition root:
 

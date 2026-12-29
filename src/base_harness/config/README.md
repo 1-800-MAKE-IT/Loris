@@ -24,10 +24,10 @@ Both have the same four rules:
 
 | Rule | Effect |
 |---|---|
-| Strict | `"5"` is not accepted for a number; nothing is converted |
+| Strict | `"5"` is not accepted for a number. Text is read as an enum or a path only where the field is one |
 | Closed | An unknown key is an error, so a typing mistake cannot be ignored |
 | Frozen | No code can change a setting after it is loaded |
-| Input hidden | An error never prints the rejected value, which could be a secret pasted in the wrong place |
+| Input hidden | A validation error hides the rejected value, which could be a secret pasted in the wrong place (a provider's `kind` is shown) |
 
 ## Loading
 
@@ -43,14 +43,15 @@ YAML file ──yaml.safe_load──> plain data ──as JSON──> strict Pyd
 | `validate_yaml_text(text, Model)` | YAML text you already have |
 | `validate_settings(data, Model)` | Plain data you already have |
 
-There is deliberately no environment interpolation, no override file, no merging and no
-try/except. One named file is one model.
+There is deliberately no environment interpolation, no override file, no merging and no recovery.
+`load_settings` only adds the file's path to the error. One named file is one model.
 
 ## Rules when you add a setting
 
 - Write a default once, on its field: `Field(default=..., description=...)`. Nothing repeats it.
 - If no value is right for everyone (a model id, a region, a file path), give it no default.
-- Never put a credential in a setting. They come from the provider's own credential chain.
+- Never put a credential in a setting. They come from the provider's own credential chain. A YAML
+  syntax error quotes the broken line, whatever is on it.
 
 ## Watch out for YAML itself
 

@@ -21,8 +21,8 @@ No agent uses these silently: each agent's YAML names its prompts.
 
 ## Change or replace one
 
-- **For your application**, put a file with the same name in your own prompts folder. It is searched
-  first.
+- **For your application**, put a file with the same name in your own prompts folder, and pass that
+  folder to `open_harness(prompt_directories=[...])`. It is searched first.
 - **For everyone**, edit the file here and record its new version, then commit both together:
 
   ```
