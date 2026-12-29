@@ -31,7 +31,7 @@ exact API. Change a decision here in the same commit as the code that changes it
 | Decision | Reason |
 |---|---|
 | Config is load-and-crash: `yaml.safe_load`, then strict Pydantic validation, with raw errors. | Rigid edges and no fault tolerance: a wrong config must never run. |
-| Every library error is in one catalogue with a stable code and a hint. | Errors are read by people, by models (as feedback) and by metrics. |
+| Every library error is in one catalogue with a stable code and a hint. | Errors are read by people, by models (as feedback) and by code that watches the events. |
 | Overrides, the run budget and the agent path travel in `RunnableConfig` as one frozen `RunContext`. One `RunBudgetLedger` object per run. | One cascade, with a constant `thread_id` and nothing mutated. |
 | Prompt versions live in a committed manifest, written by `record` and checked read-only by the pre-commit hook. | A version is tied to its commit, and no hook changes a commit. |
 | Metrics are kept per process and per run; a run's part is removed with `finish_run`. | Production needs totals without unbounded memory. |

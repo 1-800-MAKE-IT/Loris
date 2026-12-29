@@ -27,6 +27,16 @@ One engine, `AgentLoop`, runs every agent: call the model, run its tools, repeat
    )
    ```
 
+   A `GatedReactAgent` takes a second settings object, `GateSettings`, for its one verifier call.
+   The library ships both of its prompts:
+
+   ```yaml
+   sql_analyst_gate:
+     model: {model_identifier: claude-sonnet-5-6}
+     system_prompt: gate_verifier_system
+     review_prompt: gate_review
+   ```
+
 4. Embed it in a graph with `agent_workflow_node`, or call `await agent.run(task, config)`
    with a config from `harness.root_config(...)`.
 

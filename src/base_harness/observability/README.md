@@ -6,7 +6,7 @@ sink:
 | Sink | Gives you |
 |---|---|
 | `TraceLoggingSink` | Readable log lines, indented by agent depth |
-| `MetricsSink` | Tokens, cost, calls, latency and failures, per run and per process |
+| `MetricsRegistry` | Tokens, cost, calls, latency and failures, per run and per process |
 | `JsonlEventSink` | One JSON line per event, for analysis in production |
 
 Set them under `runtime` in the workflow's YAML:

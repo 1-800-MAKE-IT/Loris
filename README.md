@@ -19,6 +19,17 @@ uv run harness-graphs run "Which region sold the most units?" --provider-config 
 
 `graphs/README.md` explains the workflow, and `evals/README.md` how to judge its reports.
 
+## Use it in your own project
+
+Clone this repository next to your project and add the library to it:
+
+```
+uv add --editable ../base_harness
+uv add --editable ../base_harness/evals     # only for evals; it brings the example workflow too
+```
+
+`src/base_harness/README.md` has the shortest complete agent, with and without a real model.
+
 ## Work on the code
 
 No test calls a real model.
@@ -50,7 +61,7 @@ Every agent ends in output validated by a Pydantic model.
 |---|---|
 | `ReactAgent` | Calls tools until it emits its output |
 | `GatedReactAgent` | The same, with one verifier call that approves the output or sends feedback once |
-| `SupervisorAgent` | Delegates to subagents, each of which is a `ReactAgent` or a `GatedReactAgent` |
+| `SupervisorAgent` | Delegates to subagents, each of which is any agent |
 
 ## Design patterns
 
@@ -73,7 +84,8 @@ Keep to these when you change anything:
 
 - Build a workflow: copy the shape of `graphs/src/harness_graphs/composition.py`.
 - Add an agent, tool, prompt or skill: the README in that package has the steps.
-- Change the library: read `CLAUDE.md`, then the package's file in `docs/contracts/`.
+- Change the library: read `CLAUDE.md`, then the page in `docs/contracts/` whose title names the
+  package.
 
 ## Privacy
 

@@ -7,7 +7,7 @@ runs Claude through the **Anthropic API or Amazon Bedrock**, chosen by the injec
 Documents:
 - `src/base_harness/README.md`: every package, its layer and what it owns.
 - `docs/blueprint.md`: the design decisions and their reasons.
-- `docs/contracts/<package>.md`: the exact API of each package.
+- `docs/contracts/`: the exact API of each package; the title of a page names its packages.
 
 This file explains the mechanisms and the coding rules.
 
@@ -54,8 +54,8 @@ START → call_model → execute_tools ─┬─ output set ──────�
 ## 3. Configuration and the RunnableConfig cascade
 - **Config is load-and-crash**: `yaml.safe_load`, then strict Pydantic JSON-mode
   validation of a frozen `HarnessSettings` model. Wrong input raises the raw
-  `ValidationError`, `YAMLError` or `FileNotFoundError`. Only
-  `config/settings_loading.py` imports `yaml`.
+  `ValidationError`, `YAMLError`, `TypeError` (a YAML date, for example) or
+  `FileNotFoundError`. Only `config/settings_loading.py` imports `yaml`.
 - **Defaults** are written once, on the settings field. Values with no universally
   correct choice are required: model ids, the Bedrock region, prompt names and the
   checkpointer kind.
@@ -88,7 +88,7 @@ Emitters build frozen events, each carrying an `EventScope{thread_id, run_identi
 agent_path}`, and pass them to one `EventDispatcher`. It fans each event out to:
 - `TraceLoggingSink`: LangChain-style readable lines, indented by agent depth, at
   `silent`, `summary` or `full` verbosity;
-- `MetricsSink` → `MetricsRegistry`: process-level totals, plus per-run aggregates that
+- `MetricsRegistry`: process-level totals, plus per-run aggregates that
   are removed with `finish_run`. It covers tokens, cost, calls, failures, latency, tool
   results, structured-output rejections and gate verdicts;
 - `JsonlEventSink`: one JSON object per event, for production analysis.

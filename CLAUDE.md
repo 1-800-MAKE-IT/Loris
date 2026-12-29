@@ -5,8 +5,8 @@ Read before changing anything:
 2. `docs/plan.md`: principles, requirements and how a change is checked.
 3. `docs/architecture.md`: how it works, and the coding rules (§9). The packages and their
    layers are in `src/base_harness/README.md`, the design decisions in `docs/blueprint.md`.
-4. `docs/contracts/<package>.md`: the exact API of the package you touch. The contracts are
-   the source of truth; update them in the same commit as any API change.
+4. The page in `docs/contracts/` whose title names the package you touch: its exact API. The
+   contracts are the source of truth; update them in the same commit as any API change.
 
 ## Hard rules
 - **Lean and deliberate (plan.md principle 0).** Every line of code has a cost. Each

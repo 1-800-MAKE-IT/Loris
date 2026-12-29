@@ -25,3 +25,85 @@ package imports it.
 
 Each package's `__init__.py` docstring lists what it exports. `docs/contracts/` has the exact
 API, and changes in the same commit as the code.
+
+## The shortest complete agent
+
+This calls the real model and costs money. A real project loads its settings from YAML; see
+`graphs/src/harness_graphs/composition.py`.
+
+```python
+"""One agent, start to finish."""
+
+import asyncio
+
+from base_harness.agents import AgentSettings, ReactAgent
+from base_harness.checkpointing import CheckpointerKind, CheckpointerSettings
+from base_harness.composition import RuntimeSettings, open_harness
+from base_harness.config import HarnessDataModel
+from base_harness.models import ModelSettings
+from base_harness.providers import AnthropicProviderSettings
+from base_harness.runtime import RunBudgetSettings, RunSettings
+from base_harness.types import PromptName, ThreadId
+
+
+class Answer(HarnessDataModel):
+    total: int
+
+
+COUNTER = AgentSettings(
+    name="counter",
+    description="Counts things.",
+    model=ModelSettings(model_identifier="claude-haiku-5-5"),
+    system_prompt=PromptName("react_agent_system"),
+)
+RUNTIME = RuntimeSettings(
+    checkpointer=CheckpointerSettings(kind=CheckpointerKind.NONE),
+    run_budget=RunBudgetSettings(max_model_calls=5),
+)
+
+
+async def count(provider: AnthropicProviderSettings) -> Answer:
+    async with open_harness(
+        RUNTIME,
+        provider,
+        tool_definitions=[],
+        provided_tool_configurations={},
+        prompt_directories=[],
+        skills_directory=None,
+        git_commit=None,
+    ) as harness:
+        agent = ReactAgent(COUNTER, output_model=Answer, dependencies=harness.agent_dependencies)
+        config = harness.root_config(thread_id=ThreadId("demo"), run_settings=RunSettings())
+        result = await agent.run("How many letters are in 'apple'?", config)
+
+    return result.output
+
+
+if __name__ == "__main__":
+    print(asyncio.run(count(AnthropicProviderSettings(kind="anthropic"))))
+```
+
+The same agent without a real model, which is how to test one:
+
+```python
+from base_harness.testing import (
+    ClaudeSurface,
+    FakeClaudeServer,
+    ScriptedPolicy,
+    applied_fake_credentials,
+    emit_output_reply,
+)
+
+with (
+    applied_fake_credentials(),
+    FakeClaudeServer(ScriptedPolicy([emit_output_reply({"total": 5})])) as server,
+):
+    address = server.base_url_for(ClaudeSurface.ANTHROPIC)
+    answer = asyncio.run(count(AnthropicProviderSettings(kind="anthropic", base_url=address)))
+
+server.journal.assert_no_failures()
+assert answer == Answer(total=5)
+```
+
+With several agents, `RoutedPolicy` gives each its own script, chosen by a piece of its system
+prompt: "You are counter." for this agent, "strict reviewer" for the library's gate verifier.

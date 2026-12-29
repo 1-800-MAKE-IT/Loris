@@ -28,7 +28,7 @@ change is checked. The build is finished; its work packages and dated decision l
 1. **Simple, rigid edges that fail fast.** Every configuration boundary (config files,
    frontmatter, tool configurations, eval suites and datasets) is validated by a strict
    Pydantic model with no type conversion. A missing, unknown or wrongly typed input
-   fails at once, with the raw error and its field path. Nothing is
+   fails at once, with the raw error (a wrong value names its field). Nothing is
    guessed, coerced or skipped. Model-facing inputs (tool arguments, emitted output) are
    validated against their schemas too, and failures go back to the model as readable
    feedback (self-healing).
