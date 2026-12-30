@@ -107,9 +107,10 @@ async def test_files_are_written_with_their_folders_and_read_back(
     await workspace.write_file("new/folder/file.txt", b"a\r\n")
 
     assert await workspace.read_file("new/folder/file.txt") == b"a\r\n"
-    for path in ("missing.txt", "new"):
-        with pytest.raises(ToolExecutionError, match=f"{path} could not be read"):
-            await workspace.read_file(path)
+    with pytest.raises(ToolExecutionError, match=r"missing\.txt could not be read"):
+        await workspace.read_file("missing.txt")
+    with pytest.raises(ToolExecutionError, match="new is a folder"):
+        await workspace.read_file("new")
     with pytest.raises(ToolExecutionError, match="could not be written"):
         await workspace.write_file("new/folder/file.txt/below", b"")
 

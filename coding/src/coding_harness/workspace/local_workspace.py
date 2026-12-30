@@ -114,6 +114,10 @@ class LocalWorkspace:
 
     async def read_file(self, path: str) -> bytes:
         """Return the content of the file at ``path``."""
+        # Windows would say only "Permission denied".
+        if self._absolute(path).is_dir():
+            raise ToolExecutionError(f"{path} is a folder.")
+
         try:
             return await asyncio.to_thread(self._absolute(path).read_bytes)
         except OSError as error:

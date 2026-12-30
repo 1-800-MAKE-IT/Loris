@@ -139,12 +139,14 @@ source = { editable = "coding" }
 dependencies = [
     { name = "base-harness" },
     { name = "click" },
+    { name = "httpx" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "base-harness", editable = "." },
     { name = "click", specifier = ">=8.3" },
+    { name = "httpx", specifier = ">=0.29" },
 ]
 
 [[package]]
