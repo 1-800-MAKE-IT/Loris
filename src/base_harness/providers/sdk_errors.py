@@ -15,6 +15,8 @@ Internal to ``providers``. Public names:
 - ``connection_error(message, *, provider_name) -> ModelConnectionError``: no response came.
 - ``missing_reply_error(*, provider_name) -> ModelResponseInvalidError``: the stream held no
   reply at all.
+- ``unreadable_reply_error(*, provider_name) -> ModelResponseInvalidError``: the stream held
+  something that is not the format's JSON.
 
 Every message is ``<provider name>: <text>`` and the details hold ``provider_name``.
 
@@ -76,4 +78,11 @@ def missing_reply_error(*, provider_name: str) -> ModelResponseInvalidError:
     """Return the error for a stream that ended without any reply."""
     return ModelResponseInvalidError(
         f"{provider_name}: the reply held no message.", details={"provider_name": provider_name}
+    )
+
+
+def unreadable_reply_error(*, provider_name: str) -> ModelResponseInvalidError:
+    """Return the error for a stream that the SDK could not decode."""
+    return ModelResponseInvalidError(
+        f"{provider_name}: the reply is not valid JSON.", details={"provider_name": provider_name}
     )

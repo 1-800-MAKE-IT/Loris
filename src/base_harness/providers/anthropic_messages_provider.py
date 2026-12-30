@@ -3,10 +3,10 @@
 Contract
 --------
 ``class AnthropicMessagesProvider(settings: AnthropicMessagesProviderSettings)`` implements
-``ModelProvider`` for Claude, DeepSeek and local servers:
+``ModelProvider`` for Claude and local servers:
 - ``__init__`` reads the key from the one variable the settings name (``read_api_key``) and
-  builds ``AsyncAnthropic`` with it, ``base_url``, the timeouts and ``max_retries``. The key is
-  always passed, so the SDK never looks for one of its own.
+  builds ``AsyncAnthropic`` with it, ``base_url``, the timeouts and ``max_retries``. Nothing
+  else comes from the environment: the SDK's own variables are never used.
 - ``provider_name`` is ``settings.name``; ``models`` is built from ``settings.models``.
 - ``complete`` is ``anthropic_call.complete_with_messages``.
 - ``__aenter__`` returns the provider; ``__aexit__`` closes the client.
@@ -23,7 +23,7 @@ from anthropic import AsyncAnthropic
 
 from base_harness.providers.anthropic_call import client_timeout, complete_with_messages
 from base_harness.providers.completion import CompletionReply, CompletionRequest
-from base_harness.providers.connection_settings import read_api_key
+from base_harness.providers.connection_settings import drop_ambient_headers, read_api_key
 from base_harness.providers.model_table import ModelTable
 from base_harness.providers.provider_settings import AnthropicMessagesProviderSettings
 
@@ -43,6 +43,7 @@ class AnthropicMessagesProvider:
             timeout=client_timeout(settings.timeouts),
             max_retries=settings.max_retries,
         )
+        drop_ambient_headers(self._client)
 
     async def complete(self, request: CompletionRequest) -> CompletionReply:
         """Make one model call."""

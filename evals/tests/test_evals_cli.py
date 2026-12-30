@@ -84,7 +84,9 @@ def run_command(
     with FakeModelServer(model) as server:
         base_url = server.base_url_for(WireSurface.ANTHROPIC)
         provider_path.write_text(
-            PROVIDER_CONFIG.read_text(encoding="utf-8") + f"  base_url: '{base_url}'\n",
+            PROVIDER_CONFIG.read_text(encoding="utf-8").replace(
+                "https://api.anthropic.com", base_url
+            ),
             encoding="utf-8",
         )
         paths = ["--suite", str(suite_path), "--provider-config", str(provider_path)]

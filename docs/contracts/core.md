@@ -73,7 +73,7 @@ translated.
 **The message format.** Plain dicts, so every checkpointer can store them. No vendor's type is used.
 ```python
 class TextBlock(TypedDict):        # {"type": "text", "text"}
-class ToolCallBlock(TypedDict):    # {"type": "tool_call", "tool_call_identifier", "tool_name", "arguments"}
+class ToolCallBlock(TypedDict):    # {"type": "tool_call", "tool_call_identifier", "tool_name", "arguments"}; arguments: an object, or the text of what is not one
 class ToolResultBlock(TypedDict):  # {"type": "tool_result", "tool_call_identifier", "content", "is_error"}
 
 class NativeReply(TypedDict):

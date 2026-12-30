@@ -56,6 +56,7 @@ def hello(arguments: NoArguments, configuration: NoConfiguration) -> str:
 
 
 UNUSED_PROVIDER = AnthropicMessagesProviderSettings(
+    base_url="http://127.0.0.1:9",
     kind="anthropic_messages",
     name="local",
     api_key_environment_variable=None,

@@ -3,8 +3,8 @@
 Contract under test (``models/model_client.py``), against ``FakeModelServer``:
 - a refusal, a full context window, a reply that hit ``max_tokens`` and one cut off before its
   stop reason raise their error, after the events and the budget record;
-- an API key with a trailing newline (an illegal header value) raises
-  ``ModelConnectionError``, and the key never appears in the formatted traceback;
+- a Bedrock API key with a trailing newline (an illegal header value; the SDK reads this key
+  itself) raises ``ModelConnectionError``, and no error beneath it holds the key;
 - a call refused beforehand (a reached cap, a cost cap with an unpriced model, a model the
   provider does not list, an effort level it does not accept) sends and emits nothing;
 - a stream without any message raises ``ModelResponseInvalidError`` after ``ModelCallFailed``;
@@ -43,6 +43,7 @@ from base_harness.testing import (
     FakeModelServer,
     ScriptedPolicy,
     SimulatedResponse,
+    WireSurface,
     max_tokens_reply,
     refusal_reply,
     text_reply,
@@ -80,6 +81,7 @@ def failed_call(provider_settings_for: Callable[..., ProviderSettings]) -> Faile
         replies: Sequence[SimulatedResponse] = (),
         ledger: RunBudgetLedger | None = None,
         settings: ModelSettings = SETTINGS,
+        surface: WireSurface = WireSurface.ANTHROPIC,
     ) -> tuple[Any, int, list[HarnessEvent]]:
         sink = RecordingSink()
         request = ModelRequest(
@@ -92,7 +94,7 @@ def failed_call(provider_settings_for: Callable[..., ProviderSettings]) -> Faile
         )
 
         with FakeModelServer(ScriptedPolicy(replies)) as server:
-            async with build_model_provider(provider_settings_for(server)) as provider:
+            async with build_model_provider(provider_settings_for(server, surface)) as provider:
                 client = ModelClient(provider, EventDispatcher([sink], max_preview_characters=200))
                 with pytest.raises(error_type) as caught:
                     await client.call(request)
@@ -126,27 +128,24 @@ async def test_a_reply_without_an_answer_raises_the_error_of_its_stop_reason(
     assert ledger.usage.input_tokens == DEFAULT_USAGE["input_tokens"]
 
 
-async def test_a_max_tokens_reply_raises_truncated_and_still_records_usage(
-    failed_call: FailedCall,
-) -> None:
+async def test_a_truncated_reply_still_records_its_usage(failed_call: FailedCall) -> None:
     ledger = RunBudgetLedger(RunBudgetSettings())
     reply = max_tokens_reply("Cut off", usage={"input_tokens": 1, "output_tokens": 2})
-
     error, _, _ = await failed_call(ModelOutputTruncatedError, replies=[reply], ledger=ledger)
 
     assert error.message == "The reply hit max_tokens (64) before it finished."
     assert ledger.usage == TokenUsage(input_tokens=1, output_tokens=2)
 
 
-async def test_a_malformed_api_key_never_reaches_the_traceback(
-    failed_call: FailedCall,
-    monkeypatch: pytest.MonkeyPatch,
+async def test_a_malformed_bedrock_key_never_reaches_the_error(
+    failed_call: FailedCall, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-CANARY\n")
+    monkeypatch.setenv("AWS_BEARER_TOKEN_BEDROCK", "sk-CANARY\n")
 
-    error, _, _ = await failed_call(ModelConnectionError)
+    error, _, _ = await failed_call(ModelConnectionError, surface=WireSurface.BEDROCK_MANTLE)
 
     assert "sk-CANARY" not in "".join(traceback.format_exception(error))
+    assert error.__cause__.__context__ is None
 
 
 @pytest.mark.parametrize(
@@ -191,10 +190,10 @@ async def test_an_unknown_exception_propagates_raw(
     failed_call: FailedCall, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def broken_stream(*_: object, **__: object) -> None:
-        raise ValueError("A bug.")
+        raise RuntimeError("A bug.")
 
     monkeypatch.setattr("anthropic.resources.messages.AsyncMessages.stream", broken_stream)
 
-    _, _, events = await failed_call(ValueError)
+    _, _, events = await failed_call(RuntimeError)
 
     assert [type(event) for event in events] == [ModelCallStarted]

@@ -4,7 +4,8 @@ Contract under test (``providers/openai_replies.py`` and ``openai_responses_prov
 - a reply with reasoning, text and a call becomes text and tool-call blocks, beside every item
   as received; cached tokens are taken out of the input count;
 - a refusal is ``REFUSED``, and a reply that hit the token limit is ``TRUNCATED``;
-- arguments that are not a JSON object, and a stream without its final event, are invalid;
+- arguments that are not a JSON object stay as text, and empty text gives no block;
+- a stream without its final event, or with an event that is not JSON, is invalid;
 - a failure reported inside a stream becomes the error that its code stands for.
 The round trip, the authorization and HTTP errors are in
 ``test_providers_fake_server_round_trip.py``.
@@ -83,7 +84,7 @@ async def test_a_reply_becomes_blocks_beside_its_exact_items(complete: Complete)
 
     [tool_call] = tool_calls_in_message(reply.message)
     assert reply.message["content"][0] == {"type": "text", "text": "Adding."}
-    assert (tool_call.tool_name, dict(tool_call.arguments)) == ("add", {"a": 1})
+    assert (tool_call.tool_name, tool_call.arguments) == ("add", {"a": 1})
     assert reply.stop_reason is StopReason.TOOL_CALLS
     assert reply.usage == TokenUsage(
         input_tokens=100,
@@ -112,14 +113,34 @@ async def test_each_ending_has_its_stop_reason(
     assert (await complete(scripted)).stop_reason is stop_reason
 
 
+@pytest.mark.parametrize("arguments", ["[1]", '{"a": 1,}', ""], ids=["list", "malformed", "empty"])
+async def test_arguments_that_are_not_an_object_stay_as_text(
+    complete: Complete, arguments: str
+) -> None:
+    empty_text = {"type": "text", "text": ""}
+    call = {"type": "tool_use", "id": "toolu_1", "name": "add", "input": arguments}
+
+    reply = await complete(replace(tool_use_reply("add", {}), content=(empty_text, call)))
+
+    [block] = reply.message["content"]
+    assert block["type"] == "tool_call"
+    assert block["arguments"] == arguments
+    assert reply.usage.output_tokens > 0
+
+
 # ---- Failures ----
 
 
-async def test_arguments_that_are_not_an_object_are_invalid(complete: Complete) -> None:
-    call = {"type": "tool_use", "id": "toolu_1", "name": "add", "input": [1]}
+async def test_an_event_that_is_not_json_is_invalid(
+    complete: Complete, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "base_harness.testing.wire_answers.response_events",
+        lambda _: b"event: response.created\ndata: {broken\n\n",
+    )
 
-    with pytest.raises(ModelResponseInvalidError, match="not a JSON object"):
-        await complete(replace(text_reply(""), content=(call,)))
+    with pytest.raises(ModelResponseInvalidError, match="not valid JSON"):
+        await complete(text_reply("Never sent."))
 
 
 async def test_a_stream_without_its_final_event_is_invalid(complete: Complete) -> None:

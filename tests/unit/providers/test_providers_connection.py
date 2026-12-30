@@ -5,10 +5,13 @@ Contract under test (``providers/connection_settings.py`` and the two providers 
   variables are set to a canary here, and it must not reach the client;
 - ``None`` means no key is needed: the client gets a placeholder, never a key it found by
   itself;
-- an unset or empty variable raises ``ModelAuthenticationError`` naming the variable.
+- a variable that is unset, empty or holds a character no key has raises
+  ``ModelAuthenticationError`` naming the variable, and never quotes the key.
 The provider's private ``_client`` is the only handle on the built SDK client. No request is
-sent.
+sent; what a request carries is in ``test_providers_fake_server_round_trip.py``.
 """
+
+import traceback
 
 import pytest
 
@@ -25,6 +28,7 @@ async def key_of_client(kind: str, variable: str | None) -> object:
     provider = {
         "kind": kind,
         "name": "deepseek",
+        "base_url": "http://127.0.0.1:9",
         "api_key_environment_variable": variable,
         "models": [
             {
@@ -58,13 +62,19 @@ async def test_only_the_named_variable_is_read(kind: str, monkeypatch: pytest.Mo
 
 
 @pytest.mark.parametrize("kind", KINDS)
-@pytest.mark.parametrize("value", [None, ""], ids=["unset", "empty"])
-async def test_a_missing_key_names_its_variable(
+@pytest.mark.parametrize(
+    "value",
+    [None, "", "sk-CANARY\n", "sk-CANARY\u201d", "sk-CANARY "],
+    ids=["unset", "empty", "line_break", "curly_quote", "space"],
+)
+async def test_a_missing_or_malformed_key_names_its_variable(
     kind: str, value: str | None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
     if value is not None:
         monkeypatch.setenv("DEEPSEEK_API_KEY", value)
 
-    with pytest.raises(ModelAuthenticationError, match="DEEPSEEK_API_KEY"):
+    with pytest.raises(ModelAuthenticationError, match="DEEPSEEK_API_KEY") as caught:
         await key_of_client(kind, "DEEPSEEK_API_KEY")
+
+    assert "CANARY" not in "".join(traceback.format_exception(caught.value))

@@ -7,7 +7,8 @@ Contract
   ``endpoint: mantle``, ``AsyncAnthropicBedrock`` for ``endpoint: runtime``) and builds it with
   ``aws_region``, ``aws_profile``, ``base_url``, the timeouts and ``max_retries``.
   ``aws_profile`` and ``base_url`` are passed as is: ``None`` leaves the credential chain and
-  the endpoint to the SDK's own resolution. A construction error of the SDK propagates raw.
+  the endpoint to the SDK's own resolution. Headers from the environment
+  are dropped. A construction error of the SDK propagates raw.
 - ``provider_name`` is ``"bedrock_mantle"`` or ``"bedrock_runtime"``.
 - ``models`` is built from ``settings.models``.
 - ``complete`` is ``anthropic_call.complete_with_messages``: Bedrock speaks the same format.
@@ -26,6 +27,7 @@ from anthropic import AsyncAnthropicBedrock, AsyncAnthropicBedrockMantle
 from base_harness.providers.anthropic_call import client_timeout, complete_with_messages
 from base_harness.providers.bedrock_errors import translate_bedrock_error
 from base_harness.providers.completion import CompletionReply, CompletionRequest
+from base_harness.providers.connection_settings import drop_ambient_headers
 from base_harness.providers.model_table import ModelTable
 from base_harness.providers.provider_settings import BedrockProviderSettings
 
@@ -48,6 +50,7 @@ class BedrockProvider:
             timeout=client_timeout(settings.timeouts),
             max_retries=settings.max_retries,
         )
+        drop_ambient_headers(self._client)
 
     async def complete(self, request: CompletionRequest) -> CompletionReply:
         """Make one model call."""

@@ -4,8 +4,8 @@ Contract
 --------
 Public names (all ``HarnessSettings``: strict, frozen, unknown keys rejected):
 - ``AnthropicMessagesProviderSettings`` (``kind: anthropic_messages``): any server that speaks
-  the Anthropic Messages format: Claude, DeepSeek, or a local one.
-- ``OpenAIResponsesProviderSettings`` (``kind: openai_responses``): OpenAI.
+  the Anthropic Messages format: Claude, or a local one.
+- ``OpenAIResponsesProviderSettings`` (``kind: openai_responses``): OpenAI and DeepSeek.
 - ``BedrockProviderSettings`` (``kind: bedrock``): Claude on Amazon Bedrock.
 - ``ProviderSettings``: the union of the three, discriminated by ``kind``.
 - ``ProviderSettingsDocument``: ``{provider: ProviderSettings}``, the YAML document shape.
@@ -20,7 +20,8 @@ Rules:
 - ``models`` holds at least one entry and names each model once.
 - ``cache_lifetime`` is how long the prompt cache keeps what a request marks; ``None`` sends no
   markers. The price of a cache write depends on it.
-- A ``base_url`` of ``None`` is the format's official endpoint, as its SDK resolves it.
+- ``base_url`` is where the key is sent, so it is always written. Only Bedrock's may be
+  ``None``: its SDK then takes the address from the AWS region, or from its own variable.
 
 This module does NOT build SDK clients (the providers do) or read files.
 """
@@ -59,8 +60,7 @@ _Models = Annotated[
     Field(min_length=1, description="Every model agents may use at this provider."),
 ]
 _BaseUrl = Annotated[
-    EndpointAddress | None,
-    Field(description="The endpoint address; None: the official one, as the SDK resolves it."),
+    EndpointAddress, Field(description="The endpoint address; the key is sent there.")
 ]
 _CacheLifetime = Annotated[
     Literal["5m", "1h"] | None,
@@ -83,7 +83,7 @@ class AnthropicMessagesProviderSettings(HarnessSettings):
     name: _ProviderName
     api_key_environment_variable: _KeyVariable
     models: _Models
-    base_url: _BaseUrl = None
+    base_url: _BaseUrl
     cache_lifetime: _CacheLifetime = "5m"
     timeouts: _Timeouts = TimeoutSettings()
     max_retries: _MaxRetries = 2
@@ -99,7 +99,7 @@ class OpenAIResponsesProviderSettings(HarnessSettings):
     name: _ProviderName
     api_key_environment_variable: _KeyVariable
     models: _Models
-    base_url: _BaseUrl = None
+    base_url: _BaseUrl
     timeouts: _Timeouts = TimeoutSettings()
     max_retries: _MaxRetries = 2
 
@@ -121,7 +121,9 @@ class BedrockProviderSettings(HarnessSettings):
     aws_profile: str | None = Field(
         default=None, min_length=1, description="The AWS profile; None: the default AWS chain."
     )
-    base_url: _BaseUrl = None
+    base_url: EndpointAddress | None = Field(
+        default=None, description="The endpoint address; None: the SDK's, for the region."
+    )
     cache_lifetime: _CacheLifetime = "5m"
     timeouts: _Timeouts = TimeoutSettings()
     max_retries: _MaxRetries = 2

@@ -9,19 +9,25 @@ Public names:
   a host, a valid port if any, no query or fragment, and no whitespace or non-printable
   characters. A violation raises ``ValueError`` stating the rule, never the value.
 - ``read_api_key(variable: str | None, *, provider_name: str) -> str``: the key held by that
-  environment variable. ``ModelAuthenticationError`` names the variable when it is unset or
-  empty. ``None`` means the server needs no key and gives ``KEYLESS_PLACEHOLDER``.
+  environment variable. ``ModelAuthenticationError`` names the variable when it is unset, empty
+  or holds a character no key has (a space, a line break, a curly quote): an SDK
+  would fail on it with an error that quotes the key. ``None`` means the server needs no key
+  and gives ``KEYLESS_PLACEHOLDER``.
+- ``drop_ambient_headers(client)``: removes the headers that an SDK client took from its
+  ``*_CUSTOM_HEADERS`` environment variable. They can hold another company's credentials, and
+  can even replace the ``Authorization`` header.
 
 Invariants:
 - The key goes straight into the SDK client. It is never logged, stored or put in an error.
-- The result is never ``None``: a client given no key would look for one by itself, and could
-  send one company's key to another.
+- A connection is only what its settings say. A client left to look things up for itself could
+  send one company's key to another, so the key is never ``None``.
 
 This module does NOT build SDK clients.
 """
 
 import os
-from typing import Annotated
+import re
+from typing import Annotated, Any
 from urllib.parse import urlsplit
 
 from pydantic import AfterValidator, Field
@@ -30,6 +36,9 @@ from base_harness.config import HarnessSettings
 from base_harness.errors import ModelAuthenticationError
 
 KEYLESS_PLACEHOLDER = "no-key-needed"
+
+# Visible ASCII characters only: all that an HTTP header can carry safely.
+_API_KEY_PATTERN = r"[!-~]+"
 
 # ---- Timeouts ----
 
@@ -86,7 +95,7 @@ def _require_endpoint_address(address: str) -> str:
 EndpointAddress = Annotated[str, AfterValidator(_require_endpoint_address)]
 
 
-# ---- The API key ----
+# ---- The API key, and nothing else from the environment ----
 
 
 def read_api_key(variable: str | None, *, provider_name: str) -> str:
@@ -94,13 +103,20 @@ def read_api_key(variable: str | None, *, provider_name: str) -> str:
     if variable is None:
         return KEYLESS_PLACEHOLDER
 
-    api_key = os.environ.get(variable)
+    api_key = os.environ.get(variable, "")
 
-    if not api_key:
+    if re.fullmatch(_API_KEY_PATTERN, api_key) is None:
         raise ModelAuthenticationError(
-            f"{provider_name}: the environment variable {variable} holds no API key.",
-            hint=f"Set {variable} in the environment.",
+            f"{provider_name}: the environment variable {variable} holds no valid API key.",
+            hint=f"Set {variable} to the key alone, without spaces or line breaks.",
             details={"provider_name": provider_name},
         )
 
     return api_key
+
+
+def drop_ambient_headers(client: Any) -> None:
+    """Remove the headers that ``client`` read from the environment."""
+    # Both SDKs merge them in when a client is built and offer no way to refuse them. A test
+    # reads the headers that really arrive, so an SDK that renames this field fails it.
+    client._custom_headers = {}

@@ -7,8 +7,9 @@ Internal to ``providers``. Public name:
   -> CompletionReply`` is pure:
   - ``message.native_reply``: every output item as JSON data, as received, reasoning included
     (only fields that are null are left out);
-  - ``message.content``: the text parts and the function calls, in order. The calls of a reply
-    that was cut off are left out: their arguments may be cut off too;
+  - ``message.content``: the text parts and the function calls, in order. Empty text is
+    left out, and so are the calls of a reply that was cut off: their arguments may be cut off
+    too. Arguments that are not a JSON object stay as text, for the model to correct;
   - ``usage``: OpenAI counts cached tokens inside ``input_tokens``, so they are taken out: our
     four counts never overlap. A cache count the server leaves out is 0;
   - ``stop_reason``: for a completed response ``REFUSED`` when it holds a refusal part, else
@@ -16,7 +17,7 @@ Internal to ``providers``. Public name:
     ``TRUNCATED`` (``max_output_tokens``), ``REFUSED`` (``content_filter``) or ``None``.
 
 Errors: ``ModelResponseInvalidError`` for a reply without usage, which could not be charged to
-the run budget, and for a function call whose arguments are not a JSON object.
+the run budget.
 
 This module does NOT raise for a bad stop reason (``models.ModelClient`` does) or call the API.
 """
@@ -58,13 +59,13 @@ def completion_reply(
     for item in response.output:
         if isinstance(item, ResponseOutputMessage):
             for part in item.content:
-                if part.type == "output_text":
-                    content.append(TextBlock(type="text", text=part.text))
-                else:
+                if part.type == "refusal":
                     is_refused = True
+                elif part.text:
+                    content.append(TextBlock(type="text", text=part.text))
 
         elif isinstance(item, ResponseFunctionToolCall) and is_complete:
-            content.append(_tool_call_block(item, provider_name))
+            content.append(_tool_call_block(item))
 
     # ---- Why the reply ended ----
     stop_reason: StopReason | None
@@ -95,24 +96,18 @@ def completion_reply(
 # ---- Parts of the reply ----
 
 
-def _tool_call_block(call: ResponseFunctionToolCall, provider_name: str) -> ToolCallBlock:
-    """Return one function call as a block, with its arguments parsed."""
+def _tool_call_block(call: ResponseFunctionToolCall) -> ToolCallBlock:
+    """Return one function call as a block, with its arguments parsed when they can be."""
     try:
         arguments = json.loads(call.arguments)
     except json.JSONDecodeError:
         arguments = None
 
-    if not isinstance(arguments, dict):
-        raise ModelResponseInvalidError(
-            f"{provider_name}: the arguments of a call to '{call.name}' are not a JSON object.",
-            details={"provider_name": provider_name},
-        )
-
     return ToolCallBlock(
         type="tool_call",
         tool_call_identifier=ToolCallIdentifier(call.call_id),
         tool_name=ToolName(call.name),
-        arguments=arguments,
+        arguments=arguments if isinstance(arguments, dict) else call.arguments,
     )
 
 

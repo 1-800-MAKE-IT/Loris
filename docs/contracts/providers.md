@@ -44,7 +44,8 @@ What every implementation keeps:
 - One `complete` is one request, always streamed. The SDK does the retries.
 - A failure raises a `ModelError` of the catalogue `from` the SDK's error. Anything else propagates
   raw: it is a bug, or a cancellation.
-- An error never carries the HTTP library's error beneath the SDK's: it can quote an API key.
+- No error holds an API key: a malformed key is refused before any request, and the HTTP library's error
+  is removed beneath the one key an SDK reads by itself (Bedrock's).
 - `messages` and `tools` are never changed.
 - An assistant message whose `native_reply` came from a provider of the same name is sent back
   exactly as it was received. Any other is rebuilt from its blocks, without the reasoning.
@@ -71,16 +72,19 @@ What every implementation keeps:
 `TimeoutSettings` (`request_timeout_seconds = 600.0`, `connect_timeout_seconds = 10.0`), the
 `EndpointAddress` field type (an http or https URL with a host, no query or fragment) and
 `read_api_key(variable, *, provider_name) -> str`. The last returns the key in that environment
-variable and raises `ModelAuthenticationError` naming the variable when it is unset or empty. With
-`None` it returns a placeholder, for a local server that needs no key.
+variable and raises `ModelAuthenticationError` naming the variable when it is unset, empty or holds a
+character no key has. With `None` it returns a placeholder, for a local server that needs no key.
+
+`drop_ambient_headers(client)` removes the headers an SDK client took from its `*_CUSTOM_HEADERS`
+variable, which could replace the key. Every provider calls it.
 
 ### `provider_settings.py`
 All are `HarnessSettings`. A field without a default is required.
 
 | Settings | Fields |
 |---|---|
-| `AnthropicMessagesProviderSettings` | `kind: "anthropic_messages"`, `name`, `api_key_environment_variable: str \| None`, `models`, `base_url = None`, `cache_lifetime = "5m"`, `timeouts`, `max_retries = 2` |
-| `OpenAIResponsesProviderSettings` | `kind: "openai_responses"`, `name`, `api_key_environment_variable: str \| None`, `models`, `base_url = None`, `timeouts`, `max_retries = 2` |
+| `AnthropicMessagesProviderSettings` | `kind: "anthropic_messages"`, `name`, `api_key_environment_variable: str \| None`, `models`, `base_url`, `cache_lifetime = "5m"`, `timeouts`, `max_retries = 2` |
+| `OpenAIResponsesProviderSettings` | `kind: "openai_responses"`, `name`, `api_key_environment_variable: str \| None`, `models`, `base_url`, `timeouts`, `max_retries = 2` |
 | `BedrockProviderSettings` | `kind: "bedrock"`, `aws_region`, `endpoint: "mantle" \| "runtime"`, `models`, `aws_profile = None`, `base_url = None`, `cache_lifetime = "5m"`, `timeouts`, `max_retries = 2` |
 
 - `ProviderSettings` is their union, chosen by `kind`; `ProviderSettingsDocument{provider}` is the
@@ -88,10 +92,11 @@ All are `HarnessSettings`. A field without a default is required.
 - `models` holds at least one entry and names each model once.
 - `name` appears in events and errors, and marks which provider a stored reply came from.
 - `api_key_environment_variable` names a variable, never a key. It is always written; `null` means the
-  server needs none. A provider reads no other key variable, so one company's key is never sent to
-  another.
+  server needs none. Nothing else is taken from the environment, headers and organisation included, so
+  one company's key is never sent to another.
 - `cache_lifetime` is `"5m"`, `"1h"` or `null`, which sends no cache markers.
-- A `base_url` of `None` is the official endpoint of the format, as its SDK resolves it.
+- `base_url` is where the key is sent, so it is always written. Only Bedrock's may be `None`: its SDK
+  then takes the address from the AWS region, or from its own variable.
 
 ### Providers
 - `AnthropicMessagesProvider(settings)`: Claude and local servers. (DeepSeek serves this format too, but
@@ -108,13 +113,16 @@ All are `HarnessSettings`. A field without a default is required.
 `anthropic_call.py` makes the call for both providers that speak it.
 - At most two cache markers: the system block, and the last block of the last message.
 - `tool_choice` is always `auto`.
-- Tool arguments and results become `tool_use` and `tool_result` blocks.
+- Tool arguments and results become `tool_use` and `tool_result` blocks. When a reply is rebuilt,
+  arguments that are not a JSON object are wrapped in one, because `input` must be an object.
 
 ### The OpenAI Responses format
 `openai_requests.py` builds the request and `openai_replies.py` reads the reply.
 - The system prompt is `instructions`. A failed tool result starts with `Error: `, because the format
   has no error flag.
 - Reasoning comes back encrypted (OpenAI) or as plain text (DeepSeek) and is sent back unchanged with the rest of the reply.
+- Arguments that are not a JSON object stay as text in the block, so the agent can hand the mistake back
+  to the model.
 - A refusal part or a content filter is `REFUSED`; `max_output_tokens` is `TRUNCATED`.
 
 ### Errors
@@ -130,7 +138,7 @@ All are `HarnessSettings`. A field without a default is required.
 | 408, or no connection | `ModelConnectionError` |
 | any other | `ModelError` |
 
-A reply without any message is a `ModelResponseInvalidError`. The message is
+A reply without any message, or one that is not JSON, is a `ModelResponseInvalidError`. The message is
 `<provider name>: <the SDK's text>` and the details hold `provider_name`.
 
 ### `__init__.py`
@@ -143,7 +151,7 @@ Example provider files are in `graphs/configs/providers/`.
 ### Tests
 - `test_providers_settings.py`: the discriminator, the `base_url` rule and the unique models.
 - `test_providers_model_table.py`: the cost formula; an unlisted model and an unaccepted effort level.
-- `test_providers_connection.py`: a missing key names its variable; no other variable is read.
+- `test_providers_connection.py`: a missing or malformed key names its variable; no other key is read.
 - `test_providers_anthropic_requests.py` and `test_providers_openai_requests.py`: what is placed where,
   a reply of the same provider sent back unchanged, and one of another provider rebuilt.
 - `test_providers_sdk_errors.py`: one case per row of the table, for both SDKs.

@@ -9,6 +9,7 @@
 provider:
   kind: openai_responses
   name: openai
+  base_url: https://api.openai.com/v1
   api_key_environment_variable: OPENAI_API_KEY
   models:
     - model_identifier: gpt-6-2-sol

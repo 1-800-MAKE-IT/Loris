@@ -7,7 +7,8 @@ Contract under test (``providers/provider_settings.py``):
   fragment and no whitespace or non-printable character, and the error never echoes it;
 - every provider kind applies that rule, bounds ``max_retries`` and rejects a model table that
   is empty or names a model twice;
-- a key variable must be written, even when it is null.
+- a key variable must be written, even when it is null, and so must the address its key is
+  sent to.
 Data goes through ``config.validate_settings``, the pipeline every YAML file uses; a
 rejected value raises the raw ``pydantic.ValidationError``.
 """
@@ -33,6 +34,7 @@ KEYED: dict[str, object] = {
     "name": "local",
     "api_key_environment_variable": None,
     "models": [MODEL],
+    "base_url": "http://localhost:11434",
 }
 ANTHROPIC_REQUIRED: dict[str, object] = {"kind": "anthropic_messages", **KEYED}
 OPENAI_REQUIRED: dict[str, object] = {"kind": "openai_responses", **KEYED}
@@ -136,8 +138,10 @@ def test_every_kind_applies_each_shared_rule(
 
 
 @pytest.mark.parametrize("kind_fields", [ANTHROPIC_REQUIRED, OPENAI_REQUIRED])
-def test_the_key_variable_must_be_written(kind_fields: dict[str, object]) -> None:
-    without_variable = {**kind_fields}
-    del without_variable["api_key_environment_variable"]
+@pytest.mark.parametrize("field", ["api_key_environment_variable", "base_url"])
+def test_the_key_variable_and_its_address_must_be_written(
+    field: str, kind_fields: dict[str, object]
+) -> None:
+    without_field = {name: value for name, value in kind_fields.items() if name != field}
 
-    assert "api_key_environment_variable" in rejected_field_paths(without_variable)
+    assert field in rejected_field_paths(without_field)

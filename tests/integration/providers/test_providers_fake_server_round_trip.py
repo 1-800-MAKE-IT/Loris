@@ -117,6 +117,25 @@ async def test_one_call_through_each_provider(
     assert case.signed_scope in authorization
 
 
+@pytest.mark.parametrize("surface", list(WireSurface))
+async def test_nothing_else_from_the_environment_is_sent(
+    provider_settings_for: SettingsFactory, surface: WireSurface, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name in ("ANTHROPIC_CUSTOM_HEADERS", "OPENAI_CUSTOM_HEADERS"):
+        monkeypatch.setenv(name, "Authorization: Bearer canary\nX-Gateway-Key: canary")
+    for name in ("ANTHROPIC_AUTH_TOKEN", "OPENAI_ORG_ID", "OPENAI_PROJECT_ID", "OPENAI_ADMIN_KEY"):
+        monkeypatch.setenv(name, "canary")
+
+    with FakeModelServer(ScriptedPolicy([text_reply("Hi.")])) as server:
+        settings = provider_settings_for(server, surface)
+
+        async with build_model_provider(settings) as provider:
+            await provider.complete(request_for(settings))
+
+    [record] = server.journal.requests
+    assert "canary" not in str(record.headers)
+
+
 @pytest.mark.parametrize("surface", [WireSurface.ANTHROPIC, WireSurface.OPENAI_RESPONSES])
 async def test_an_sdk_error_becomes_the_error_of_its_status(
     provider_settings_for: SettingsFactory, surface: WireSurface

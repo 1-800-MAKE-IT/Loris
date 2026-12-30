@@ -125,7 +125,7 @@ async def test_a_tool_call_is_in_the_message_beside_the_exact_reply(
         response = await call_model(provider_settings_for(server), request, sink)
 
     [tool_call] = tool_calls_in_message(response.message)
-    assert (tool_call.tool_name, dict(tool_call.arguments)) == ("lookup", {"term": "cache"})
+    assert (tool_call.tool_name, tool_call.arguments) == ("lookup", {"term": "cache"})
     assert response.message["native_reply"] == {
         "provider_name": "anthropic",
         "content": list(reply.content),

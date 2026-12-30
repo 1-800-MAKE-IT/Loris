@@ -23,7 +23,7 @@ exact API. Change a decision here in the same commit as the code that changes it
 | Each assistant message keeps the provider's exact reply beside our blocks, and only that provider reads it. | Reasoning must be sent back unchanged, and a changed byte loses the cache. |
 | The vendors' SDKs make the calls; no LangChain chat models. | LangChain's DeepSeek class drops the reasoning that DeepSeek requires on the next request. |
 | One table of models per provider file: wire name, price, effort levels, reasoning. An unlisted model or effort level is refused when the agent is built. | Facts about a model live in one place, and a wrong name costs nothing. |
-| A provider file names the environment variable of its key, and no other variable is read. | Left alone, an SDK would send one company's key to another. |
+| A provider file names the address and the environment variable of its key, and nothing else is read from the environment. | Left alone, an SDK would send one company's key to another. |
 | There is no default provider: every command that calls a model needs a provider config. | No spending on a provider nobody chose. |
 | Model ids are neutral outside `providers/`. | An agent YAML does not depend on where a model is served. |
 | The SDK does the retries. There is no retry loop, refusal fallback or simulation mode of our own. | Out of the box is enough. |

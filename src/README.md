@@ -94,8 +94,8 @@ result to construct the agents and the workflow. To change a part, you change wh
 2. `open_harness` sets up logging, prompts, tools, skills, event sinks, the provider and the
    checkpointer.
 3. Your composition root constructs the agents and compiles the workflow. A badly formed
-   setting, or an unknown tool, skill or prompt, has shown itself by now. A model name that does not
-   exist, or a missing price under a cost cap, shows at that model's first call.
+   setting, or an unknown tool, skill, prompt or model, has shown itself by now. A missing price under
+   a cost cap, or a listed model that the provider does not have, shows at that model's first call.
 4. `harness.root_config(...)` starts a run: a thread, a new run identifier, this run's overrides and
    a new budget.
 5. Each workflow step gives its agent a task and stores the validated output in the workflow's state.
@@ -408,7 +408,7 @@ More: [`providers`](base_harness/providers/README.md).
 | Workflow YAML | Models, prompts, tools, skills, limits, budget, logging, checkpointer |
 | Provider YAML | Where the models are served, which models, their prices and effort levels, retries, timeouts |
 | The command line | What differs per run: the question, a database path, an override |
-| The environment | Credentials. The SDK also reads its endpoint there when `base_url` is not set, and LangChain its LangSmith switch |
+| The environment | Credentials. LangChain also reads its LangSmith switch there |
 
 A file is loaded into one strict model. There are no environment variables inside it, no override
 files and no automatic conversion. A mistake shows the raw error and stops the program. Each default
@@ -527,7 +527,8 @@ What the system does not do, so that nobody has to find out:
 - **A local model may not manage.** It must be good at calling tools, and its server may ignore the
   output schema of the gate's reviewer. A verdict that is not valid JSON ends the run.
 - **Cost is an estimate** from the prices in your provider file. Claude Haiku 5.5 costs five times more
-  for prompts over 100,000 tokens, which is not counted, so a cost cap can be passed there.
+  for prompts over 100,000 tokens, and OpenAI charges more over 272,000. Neither is counted, so a
+  cost cap can be passed there.
 
 ---
 

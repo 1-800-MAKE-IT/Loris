@@ -46,6 +46,7 @@ not pick.
 provider:
   kind: openai_responses
   name: openai                                  # shown in events and errors
+  base_url: https://api.openai.com/v1           # where the key and the requests are sent
   api_key_environment_variable: OPENAI_API_KEY  # a name, never a key; null for a local server
   models:
     - model_identifier: gpt-6-2-sol             # what agent settings write
@@ -58,10 +59,10 @@ provider:
 Then name its models in your workflow's agent settings. A model the file does not list, or an effort
 level it does not accept, fails when the agent is built.
 
-- **Credentials** never go in the file. Each provider reads only the variable its file names, so one
-  company's key is never sent to another. Bedrock uses AWS's own credential chain. A missing key fails
+- **Credentials** never go in the file. Each provider reads only the variable its file names, and sends
+  the key only to the `base_url` in the same file, so one company's key is never sent to another. Bedrock uses AWS's own credential chain. A missing key fails
   when the provider is opened; missing AWS credentials fail at the first call.
-- **Another server** is a `base_url`: a company gateway, or `http://localhost:11434` for Ollama.
+- **Another server** is another `base_url`: a company gateway, or `http://localhost:11434` for Ollama.
 - **Prices** are listed per model. Without one, costs show as unknown, and a run with a cost cap
   refuses to call that model.
 - **Prompt caching** on Claude is `cache_lifetime`: `5m` unless you change it, `1h`, or `null` for none.

@@ -9,7 +9,8 @@ Internal to ``providers``. Public name:
   - ``system``: one text block;
   - ``messages``: each user message as ``text`` and ``tool_result`` blocks. An assistant
     message whose ``native_reply`` names ``provider_name`` is that reply, unchanged; any other
-    is rebuilt as ``text`` and ``tool_use`` blocks;
+    is rebuilt as ``text`` and ``tool_use`` blocks. An ``input`` must be an object, so
+    arguments that are not one are wrapped as ``{"invalid_arguments": <text>}``;
   - ``tools`` and ``tool_choice: {"type": "auto"}``, only when there are tools (tool choice is
     never forced);
   - ``thinking: {"type": "adaptive"}`` when the entry's ``reasoning`` is true;
@@ -115,11 +116,15 @@ def _block(block: TextBlock | ToolCallBlock | ToolResultBlock) -> JsonObject:
             return {"type": "text", "text": block["text"]}
 
         case "tool_call":
+            arguments = block["arguments"]
+
             return {
                 "type": "tool_use",
                 "id": block["tool_call_identifier"],
                 "name": block["tool_name"],
-                "input": block["arguments"],
+                "input": {"invalid_arguments": arguments}
+                if isinstance(arguments, str)
+                else arguments,
             }
 
         case "tool_result":

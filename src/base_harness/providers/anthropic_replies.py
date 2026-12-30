@@ -6,8 +6,9 @@ Internal to ``providers``. Public name:
 - ``completion_reply(message: Message, *, provider_name, request_identifier)
   -> CompletionReply`` is pure:
   - ``message.native_reply``: every block of the reply as JSON data, exactly as received;
-  - ``message.content``: its ``text`` and ``tool_use`` blocks, in order. Every other block,
-    reasoning included, is only in ``native_reply``;
+  - ``message.content``: its ``text`` and ``tool_use`` blocks, in order, without empty text.
+    Every other block, reasoning included, is only in ``native_reply``. An input that is not an
+    object (a local server may send one) stays as text, for the model to correct;
   - ``usage``: the four counts, which this format already reports without overlap; a count the
     server leaves out is 0;
   - ``stop_reason``: ``tool_use`` -> ``TOOL_CALLS``, ``max_tokens`` -> ``TRUNCATED``,
@@ -18,6 +19,7 @@ Internal to ``providers``. Public name:
 This module does NOT raise for a bad stop reason (``models.ModelClient`` does) or call the API.
 """
 
+import json
 from typing import Final
 
 from anthropic.types import Message, ToolUseBlock
@@ -52,15 +54,17 @@ def completion_reply(
 
     for block in message.content:
         if isinstance(block, AnthropicTextBlock):
-            content.append(TextBlock(type="text", text=block.text))
+            if block.text:
+                content.append(TextBlock(type="text", text=block.text))
 
         elif isinstance(block, ToolUseBlock):
+            arguments: object = block.input  # typed as an object, but never checked by the SDK
             content.append(
                 ToolCallBlock(
                     type="tool_call",
                     tool_call_identifier=ToolCallIdentifier(block.id),
                     tool_name=ToolName(block.name),
-                    arguments=dict(block.input),
+                    arguments=arguments if isinstance(arguments, dict) else json.dumps(arguments),
                 )
             )
 

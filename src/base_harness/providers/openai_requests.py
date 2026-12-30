@@ -100,6 +100,11 @@ def _message_items(message: ConversationMessage, provider_name: str) -> list[Jso
     return [_item(block, message["role"]) for block in message["content"]]
 
 
+def _arguments_text(arguments: dict[str, object] | str) -> str:
+    """Return a call's arguments as text; what is not a JSON object is text already."""
+    return arguments if isinstance(arguments, str) else json.dumps(arguments, ensure_ascii=False)
+
+
 def _item(block: TextBlock | ToolCallBlock | ToolResultBlock, role: str) -> JsonObject:
     """Return one block as an input item."""
     match block["type"]:
@@ -111,7 +116,7 @@ def _item(block: TextBlock | ToolCallBlock | ToolResultBlock, role: str) -> Json
                 "type": "function_call",
                 "call_id": block["tool_call_identifier"],
                 "name": block["tool_name"],
-                "arguments": json.dumps(block["arguments"], ensure_ascii=False),
+                "arguments": _arguments_text(block["arguments"]),
             }
 
         case "tool_result":

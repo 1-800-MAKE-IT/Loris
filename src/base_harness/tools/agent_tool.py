@@ -85,7 +85,9 @@ class AgentTool(Protocol):
         """What a model is told about the tool."""
         ...
 
-    async def invoke(self, arguments: Mapping[str, object], config: RunnableConfig) -> ToolOutcome:
+    async def invoke(
+        self, arguments: Mapping[str, object] | str, config: RunnableConfig
+    ) -> ToolOutcome:
         """Run the tool on the model's arguments and return the outcome."""
         ...
 
@@ -117,7 +119,7 @@ class BoundTool:
 
     async def invoke(
         self,
-        arguments: Mapping[str, object],
+        arguments: Mapping[str, object] | str,
         config: RunnableConfig,  # noqa: ARG002
     ) -> ToolOutcome:
         """Validate the arguments, run the function and return its outcome (see the contract)."""

@@ -33,8 +33,8 @@ This module does NOT call models, run the gate or decide routes.
 """
 
 import time
-from collections.abc import Awaitable, Callable
-from typing import Final
+from collections.abc import Awaitable, Callable, Mapping
+from typing import Final, cast
 
 from langchain_core.runnables import RunnableConfig
 
@@ -117,8 +117,9 @@ def build_tools_node(
                 return {"messages": [user_tool_results_message([feedback_block])]}
 
             # ---- 3b. Valid: to the gate, or the final output ----
-            # Kept as the model wrote it, which is certain to validate again in AgentLoop.
-            output_json = dict(emit_call.arguments)
+            # Kept as the model wrote it, which is certain to validate again in AgentLoop. Valid
+            # arguments are always an object, never text.
+            output_json = dict(cast(Mapping[str, object], emit_call.arguments))
             events.emit(
                 StructuredOutputAccepted(
                     scope=scope,

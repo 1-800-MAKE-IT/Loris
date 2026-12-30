@@ -105,7 +105,7 @@ def _output_item(block: Mapping[str, object]) -> JsonObject:
                 "type": "function_call",
                 "call_id": block["id"],
                 "name": block["name"],
-                "arguments": json.dumps(block["input"], ensure_ascii=False),
+                "arguments": _arguments_text(block["input"]),
                 "status": "completed",
             }
 
@@ -114,6 +114,11 @@ def _output_item(block: Mapping[str, object]) -> JsonObject:
 
         case other:
             raise InvalidSimulationError(f"Cannot write a {other!r} block as a response item.")
+
+
+def _arguments_text(arguments: object) -> str:
+    """The arguments as JSON; a string is sent as it is, to script a model's broken JSON."""
+    return arguments if isinstance(arguments, str) else json.dumps(arguments, ensure_ascii=False)
 
 
 def _reasoning_item(text: str, signature: str) -> JsonObject:

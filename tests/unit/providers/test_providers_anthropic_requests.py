@@ -6,12 +6,13 @@ Contract under test (``providers/anthropic_requests.py``):
   the request itself untouched;
 - tools, reasoning, effort and the output schema are placed as the contract says;
 - a reply of the same provider goes back exactly as received; one of another provider is
-  rebuilt from its blocks.
+  rebuilt from its blocks, with arguments that are not a JSON object wrapped in one.
 The function is pure, so no server or provider is involved.
 """
 
 import copy
 from collections.abc import Callable
+from typing import Any, cast
 
 from base_harness.providers import CompletionRequest
 from base_harness.providers.anthropic_requests import messages_parameters
@@ -102,3 +103,17 @@ def test_a_reply_of_another_provider_is_rebuilt_from_its_blocks(
         },
         {"role": "user", "content": [FAILED_RESULT]},
     ]
+
+
+def test_arguments_that_are_not_an_object_are_wrapped_when_rebuilt(
+    completion_request: RequestFactory, tool_conversation: Conversation
+) -> None:
+    task, reply, result = tool_conversation("openai")
+    call = {**reply["content"][1], "arguments": "{broken"}
+    broken_reply = cast(ConversationMessage, {**reply, "content": [call]})
+    request = completion_request(messages=(task, broken_reply, result))
+
+    parameters = messages_parameters(request, provider_name="anthropic", cache_lifetime=None)
+
+    messages = cast(list[Any], parameters["messages"])
+    assert messages[1]["content"][0]["input"] == {"invalid_arguments": "{broken"}

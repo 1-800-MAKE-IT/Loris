@@ -7,8 +7,9 @@ Public names:
   input_schema: Mapping[str, object]}``: one tool as a model sees it. ``input_schema`` is the
   JSON schema of the tool's arguments. Each provider writes it in its own format.
 - ``ToolCall``: frozen, slotted dataclass ``{tool_call_identifier: ToolCallIdentifier,
-  tool_name: ToolName, arguments: Mapping[str, object]}``. ``arguments`` is copied into
-  a read-only ``ImmutableMapping`` on construction. A ``ToolCall`` never enters the graph
+  tool_name: ToolName, arguments: Mapping[str, object] | str}``. ``arguments`` is copied into
+  a read-only ``ImmutableMapping`` on construction, unless it is the text of arguments that
+  are not a JSON object. A ``ToolCall`` never enters the graph
   state: the state holds the messages, and the calls are read from them.
 - ``tool_calls_in_message(message) -> tuple[ToolCall, ...]``: the ``tool_call`` blocks of a
   message, in order; ``()`` when it has none.
@@ -48,9 +49,12 @@ class ToolCall:
 
     tool_call_identifier: ToolCallIdentifier
     tool_name: ToolName
-    arguments: Mapping[str, object]
+    arguments: Mapping[str, object] | str
 
     def __post_init__(self) -> None:
+        if isinstance(self.arguments, str):
+            return
+
         read_only_arguments = ImmutableMapping(self.arguments)
 
         # Frozen dataclasses set derived fields through object.__setattr__.

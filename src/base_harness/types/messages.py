@@ -5,6 +5,8 @@ Contract
 Public names, all TypedDicts unless said otherwise:
 - ``TextBlock``: ``{type: "text", text}``.
 - ``ToolCallBlock``: ``{type: "tool_call", tool_call_identifier, tool_name, arguments}``.
+  ``arguments`` is the JSON object the model wrote or, when what it wrote is not one, that text
+  itself, so the mistake can go back to the model.
 - ``ToolResultBlock``: ``{type: "tool_result", tool_call_identifier, content, is_error}``.
 - ``NativeReply``: ``{provider_name, content}``: a provider's reply exactly as it was received,
   as JSON data. Only the provider of that name reads it, to send it back unchanged; that keeps
@@ -49,7 +51,7 @@ class ToolCallBlock(TypedDict):
     type: Literal["tool_call"]
     tool_call_identifier: ToolCallIdentifier
     tool_name: ToolName
-    arguments: dict[str, object]
+    arguments: dict[str, object] | str
 
 
 class ToolResultBlock(TypedDict):

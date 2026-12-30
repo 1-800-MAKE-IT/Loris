@@ -74,7 +74,9 @@ class DelegationTool:
         """What a model is told about the tool."""
         return self._tool_description
 
-    async def invoke(self, arguments: Mapping[str, object], config: RunnableConfig) -> ToolOutcome:
+    async def invoke(
+        self, arguments: Mapping[str, object] | str, config: RunnableConfig
+    ) -> ToolOutcome:
         """Run the subagent on the task and return its output JSON (see the contract)."""
         # ---- 1. Arguments: invalid ones go back to the model as feedback ----
         validated_arguments = validate_tool_arguments(arguments, DelegateArguments)

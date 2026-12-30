@@ -9,6 +9,7 @@
 provider:
   kind: anthropic_messages
   name: anthropic
+  base_url: https://api.anthropic.com
   api_key_environment_variable: ANTHROPIC_API_KEY
   models:
     - model_identifier: claude-sonnet-5-6

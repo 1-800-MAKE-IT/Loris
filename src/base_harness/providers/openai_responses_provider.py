@@ -5,8 +5,8 @@ Contract
 ``class OpenAIResponsesProvider(settings: OpenAIResponsesProviderSettings)`` implements
 ``ModelProvider``:
 - ``__init__`` reads the key from the one variable the settings name (``read_api_key``) and
-  builds ``AsyncOpenAI`` with it, ``base_url``, the timeouts and ``max_retries``. The key is
-  always passed, so the SDK never looks for one of its own.
+  builds ``AsyncOpenAI`` with it, ``base_url``, the timeouts and ``max_retries``. Nothing
+  else comes from the environment: the SDK's own variables are never used.
 - ``provider_name`` is ``settings.name``; ``models`` is built from ``settings.models``.
 - ``complete`` streams the call. The last event of a stream (``response.completed`` or
   ``response.incomplete``) holds the whole reply, read by ``openai_replies.py``.
@@ -14,13 +14,13 @@ Contract
 
 Errors, raised ``from`` the SDK's when there is one:
 - ``APIStatusError`` -> ``sdk_errors.error_for_status`` of its status;
-- ``APIConnectionError`` (timeouts included) -> ``ModelConnectionError``, without its own cause:
-  the HTTP library's error can quote the API key;
+- ``APIConnectionError`` (timeouts included) -> ``ModelConnectionError``;
 - any other ``APIError``, or an ``error`` event, is a failure inside the stream ->
   ``ModelOverloadedError``;
 - a ``response.failed`` event -> ``ModelRateLimitError`` or ``ModelOverloadedError`` by its code,
   else ``ModelRequestInvalidError``;
-- a stream without a final event -> ``ModelResponseInvalidError``.
+- a stream without a final event, or one that is not JSON (the SDK's ``ValueError``) ->
+  ``ModelResponseInvalidError``.
 
 This module does NOT retry (the SDK does) or check the model (``models.ModelClient`` does).
 """
@@ -39,7 +39,7 @@ from openai.types.responses import (
 )
 
 from base_harness.providers.completion import CompletionReply, CompletionRequest
-from base_harness.providers.connection_settings import read_api_key
+from base_harness.providers.connection_settings import drop_ambient_headers, read_api_key
 from base_harness.providers.model_table import ModelTable
 from base_harness.providers.openai_replies import completion_reply
 from base_harness.providers.openai_requests import responses_parameters
@@ -48,6 +48,7 @@ from base_harness.providers.sdk_errors import (
     connection_error,
     error_for_status,
     missing_reply_error,
+    unreadable_reply_error,
 )
 
 # The HTTP status that a failed response's code stands for; any other code blames the request.
@@ -74,6 +75,11 @@ class OpenAIResponsesProvider:
             ),
             max_retries=settings.max_retries,
         )
+        drop_ambient_headers(self._client)
+
+        # The SDK fills these from the environment when they are not given.
+        self._client.organization = None
+        self._client.project = None
 
     # ---- The call ----
 
@@ -89,13 +95,15 @@ class OpenAIResponsesProvider:
                 ),
             )
             async with stream:
-                response = await self._final_response(stream)
+                try:
+                    response = await self._final_response(stream)
+                except ValueError as error:
+                    raise unreadable_reply_error(provider_name=self.provider_name) from error
         except APIStatusError as error:
             raise error_for_status(
                 error.status_code, str(error), provider_name=self.provider_name
             ) from error
         except APIConnectionError as error:
-            error.__cause__ = None
             raise connection_error(str(error), provider_name=self.provider_name) from error
         except APIError as error:
             raise self._stream_failure(str(error)) from error

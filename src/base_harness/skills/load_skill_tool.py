@@ -75,7 +75,7 @@ class LoadSkillTool:
 
     async def invoke(
         self,
-        arguments: Mapping[str, object],
+        arguments: Mapping[str, object] | str,
         config: RunnableConfig,  # noqa: ARG002
     ) -> ToolOutcome:
         """Return the named skill's body, or feedback for invalid arguments or an unknown name."""

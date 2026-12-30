@@ -114,12 +114,12 @@ class Agent(Protocol):
 `render_transcript(messages: Sequence[ConversationMessage], *, max_characters: int) -> str`
 writes one entry per block, joined with `"\n"`; the further lines of an entry are indented, so
 no text in the conversation can pass for another entry or for a heading of the review prompt:
-- a message whose content is a string gives `USER: <text>` or `ASSISTANT: <text>`;
 - a `text` block gives `USER: <text>` or `ASSISTANT: <text>`, by the message's role;
-- a `tool_use` block gives `TOOL CALL <name> <input as sorted JSON>`, non-ASCII text kept;
+- a `tool_call` block gives `TOOL CALL <name> <arguments as sorted JSON>`, non-ASCII text kept;
 - a `tool_result` block gives `TOOL RESULT: <content>`, or `TOOL RESULT (error): <content>`
-  when `is_error` is true (the library's tool results always hold string content);
-- `thinking` and `redacted_thinking` blocks are skipped. When the result is longer than `max_characters`, it keeps
+  when `is_error` is true.
+
+The model's reasoning is never a block, so it cannot appear. When the result is longer than `max_characters`, it keeps
 the **last** `max_characters` characters, after the line `[earlier transcript truncated]` and
 indented like the entry it cuts into.
 

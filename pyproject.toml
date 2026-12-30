@@ -1,7 +1,7 @@
 [project]
 name = "base-harness"
 version = "0.1.0"
-description = "Reusable, production-ready agent building blocks in vanilla LangGraph for Claude models through the Anthropic API or Amazon Bedrock."
+description = "Reusable, production-ready agent building blocks in vanilla LangGraph for Claude, OpenAI, DeepSeek and local models."
 readme = "README.md"
 authors = [{ name = "1-800-MAKE-IT" }]
 requires-python = ">=3.13"
@@ -96,5 +96,5 @@ addopts = ["--import-mode=importlib", "--strict-markers", "-ra"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 markers = [
-    "live: calls a real provider, the Anthropic API or Amazon Bedrock (skipped unless BASE_HARNESS_LIVE_TESTS=1; see the root conftest.py)",
+    "live: calls a real provider (skipped unless BASE_HARNESS_LIVE_TESTS=1; see the root conftest.py)",
 ]
