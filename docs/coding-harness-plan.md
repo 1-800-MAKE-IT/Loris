@@ -173,7 +173,7 @@ messages to a model. A turn starts at each `user` entry; history, branching and 
 One file, `~/.coding-harness/chats.sqlite`, holds LangGraph's checkpoints and its store.
 
 `ChatRecord` (Pydantic): `chat_identifier`, `title` (the first message, one line, 60 characters),
-`workspace`, `provider_name`, `model_identifier`, `created_at`, `parent_chat_identifier`. The store keeps the time of the last change.
+`workspace`, `provider_name`, `model_identifier`, `changed_at`, `parent_chat_identifier`.
 
 `ChatSession` is the only API the terminal, the one-shot command and the benchmark use:
 

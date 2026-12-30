@@ -19,6 +19,8 @@ Contract
   ``summary_entry(text)`` and ``tool_result_entry(call, content, *, is_error)``: constructors.
 - ``unanswered_calls(entries) -> tuple[ToolCall, ...]``: the calls of the last reply that have
   no result yet, in order.
+- ``is_turn_over(entries) -> bool``: whether the user is next: nothing was said, or the last entry
+  is a reply without unanswered calls. A summary after it changes nothing.
 
 Storage: ``DeltaChannel`` saves only what a step adds. A plain field is saved whole at every
 step, so the two long fields use it. Wrapping each message in an entry also keeps LangGraph from
@@ -124,7 +126,7 @@ def tool_result_entry(call: ToolCall, content: str, *, is_error: bool) -> ChatEn
     return ChatEntry(origin="tool", message=user_tool_results_message([block]))
 
 
-# ---- Reader ----
+# ---- Readers ----
 
 
 def unanswered_calls(entries: Sequence[ChatEntry]) -> tuple[ToolCall, ...]:
@@ -141,3 +143,11 @@ def unanswered_calls(entries: Sequence[ChatEntry]) -> tuple[ToolCall, ...]:
                 answered.add(block["tool_call_identifier"])
 
     return ()
+
+
+def is_turn_over(entries: Sequence[ChatEntry]) -> bool:
+    """Whether the user is next."""
+    origins = [entry["origin"] for entry in entries[-2:]]
+    ends_with_reply = origins[-1:] == ["model"] or origins == ["model", "summary"]
+
+    return not entries or (ends_with_reply and not unanswered_calls(entries))

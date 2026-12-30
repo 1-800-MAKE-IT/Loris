@@ -4,7 +4,9 @@ Contract
 --------
 Re-exports, from its modules:
 - ``chat_state.py``: ``ChatState``, ``ChatEntry``, ``ApprovalDecision``, ``new_chat_state``,
-  ``user_entry``, ``tool_result_entry`` and ``unanswered_calls``;
+  ``user_entry``, ``tool_result_entry``, ``unanswered_calls`` and ``is_turn_over``;
+- ``model_view.py``: ``entries_size``;
+- ``compaction_node.py``: ``build_compaction_node``, for shortening between turns;
 - ``permissions.py``: ``ApprovalMode``, ``ApprovalRequest`` and ``APPROVAL_MODE_KEY``;
 - ``progress.py``: ``TextPiece``, ``ToolStarted`` and ``ToolFinished``;
 - ``chat_dependencies.py``: ``ChatDependencies``;
@@ -21,11 +23,14 @@ from coding_harness.conversation.chat_state import (
     ApprovalDecision,
     ChatEntry,
     ChatState,
+    is_turn_over,
     new_chat_state,
     tool_result_entry,
     unanswered_calls,
     user_entry,
 )
+from coding_harness.conversation.compaction_node import build_compaction_node
+from coding_harness.conversation.model_view import entries_size
 from coding_harness.conversation.permissions import (
     APPROVAL_MODE_KEY,
     ApprovalMode,
@@ -46,6 +51,9 @@ __all__ = [
     "ToolFinished",
     "ToolStarted",
     "build_chat_graph",
+    "build_compaction_node",
+    "entries_size",
+    "is_turn_over",
     "new_chat_state",
     "tool_result_entry",
     "unanswered_calls",

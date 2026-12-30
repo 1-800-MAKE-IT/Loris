@@ -7,8 +7,7 @@ Contract
   first and after each:
   1. the last reply has unanswered calls: ``request_approval`` while the user still has to
      decide about one, else ``run_tool``;
-  2. otherwise, the last entry is the model's reply: the turn is over. A summary after the
-     reply does not count, so ``/compact`` between turns starts nothing;
+  2. otherwise, the turn is over when ``is_turn_over`` says so;
   3. otherwise the model is next: ``compact`` first when the conversation is over
      ``compact_at_tokens``, else ``call_model``. After a summary it is always ``call_model``, so
      shortening can never repeat without progress.
@@ -31,7 +30,7 @@ from langgraph.graph.state import CompiledStateGraph
 
 from coding_harness.conversation.approval_node import build_approval_node, open_requests
 from coding_harness.conversation.chat_dependencies import ChatDependencies
-from coding_harness.conversation.chat_state import ChatState, unanswered_calls
+from coding_harness.conversation.chat_state import ChatState, is_turn_over, unanswered_calls
 from coding_harness.conversation.compaction_node import build_compaction_node
 from coding_harness.conversation.model_node import build_model_node
 from coding_harness.conversation.model_view import context_size
@@ -57,14 +56,13 @@ def build_chat_graph(
         if unanswered_calls(state["entries"]):
             return REQUEST_APPROVAL if open_requests(state, config, dependencies) else RUN_TOOL
 
-        origins = [entry["origin"] for entry in state["entries"][-2:]]
-
-        if origins[-1] == "model" or origins == ["model", "summary"]:
+        if is_turn_over(state["entries"]):
             return END
 
         is_too_long = context_size(state) > dependencies.compact_at_tokens
+        was_shortened = state["entries"][-1]["origin"] == "summary"
 
-        return COMPACT if is_too_long and origins[-1] != "summary" else CALL_MODEL
+        return COMPACT if is_too_long and not was_shortened else CALL_MODEL
 
     graph = StateGraph(ChatState)
     graph.add_node(CALL_MODEL, build_model_node(dependencies))

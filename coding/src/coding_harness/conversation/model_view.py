@@ -6,6 +6,8 @@ Contract
   entries from ``context_start`` on, with neighbouring user messages joined into one, in order.
 - ``context_size(state) -> int``: the tokens of the next request, estimated: those that the last
   call reported, plus the entries added since.
+- ``entries_size(entries) -> int``: the estimated tokens of some entries. A model's hidden
+  reasoning is not in them, so it is not counted.
 - ``estimated_tokens(text) -> int``: a quarter of its characters, the usual rule of thumb.
 
 Why they are joined: every tool result is stored by its own step, but the vendors want all the
@@ -18,8 +20,12 @@ end. The vendors' prompt caches depend on it.
 This module does NOT shorten a conversation (``compaction_node.py`` does).
 """
 
+import json
+from collections.abc import Iterable
+from itertools import takewhile
+
 from base_harness.types import ConversationMessage, UserMessage
-from coding_harness.conversation.chat_state import ChatState
+from coding_harness.conversation.chat_state import ChatEntry, ChatState
 
 
 def messages_for_model(state: ChatState) -> tuple[ConversationMessage, ...]:
@@ -41,19 +47,19 @@ def messages_for_model(state: ChatState) -> tuple[ConversationMessage, ...]:
 
 def context_size(state: ChatState) -> int:
     """Return the estimated size of the next request in tokens."""
-    size = state["context_tokens"]
+    counted_origins = ("model", "summary")
+    new_entries = takewhile(
+        lambda entry: entry["origin"] not in counted_origins, reversed(state["entries"])
+    )
 
-    for entry in reversed(state["entries"]):
-        if entry["origin"] in ("model", "summary"):
-            break
+    return state["context_tokens"] + entries_size(new_entries)
 
-        for block in entry["message"]["content"]:
-            if block["type"] == "text":
-                size += estimated_tokens(block["text"])
-            elif block["type"] == "tool_result":
-                size += estimated_tokens(block["content"])
 
-    return size
+def entries_size(entries: Iterable[ChatEntry]) -> int:
+    """Return about how many tokens ``entries`` are to the model."""
+    contents = [entry["message"]["content"] for entry in entries]
+
+    return estimated_tokens(json.dumps(contents, ensure_ascii=False)) if contents else 0
 
 
 def estimated_tokens(text: str) -> int:
