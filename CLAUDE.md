@@ -18,15 +18,17 @@ Read before changing anything:
   No "good idea fairy": nothing gets added because it might be useful. Don't overcorrect
   either: the custom observability, the custom types, and prompt templating and
   versioning stay, each at its leanest.
-- Claude through the Anthropic API or Amazon Bedrock, chosen by the injected `ModelProvider`
-  (official `anthropic` SDK clients, built only in `providers/`). Never OpenAI.
-- **No live calls to either provider** without explicit user approval and cost limits. Tests use
+- Model-agnostic: the library has its own message format, and the injected `ModelProvider`
+  translates it at the edge (Anthropic Messages or OpenAI Responses). Only `providers/` imports a
+  vendor's SDK, and no SDK type leaves it.
+- **No live calls to any provider** without explicit user approval and cost limits. Tests use
   `base_harness.testing.FakeClaudeServer` (the real SDK against a local wire-compatible server)
   inside the root `conftest.py` safety net (`applied_fake_credentials()`); never weaken it.
   Keep tests lean: one sharp test per behaviour, no duplicate coverage; the fake server is
   feature-complete (no new protocol rules or features unless a package cannot be tested
   without them); every package keeps an end-to-end test against the fake server.
-- Model ids are neutral (`claude-opus-5-5`) everywhere outside `providers/`.
+- Model ids are neutral (`claude-opus-5-5`) everywhere outside `providers/`. A model's wire name, price
+  and effort levels live only in the provider file's `models` table.
 - **The plan is rigid.** `docs/contracts/` is the specification: public names, behaviour and
   tests. `docs/blueprint.md` records the decisions behind it. Implement exactly that. Anything missing or unclear: stop and
   ask, never improvise. Each subagent brief names its committed contract file as the whole
@@ -54,7 +56,7 @@ Read before changing anything:
 - Message history is append-only; all `tool_result`s for one assistant message go in one user
   message; never force `tool_choice`.
 - Never read, print or commit secrets (`.env`, API keys, AWS credentials).
-- Verify unfamiliar `anthropic`/`langgraph` APIs against `.venv/Lib/site-packages` (versions are
+- Verify unfamiliar `anthropic`/`openai`/`langgraph` APIs against `.venv/Lib/site-packages` (versions are
   newer than model training data).
 
 ## Commands

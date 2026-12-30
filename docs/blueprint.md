@@ -18,14 +18,19 @@ exact API. Change a decision here in the same commit as the code that changes it
 ## Models and providers
 | Decision | Reason |
 |---|---|
-| The official `anthropic` SDK clients sit behind an injected `ModelProvider`; no LangChain chat models. | The Anthropic API and Bedrock share one `messages` resource, so they differ only in construction, credentials, model ids, errors and prices. |
+| The library has its own message format, and each `ModelProvider` translates at the edge: one request in, one reply out. | Agents, tools and saved conversations do not change when the vendor does. |
+| Two wire formats: Anthropic Messages (Claude, Bedrock, DeepSeek, local servers) and OpenAI Responses. | They cover every provider we want. OpenAI's older Chat Completions cannot combine tools with reasoning on current models. |
+| Each assistant message keeps the provider's exact reply beside our blocks, and only that provider reads it. | Reasoning must be sent back unchanged, and a changed byte loses the cache. |
+| The vendors' SDKs make the calls; no LangChain chat models. | LangChain's DeepSeek class drops the reasoning that DeepSeek requires on the next request. |
+| One table of models per provider file: wire name, price, effort levels, reasoning. An unlisted model or effort level is refused when the agent is built. | Facts about a model live in one place, and a wrong name costs nothing. |
+| A provider file names the environment variable of its key, and no other variable is read. | Left alone, an SDK would send one company's key to another. |
 | There is no default provider: every command that calls a model needs a provider config. | No spending on a provider nobody chose. |
-| Model ids are neutral outside `providers/`. | One agent YAML runs on either provider. |
+| Model ids are neutral outside `providers/`. | An agent YAML does not depend on where a model is served. |
 | The SDK does the retries. There is no retry loop, refusal fallback or simulation mode of our own. | Out of the box is enough. |
-| Prices are part of the provider's settings. A run with a cost cap refuses an unpriced model before calling it. | Prices differ per provider, and a cap that cannot be enforced is not a cap. |
+| Prices are part of the provider's model table. A run with a cost cap refuses an unpriced model before calling it. | Prices differ per provider, and a cap that cannot be enforced is not a cap. |
 | Two cache breakpoints: the last system block, and the last block of the last message. Tools are sorted by name, `emit_output` last. | The top-level `cache_control` field fails on bedrock-runtime, and a stable prefix is what makes the cache hit. |
-| History is append-only and holds plain Anthropic message dicts. | Edited history invalidates thinking blocks and the cache; plain dicts serialise in every checkpointer. |
-| Reminders and gate feedback are user turns or tool results, not system messages. | It works on every Claude model and endpoint. |
+| History is append-only and holds plain dicts. | Edited history invalidates thinking blocks and the cache; plain dicts serialise in every checkpointer. |
+| Reminders and gate feedback are user turns or tool results, not system messages. | It works on every model and endpoint. |
 
 ## Configuration, errors and running
 | Decision | Reason |

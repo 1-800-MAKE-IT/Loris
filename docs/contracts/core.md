@@ -63,12 +63,35 @@ translated.
 
 | Module | Holds |
 |---|---|
-| `enumerations.py` | `EffortLevel`, `TraceVerbosity` |
+| `enumerations.py` | `EffortLevel`, `StopReason`, `TraceVerbosity` |
 | `identifiers.py` | the name and identifier types, their Pydantic fields and `validate_*` functions (`ConfigurationError`) |
 | `immutable_mapping.py` | `ImmutableMapping`, the read-only mapping behind `FrozenMapping` |
-| `messages.py` | the conversation message and content block types, their constructors and readers |
-| `tool_calls.py` | `ToolCall` and `tool_calls_in_message` |
+| `messages.py` | the library's own message format, its constructors and readers |
+| `tool_calls.py` | `ToolCall`, `tool_calls_in_message` and `ToolDescription` |
 | `usage.py` | `TokenUsage` and its dict form |
+
+**The message format.** Plain dicts, so every checkpointer can store them. No vendor's type is used.
+```python
+class TextBlock(TypedDict):        # {"type": "text", "text"}
+class ToolCallBlock(TypedDict):    # {"type": "tool_call", "tool_call_identifier", "tool_name", "arguments"}
+class ToolResultBlock(TypedDict):  # {"type": "tool_result", "tool_call_identifier", "content", "is_error"}
+
+class NativeReply(TypedDict):
+    provider_name: str
+    content: list[dict[str, object]]      # the provider's reply, exactly as received
+
+class UserMessage(TypedDict):       # role "user", content: text and tool result blocks
+class AssistantMessage(TypedDict):  # role "assistant", content: text and tool call blocks, native_reply
+```
+The library reads only the blocks. `native_reply` belongs to the provider that wrote it: that provider
+sends it back untouched, which keeps the model's reasoning and the prompt cache. Nothing else reads it.
+
+**`ToolDescription`** is `{name, description, input_schema}`: what a model is told about a tool.
+
+**`StopReason`** is `COMPLETED`, `TOOL_CALLS`, `TRUNCATED`, `REFUSED` or `CONTEXT_WINDOW_EXCEEDED`.
+
+**`TokenUsage`** has four counts that never overlap: `input_tokens` (uncached), `cache_read_input_tokens`,
+`cache_write_input_tokens` and `output_tokens`.
 
 Each module's docstring is its exact contract.
 
