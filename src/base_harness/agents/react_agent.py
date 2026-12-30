@@ -4,8 +4,10 @@ Contract
 --------
 Public name:
 - ``ReactAgent[OutputT: BaseModel](settings: AgentSettings, *, output_model,
-  dependencies)``: an ``Agent`` over one ``AgentLoop`` with ``agent_kind="react"`` and no
-  gate (composition, not inheritance).
+  dependencies, saves_progress=True)``: an ``Agent`` over one ``AgentLoop`` with
+  ``agent_kind="react"`` and no gate (composition, not inheritance).
+  - ``saves_progress=False`` is for an agent that is never resumed: nothing of its run is
+    checkpointed, even inside a workflow that is;
   - ``name -> AgentName`` and ``description -> str`` (properties): from ``settings``;
   - ``async run(task, config) -> AgentResult[OutputT]``: delegates to the loop.
 
@@ -36,6 +38,7 @@ class ReactAgent[OutputT: BaseModel]:
         *,
         output_model: type[OutputT],
         dependencies: AgentDependencies,
+        saves_progress: bool = True,
     ) -> None:
         self._settings = settings
         self._loop = AgentLoop(
@@ -43,6 +46,7 @@ class ReactAgent[OutputT: BaseModel]:
             agent_kind="react",
             output_model=output_model,
             dependencies=dependencies,
+            saves_progress=saves_progress,
         )
 
     @property

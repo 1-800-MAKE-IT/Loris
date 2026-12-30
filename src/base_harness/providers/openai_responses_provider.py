@@ -25,6 +25,7 @@ Errors, raised ``from`` the SDK's when there is one:
 This module does NOT retry (the SDK does) or check the model (``models.ModelClient`` does).
 """
 
+from collections.abc import Callable
 from http import HTTPStatus
 from typing import Any, Final, Self, cast
 
@@ -36,6 +37,7 @@ from openai.types.responses import (
     ResponseFailedEvent,
     ResponseIncompleteEvent,
     ResponseStreamEvent,
+    ResponseTextDeltaEvent,
 )
 
 from base_harness.providers.completion import CompletionReply, CompletionRequest
@@ -96,7 +98,7 @@ class OpenAIResponsesProvider:
             )
             async with stream:
                 try:
-                    response = await self._final_response(stream)
+                    response = await self._final_response(stream, request.on_text)
                 except ValueError as error:
                     raise unreadable_reply_error(provider_name=self.provider_name) from error
         except APIStatusError as error:
@@ -114,9 +116,14 @@ class OpenAIResponsesProvider:
             request_identifier=stream.response.headers.get("x-request-id"),
         )
 
-    async def _final_response(self, stream: AsyncStream[ResponseStreamEvent]) -> Response:
-        """Read ``stream`` to its final event and return the whole reply."""
+    async def _final_response(
+        self, stream: AsyncStream[ResponseStreamEvent], on_text: Callable[[str], None] | None
+    ) -> Response:
+        """Read ``stream`` to its final event, passing on its text, and return the whole reply."""
         async for event in stream:
+            if isinstance(event, ResponseTextDeltaEvent) and on_text is not None:
+                on_text(event.delta)
+
             if isinstance(event, ResponseCompletedEvent | ResponseIncompleteEvent):
                 return event.response
 

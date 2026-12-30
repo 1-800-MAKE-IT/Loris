@@ -13,7 +13,9 @@ Public names (frozen, slotted dataclasses):
     each tool, already in final order;
   - ``budget: RunBudgetLedger``: the run's ledger, which the call reserves and records in;
   - ``output_schema: Mapping[str, object] | None`` (default ``None``): ``None`` asks for a
-    free-form reply; a JSON schema asks for structured output (the gate).
+    free-form reply; a JSON schema asks for structured output (the gate);
+  - ``on_text: Callable[[str], None] | None`` (default ``None``): called with each piece of
+    the reply's text as it arrives, to show it early. The reply holds the whole text either way.
 - ``ModelResponse``: one completed call.
   - ``message: AssistantMessage``: the model's reply;
   - ``usage: TokenUsage``: the call's token usage.
@@ -27,7 +29,7 @@ object a request holds.
 This module does NOT validate requests, translate messages or call models.
 """
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from base_harness.models.model_settings import ModelSettings
@@ -49,6 +51,7 @@ class ModelRequest:
     tools: tuple[ToolDescription, ...]  # already in final order
     budget: RunBudgetLedger
     output_schema: Mapping[str, object] | None = None  # None: free-form reply; set: the gate
+    on_text: Callable[[str], None] | None = None
 
 
 # ---- Response ----

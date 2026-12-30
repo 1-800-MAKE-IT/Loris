@@ -4,7 +4,7 @@ Contract under test
 -------------------
 Merges, rebases, cherry-picks and reverts never run the pre-commit hook, and a clone may
 not have installed it. So this test reads the directories that ``.githooks/pre-commit``
-passes to ``base-harness-prompts check`` and requires ``stale_prompts`` to be empty for
+passes to the prompt-version check and requires ``stale_prompts`` to be empty for
 every one of them, against this repository's real ``HEAD``. The hook must name at least
 one directory, so the test can never pass vacuously.
 
@@ -17,7 +17,7 @@ from pathlib import Path
 from base_harness.prompts import stale_prompts
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
-CHECK_COMMAND = "base-harness-prompts check"
+CHECK_COMMAND = "versioning_cli check"
 
 
 def hook_directories() -> list[str]:

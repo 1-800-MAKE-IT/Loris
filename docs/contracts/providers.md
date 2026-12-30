@@ -20,6 +20,7 @@ class CompletionRequest:
     messages: tuple[ConversationMessage, ...]
     tools: tuple[ToolDescription, ...]      # already in final order
     output_schema: Mapping[str, object] | None   # None: free-form reply; set: structured output
+    on_text: Callable[[str], None] | None = None        # gets each piece of text as it arrives
 
 @dataclass(frozen=True, slots=True)
 class CompletionReply:

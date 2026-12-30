@@ -13,13 +13,13 @@ Contract
     ``completed``;
   - ``usage`` counts cached tokens inside ``input_tokens``, as OpenAI does.
 - ``response_events(response) -> bytes``: the Server-Sent Events of that object:
-  ``response.created``, one ``response.output_item.done`` per item, and the final event, which
-  holds the whole response. A response still ``in_progress`` has no final event.
+  ``response.created``, one ``response.output_text.delta`` per text and one
+  ``response.output_item.done`` per item, and the final event, which holds the whole response.
+  A response still ``in_progress`` has no final event.
 
 Invariants
 ----------
 - JSON-ready dicts; the input is never changed. No I/O.
-- Text deltas are left out: the library reads the final event only.
 """
 
 import json
@@ -80,6 +80,7 @@ def response_events(response: JsonObject) -> bytes:
     events: list[JsonObject] = [{"type": "response.created", "response": started}]
 
     for index, item in enumerate(items):
+        events.extend(_text_delta(index, item))
         events.append({"type": "response.output_item.done", "output_index": index, "item": item})
 
     if response["status"] != "in_progress":
@@ -88,6 +89,25 @@ def response_events(response: JsonObject) -> bytes:
     return framed_events(
         [{**event, "sequence_number": number} for number, event in enumerate(events)]
     )
+
+
+def _text_delta(index: int, item: JsonObject) -> list[JsonObject]:
+    """The text of a message item, whole, as one delta event; none for any other item."""
+    if item["type"] != "message":
+        return []
+
+    return [
+        {
+            "type": "response.output_text.delta",
+            "output_index": index,
+            "content_index": content_index,
+            "item_id": item["id"],
+            "delta": part["text"],
+            "logprobs": [],
+        }
+        for content_index, part in enumerate(cast(list[JsonObject], item["content"]))
+        if part["type"] == "output_text"
+    ]
 
 
 # ---- Items and usage --------------------------------------------------------------------

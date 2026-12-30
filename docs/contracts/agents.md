@@ -218,10 +218,10 @@ message:
   `candidate_output` is not None; otherwise `CALL_MODEL`.
 - `route_after_gate(state) -> str`: `END` if `output` is not None, otherwise
   `CALL_MODEL`.
-- `build_agent_graph(parts) -> CompiledStateGraph`: `StateGraph(AgentState)`, with the
+- `build_agent_graph(parts, *, saves_progress) -> CompiledStateGraph`: `StateGraph(AgentState)`, with the
   edges in the diagram. The gate node and its route exist only when `parts.gate` is set.
-  It compiles with `checkpointer=None` (a nested agent uses the parent's saver) and
-  `name=parts.settings.name`.
+  It compiles with `name=parts.settings.name` and, when `saves_progress`, `checkpointer=None` (a nested
+  agent uses the parent's saver); otherwise `checkpointer=False`, so it saves nothing.
 - `recursion_limit_for(max_model_calls: int) -> int` returns `3 * max_model_calls + 5`.
   This is a backstop only: the call cap raises first.
 
@@ -246,7 +246,7 @@ The constructor builds everything once:
 4. `tool_descriptions` is the tools' parameters sorted by name, then
    `emit_output_tool_description(output_model)` last.
 5. `system_prompt = prompts.render(settings.system_prompt, {**settings.prompt_variables, "agent_name": settings.name, "description": settings.description, "skills_index": skills_index_text(skills)})`.
-6. `self._graph = build_agent_graph(LoopParts(...))`.
+6. `self._graph = build_agent_graph(LoopParts(...), saves_progress=saves_progress)`.
 
 `run` does these steps in order:
 1. `max_calls = effective_max_model_calls(settings, read_run_context(config))`.
@@ -272,7 +272,7 @@ The constructor builds everything once:
 
 ### The three agent classes
 Each has `name`, `description` and `run`, and delegates to its `AgentLoop`.
-- `react_agent.py`: `ReactAgent[OutputT](settings: AgentSettings, *, output_model, dependencies)`.
+- `react_agent.py`: `ReactAgent[OutputT](settings: AgentSettings, *, output_model, dependencies, saves_progress=True)`.
 - `gated_react_agent.py`: `GatedReactAgent[OutputT](settings, gate_settings: GateSettings, *, output_model, dependencies)`.
   It builds
   `Gate(gate_settings, prompts.render(gate_settings.system_prompt, {"agent_name": settings.name, "description": settings.description}))`

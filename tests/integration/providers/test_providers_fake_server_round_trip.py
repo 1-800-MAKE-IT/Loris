@@ -13,7 +13,7 @@ Credentials are the safety net's fake ones; every client targets 127.0.0.1 only.
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, cast
 
 import pytest
@@ -101,13 +101,15 @@ async def test_one_call_through_each_provider(
         settings = provider_settings_for(server, case.surface, max_retries=MAX_RETRIES, **region)
 
         async with build_model_provider(settings) as provider:
-            reply = await provider.complete(request_for(settings))
+            pieces: list[str] = []
+            request = replace(request_for(settings), on_text=pieces.append)
+            reply = await provider.complete(request)
             client = cast(Any, provider)._client  # the only handle on the SDK client
 
     server.journal.assert_no_failures()
 
     assert (client.max_retries, client.timeout) == (MAX_RETRIES, Timeout(600.0, connect=10.0))
-    assert text_of_message(reply.message) == "Hi."
+    assert text_of_message(reply.message) == "".join(pieces) == "Hi."
 
     [record] = server.journal.requests
     authorization = record.headers["authorization"]

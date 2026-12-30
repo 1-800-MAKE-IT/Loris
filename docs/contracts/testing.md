@@ -189,7 +189,7 @@ payload) -> bytes` writes one frame; the module docstring holds the byte layout.
   object: text as a message item, `tool_use` as a `function_call` and thinking as `reasoning`. The stop
   reason sets the status, and `usage` counts cached tokens inside `input_tokens`, as OpenAI does.
 - `response_events(response) -> bytes` streams it: `response.created`, one
-  `response.output_item.done` per item, then the final event with the whole response. A reply that was
+  `response.output_text.delta` per text and one `response.output_item.done` per item, then the final event with the whole response. A reply that was
   cut off has no final event.
 
 ## Server

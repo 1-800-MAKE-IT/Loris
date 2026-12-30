@@ -25,6 +25,7 @@ Errors, raised ``from`` the SDK's:
 This module does NOT build clients, retry (the SDK does) or judge the stop reason.
 """
 
+from collections.abc import Callable
 from typing import Any, cast
 
 from anthropic import APIConnectionError, APIStatusError, Timeout
@@ -68,7 +69,7 @@ async def complete_with_messages(
 
     try:
         async with messages.stream(**cast(dict[str, Any], parameters)) as stream:
-            message = await _final_message(stream, provider_name)
+            message = await _final_message(stream, provider_name, request.on_text)
     except APIStatusError as error:
         raise error_for_status(
             error.status_code, str(error), provider_name=provider_name
@@ -84,9 +85,15 @@ async def complete_with_messages(
     )
 
 
-async def _final_message(stream: AsyncMessageStream[None], provider_name: str) -> Message:
-    """Read ``stream`` to its end and return the whole message."""
+async def _final_message(
+    stream: AsyncMessageStream[None], provider_name: str, on_text: Callable[[str], None] | None
+) -> Message:
+    """Read ``stream`` to its end, passing on its text, and return the whole message."""
     try:
+        if on_text is not None:
+            async for text in stream.text_stream:
+                on_text(text)
+
         return await stream.get_final_message()
     except ValueError as error:
         raise unreadable_reply_error(provider_name=provider_name) from error

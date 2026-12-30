@@ -7,7 +7,8 @@ Contract under test (``workflow_node.py``, ``graph_builder.py``, ``checkpointer_
 - when the second agent fails after its first model call, the run can be resumed: with the
   same thread, a newly opened saver on the same SQLite file and ``ainvoke(None, ...)``. The
   first agent does not run again, and the second continues its own conversation, because its
-  graph is nested under the parent's saver.
+  graph is nested under the parent's saver;
+- an agent built with ``saves_progress=False`` leaves no checkpoint of its own there.
 
 Everything is real: LangGraph, aiosqlite, the SDK and the SQLite file.
 """
@@ -20,6 +21,7 @@ from typing import Any, TypedDict
 
 import pytest
 from langchain_core.runnables import RunnableConfig
+from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
@@ -145,3 +147,30 @@ async def test_a_failed_workflow_resumes_from_its_checkpoint(
         "plan": {"text": "Count each apple once."},
         "report": {"text": "There are 3 apples."},
     }
+
+
+@pytest.mark.parametrize("saves_progress", [True, False])
+async def test_an_agent_is_checkpointed_only_when_it_saves_progress(
+    open_agent_dependencies: DependenciesOpener,
+    agent_settings: SettingsFactory,
+    saves_progress: bool,
+) -> None:
+    saver = InMemorySaver()
+
+    with FakeModelServer(ScriptedPolicy([emit_output_reply({"text": "Done."})])) as server:
+        async with open_agent_dependencies(server) as dependencies:
+            planner = ReactAgent(
+                agent_settings("planner"),
+                output_model=Note,
+                dependencies=dependencies,
+                saves_progress=saves_progress,
+            )
+            node = agent_workflow_node(
+                planner, task_from_state=plan_task, update_from_result=store_plan
+            )
+            graph = StateGraph(WorkflowState).add_node("plan", node).add_edge(START, "plan")
+            workflow = graph.compile(checkpointer=saver)
+            await workflow.ainvoke({"topic": "apples", "plan": None, "report": None}, run_config())
+
+    namespaces = set(saver.storage["thread-1"])
+    assert (len(namespaces) > 1) is saves_progress

@@ -9,11 +9,12 @@ Public names:
   when ``candidate_output`` is not ``None``; otherwise ``CALL_MODEL``.
 - ``route_after_gate(state) -> str``: ``END`` when ``output`` is not ``None``; otherwise
   ``CALL_MODEL``.
-- ``build_agent_graph(parts) -> CompiledStateGraph``: ``StateGraph(AgentState)`` with
+- ``build_agent_graph(parts, *, saves_progress) -> CompiledStateGraph``:
+  ``StateGraph(AgentState)`` with
   ``START → call_model → execute_tools``, ``route_after_tools`` after the tools and, only
   when ``parts.gate`` is set, the ``gate`` node with ``route_after_gate``. It compiles
-  with ``checkpointer=None`` (a nested agent uses its parent's saver) and
-  ``name=parts.settings.name``.
+  with ``name=parts.settings.name`` and, when ``saves_progress``, ``checkpointer=None``: a
+  nested agent uses its parent's saver. Otherwise ``checkpointer=False``: it saves nothing.
 - ``recursion_limit_for(max_model_calls) -> int``: ``3 * max_model_calls + 5``, a
   backstop only: the call cap raises first.
 
@@ -62,6 +63,8 @@ def route_after_gate(state: AgentState) -> str:
 
 def build_agent_graph(
     parts: LoopParts,
+    *,
+    saves_progress: bool,
 ) -> CompiledStateGraph[AgentState, None, AgentState, AgentState]:
     """Return the compiled agent graph described by ``parts``."""
     graph = StateGraph(AgentState)
@@ -78,7 +81,9 @@ def build_agent_graph(
         graph.add_node(GATE, build_gate_node(parts))
         graph.add_conditional_edges(GATE, route_after_gate)
 
-    return graph.compile(checkpointer=None, name=parts.settings.name)
+    checkpointer = None if saves_progress else False
+
+    return graph.compile(checkpointer=checkpointer, name=parts.settings.name)
 
 
 # ---- Recursion backstop ----

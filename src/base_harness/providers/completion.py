@@ -12,7 +12,9 @@ Public names (frozen, slotted dataclasses):
     message;
   - ``tools: tuple[ToolDescription, ...]``: already in their final order;
   - ``output_schema: Mapping[str, object] | None``: ``None`` asks for a free-form reply; a
-    JSON schema asks for structured output.
+    JSON schema asks for structured output;
+  - ``on_text: Callable[[str], None] | None`` (default ``None``): called with each piece of
+    the reply's text as it arrives, to show it early. The reply holds the whole text either way.
 - ``CompletionReply``: what came back.
   - ``message: AssistantMessage``: our blocks, beside the provider's exact reply;
   - ``usage: TokenUsage``;
@@ -26,7 +28,7 @@ This module does NOT validate or translate them; ``models.ModelClient`` builds t
 and each provider translates it.
 """
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from base_harness.providers.model_table import ModelEntry
@@ -51,6 +53,7 @@ class CompletionRequest:
     messages: tuple[ConversationMessage, ...]
     tools: tuple[ToolDescription, ...]
     output_schema: Mapping[str, object] | None
+    on_text: Callable[[str], None] | None = None
 
 
 @dataclass(frozen=True, slots=True)

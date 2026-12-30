@@ -92,6 +92,7 @@ class ModelClient:
                     messages=request.messages,
                     tools=request.tools,
                     output_schema=request.output_schema,
+                    on_text=request.on_text,
                 )
             )
         except ModelError as error:

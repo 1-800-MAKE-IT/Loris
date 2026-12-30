@@ -27,6 +27,7 @@ class ModelRequest:
     tools: tuple[ToolDescription, ...]    # already in final order
     budget: RunBudgetLedger
     output_schema: Mapping[str, object] | None = None   # None: free-form reply; set: the gate
+    on_text: Callable[[str], None] | None = None        # gets each piece of text as it arrives
 
 @dataclass(frozen=True, slots=True)
 class ModelResponse:

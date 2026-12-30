@@ -3,19 +3,17 @@
 Contract
 --------
 ``AgentLoop[OutputT: BaseModel](*, settings, agent_kind, output_model, dependencies,
-extra_tools=(), gate=None)``. The constructor first checks that the provider serves the
-agent's model (``ConfigurationError``). It then builds, once and in order: the bound tools;
-the selected skills in ``settings.skills`` order, plus ``LoadSkillTool`` when any are selected
-(an unknown name raises ``SkillNotFoundError``); the ``extra_tools`` (a repeated name, or a tool
-named ``emit_output``, raises ``DuplicateToolError``); the tool descriptions sorted by name,
-``emit_output`` last; the system prompt; the prompt version labels; and the compiled graph.
+extra_tools=(), gate=None, saves_progress=True)``. The constructor first checks that the provider
+serves the agent's model (``ConfigurationError``). It then builds, once and in order: the bound
+tools; the selected skills in ``settings.skills`` order, plus ``LoadSkillTool`` when any are
+selected (an unknown name raises ``SkillNotFoundError``); the ``extra_tools`` (a repeated name,
+or a tool named ``emit_output``, raises ``DuplicateToolError``); the tool descriptions sorted by
+name, ``emit_output`` last; the system prompt; the version labels; and the compiled graph.
 
 ``async run(task, config) -> AgentResult[OutputT]`` derives the child config, emits
 ``AgentRunStarted``, streams the graph's states from ``initial_agent_state(task)``, validates
-the last one's ``output`` strictly, emits ``AgentRunFinished`` with that state's calls and
-usage, and returns the result or re-raises the error unchanged. The call that ended a failed
-run, even a billed one such as a refusal, is counted only in its own model-call event.
-This module does NOT define nodes, routes or the public agent classes.
+the last one's ``output`` strictly, emits ``AgentRunFinished`` with that state's calls and usage,
+and returns the result or re-raises. A call that ended the run is counted only in its own event.
 """
 
 import json
@@ -56,8 +54,10 @@ class AgentLoop[OutputT: BaseModel]:
         dependencies: AgentDependencies,
         extra_tools: Sequence[AgentTool] = (),
         gate: Gate | None = None,
+        saves_progress: bool = True,
     ) -> None:
         dependencies.model_client.require_supported(settings.model)
+
         # ---- 1. The bound registered tools ----
         bound_tools = bind_tools(
             settings.tools,
@@ -127,7 +127,7 @@ class AgentLoop[OutputT: BaseModel]:
             gate=gate,
             dependencies=dependencies,
         )
-        self._graph = build_agent_graph(self._parts)
+        self._graph = build_agent_graph(self._parts, saves_progress=saves_progress)
 
     async def run(self, task: str, config: RunnableConfig) -> AgentResult[OutputT]:
         """Run one invocation on ``task`` and return its validated result (see the contract)."""
