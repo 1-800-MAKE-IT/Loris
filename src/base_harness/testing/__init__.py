@@ -1,10 +1,10 @@
-"""Offline test support: a fake model service that the real SDK clients talk to.
+"""Offline test support: a fake model provider that the real SDK clients talk to.
 
 Contract
 --------
-``base_harness.testing`` lets tests run the real ``anthropic`` SDK clients end to end,
-offline, against a local stdlib HTTP server that speaks the three Claude surfaces: the
-Anthropic API, Bedrock Mantle and bedrock-runtime (JSON and AWS eventstream). It
+``base_harness.testing`` lets tests run the real ``anthropic`` and ``openai`` SDK clients end
+to end, offline, against a local stdlib HTTP server that speaks four surfaces: the Anthropic
+API, Bedrock Mantle, bedrock-runtime (JSON and AWS eventstream) and OpenAI Responses. It
 scripts the model's replies, records what crossed the wire and rejects the protocol
 mistakes an agent loop could make. It is test tooling: the library never imports it.
 

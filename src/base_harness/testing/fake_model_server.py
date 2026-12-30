@@ -1,11 +1,11 @@
-"""``FakeModelServer``: a local HTTP server that the real SDK clients talk to as if to Claude.
+"""``FakeModelServer``: a local HTTP server that the real SDK clients talk to as if to a provider.
 
 Contract
 --------
 ``FakeModelServer(policy)`` replaces only the unreachable
-model service, on all three surfaces at once (``WireSurface``): the Anthropic API,
-Bedrock Mantle and bedrock-runtime. The real SDK clients, real HTTP, real SSE and real
-AWS eventstream decoding all run against it.
+model service, on all four surfaces at once (``WireSurface``): the Anthropic API, Bedrock
+Mantle, bedrock-runtime and the OpenAI Responses API. The real SDK clients, real
+HTTP, real SSE and real AWS eventstream decoding all run against it.
 
 - ``__init__`` creates the ``RequestJournal`` and stores the policy.
 - ``__enter__`` builds a ``FakeModelHttpServer`` (``request_handler``) on
@@ -43,7 +43,7 @@ SHUTDOWN_POLL_INTERVAL_SECONDS = 0.05
 
 
 class FakeModelServer:
-    """A local Claude service look-alike, driven by a ``SimulatedModelPolicy``."""
+    """A local model provider look-alike, driven by a ``SimulatedModelPolicy``."""
 
     # Set by ``__enter__``; reading them earlier raises ``AttributeError``.
     _http_server: FakeModelHttpServer

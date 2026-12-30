@@ -177,7 +177,7 @@ async def test_a_reply_without_a_message_is_invalid(
     failed_call: FailedCall, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(
-        "base_harness.testing.request_handler.server_sent_events",
+        "base_harness.testing.wire_answers.server_sent_events",
         lambda *_, **__: b"",
     )
 

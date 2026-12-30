@@ -44,6 +44,11 @@ CONNECTIONS: dict[WireSurface, dict[str, object]] = {
         "aws_region": "us-east-1",
         "endpoint": "runtime",
     },
+    WireSurface.OPENAI_RESPONSES: {
+        "kind": "openai_responses",
+        "name": "openai",
+        "api_key_environment_variable": "OPENAI_API_KEY",
+    },
 }
 
 

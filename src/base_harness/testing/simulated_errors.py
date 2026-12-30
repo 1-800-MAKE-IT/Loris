@@ -14,12 +14,13 @@ Contract
   | ``invalid_request(message)`` | 400, ``invalid_request_error`` |
   | ``not_found()`` | 404, ``not_found_error`` |
 
-- ``error_body(error) -> dict``: the first-party error body
-  ``{"type": "error", "error": {"type": error_type, "message": message}}``.
+- ``error_body(error) -> dict``: the error body
+  ``{"type": "error", "error": {"type": error_type, "message": message}}``. OpenAI's has no
+  outer ``type``; its SDK reads only ``error``.
 
 Invariants
 ----------
-- The SDK maps each status to its own exception class (``RateLimitError``,
+- Each SDK maps each status to its own exception class (``RateLimitError``,
   ``OverloadedError``, ``AuthenticationError``, ``BadRequestError``, ``NotFoundError``)
   and decides any retry itself, from the status and headers.
 
@@ -77,5 +78,5 @@ def not_found() -> SimulatedError:
 
 
 def error_body(error: SimulatedError) -> dict[str, object]:
-    """The first-party error body sent with ``error.status``."""
+    """The error body sent with ``error.status``."""
     return {"type": "error", "error": {"type": error.error_type, "message": error.message}}

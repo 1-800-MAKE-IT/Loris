@@ -1,4 +1,4 @@
-"""The stdlib HTTP server and request handler that play the Claude service for the real SDK.
+"""The stdlib HTTP server and request handler that play a model provider for the real SDKs.
 
 Contract
 --------
@@ -13,17 +13,9 @@ Contract
   3. invalid JSON, or a body that is not an object, gives 400 ``invalid_request_error``
      and a journal failure;
   4. it builds the ``RecordedRequest`` and records it in the journal;
-  5. inside one ``try`` (any exception gives 500 with ``x-should-retry: false``, so the
-     SDK never retries a test bug, and a journal failure with the exception text):
-     ``message_violations(body)`` plus
-     ``request_violations`` of the body with ``model`` set to the request's
-     ``model_identifier`` (bedrock-runtime bodies carry no ``model``), where any
-     violation gives 400 ``invalid_request_error`` (sentences joined by ``"; "``) and a
-     journal failure, without asking the policy; then ``policy.respond(request)``; then
-     the full answer: a ``SimulatedError``'s status, headers and ``error_body``, or
-     ``complete_message(reply, model=model_identifier)`` as ``text/event-stream``
-     (streaming on ANTHROPIC or BEDROCK_MANTLE), ``application/vnd.amazon.eventstream``
-     (streaming on BEDROCK_RUNTIME) or ``application/json``;
+  5. ``wire_answers.build_answer`` checks the request, asks the policy and encodes its reply.
+     Any exception it raises gives 500 with ``x-should-retry: false``, so the SDK never
+     retries a test bug, and a journal failure with the exception text;
   6. it writes the answer: ``Content-Length`` and the whole body at once.
 
 Invariants
@@ -37,23 +29,14 @@ from collections.abc import Mapping
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import cast
 
-from base_harness.testing.aws_event_stream import encode_message_as_event_stream_frames
-from base_harness.testing.message_validation import message_violations
 from base_harness.testing.recorded_request import RecordedRequest
 from base_harness.testing.request_journal import RequestJournal
-from base_harness.testing.request_validation import request_violations
-from base_harness.testing.simulated_errors import SimulatedError, error_body, invalid_request
+from base_harness.testing.simulated_errors import SimulatedError, invalid_request
 from base_harness.testing.simulated_policies import SimulatedModelPolicy
-from base_harness.testing.simulated_responses import complete_message
-from base_harness.testing.stream_encoding import server_sent_events
+from base_harness.testing.wire_answers import build_answer, error_answer
 from base_harness.testing.wire_surfaces import WireSurface, route_request
 
 LOOPBACK_ADDRESS = ("127.0.0.1", 0)
-JSON_CONTENT_TYPE = "application/json"
-SERVER_SENT_EVENTS_CONTENT_TYPE = "text/event-stream"
-AWS_EVENT_STREAM_CONTENT_TYPE = "application/vnd.amazon.eventstream"
-
-type _HttpAnswer = tuple[int, str, bytes, Mapping[str, str]]
 
 
 # ---- The server -------------------------------------------------------------------------
@@ -74,7 +57,7 @@ class FakeModelHttpServer(ThreadingHTTPServer):
 
 
 class FakeModelRequestHandler(BaseHTTPRequestHandler):
-    """Answers each POST the way the Claude service would, as the policy decides."""
+    """Answers each POST the way the real provider would, as the policy decides."""
 
     protocol_version = "HTTP/1.1"
 
@@ -120,7 +103,7 @@ class FakeModelRequestHandler(BaseHTTPRequestHandler):
 
         # ---- 5. Validate, ask the policy and build the answer, all guarded ------------
         try:
-            answer = _build_answer(server, request)
+            answer = build_answer(request, server.policy, server.journal)
         except Exception as error:
             description = f"The fake model server raised {type(error).__name__}: {error}"
             no_retry = {"x-should-retry": "false"}
@@ -136,7 +119,7 @@ class FakeModelRequestHandler(BaseHTTPRequestHandler):
         """Record ``error``'s message as a journal failure, then answer with ``error``."""
         server.journal.record_failure(error.message)
 
-        self._send(*_error_answer(error))
+        self._send(*error_answer(error))
 
     def _send(
         self, status: int, content_type: str, body: bytes, headers: Mapping[str, str]
@@ -151,42 +134,3 @@ class FakeModelRequestHandler(BaseHTTPRequestHandler):
 
         self.end_headers()
         self.wfile.write(body)
-
-
-# ---- Answers: (status, content type, body, headers) -------------------------------------
-
-
-def _build_answer(server: FakeModelHttpServer, request: RecordedRequest) -> _HttpAnswer:
-    """Validate the request, ask the policy and encode its reply; ``do_POST`` guards it."""
-    violations = message_violations(request.body) + request_violations(
-        {**request.body, "model": request.model_identifier}, surface=request.surface
-    )
-    if violations:
-        error = invalid_request("; ".join(violations))
-        server.journal.record_failure(error.message)
-        return _error_answer(error)
-
-    reply = server.policy.respond(request)
-    if isinstance(reply, SimulatedError):
-        return _error_answer(reply)
-
-    message = complete_message(reply, model=request.model_identifier)
-
-    if not request.streaming:
-        return 200, JSON_CONTENT_TYPE, _json_bytes(message), {}
-
-    if request.surface is WireSurface.BEDROCK_RUNTIME:
-        frames = encode_message_as_event_stream_frames(message)
-        return 200, AWS_EVENT_STREAM_CONTENT_TYPE, b"".join(frames), {}
-
-    return 200, SERVER_SENT_EVENTS_CONTENT_TYPE, server_sent_events(message), {}
-
-
-def _error_answer(error: SimulatedError) -> _HttpAnswer:
-    """``error``'s status, its headers and its first-party error body."""
-    return error.status, JSON_CONTENT_TYPE, _json_bytes(error_body(error)), error.headers
-
-
-def _json_bytes(payload: object) -> bytes:
-    """``payload`` as UTF-8 JSON."""
-    return json.dumps(payload, ensure_ascii=False).encode("utf-8")

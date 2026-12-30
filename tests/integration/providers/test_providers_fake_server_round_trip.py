@@ -67,6 +67,7 @@ CASES = [
         "Bearer",
         bearer_variable="AWS_BEARER_TOKEN_BEDROCK",
     ),
+    SurfaceCase(WireSurface.OPENAI_RESPONSES, "claude-opus-5-5", "Bearer"),
 ]
 
 
@@ -85,7 +86,7 @@ def request_for(settings: ProviderSettings) -> CompletionRequest:
 @pytest.mark.parametrize(
     "case",
     CASES,
-    ids=["anthropic", "bedrock_mantle", "bedrock_runtime", "bedrock_mantle_bearer_key"],
+    ids=["anthropic", "bedrock_mantle", "bedrock_runtime", "bedrock_mantle_bearer_key", "openai"],
 )
 async def test_one_call_through_each_provider(
     provider_settings_for: SettingsFactory, case: SurfaceCase, monkeypatch: pytest.MonkeyPatch
@@ -93,7 +94,8 @@ async def test_one_call_through_each_provider(
     if case.bearer_variable is not None:
         monkeypatch.setenv(case.bearer_variable, "fake-bedrock-api-key")
 
-    region = {} if case.surface is WireSurface.ANTHROPIC else {"aws_region": REGION}
+    is_bedrock = case.surface.startswith("bedrock")
+    region = {"aws_region": REGION} if is_bedrock else {}
 
     with FakeModelServer(ScriptedPolicy([text_reply("Hi.")])) as server:
         settings = provider_settings_for(server, case.surface, max_retries=MAX_RETRIES, **region)
@@ -104,8 +106,6 @@ async def test_one_call_through_each_provider(
 
     server.journal.assert_no_failures()
 
-    # The surface names are exactly the provider names.
-    assert provider.provider_name == case.surface
     assert (client.max_retries, client.timeout) == (MAX_RETRIES, Timeout(600.0, connect=10.0))
     assert text_of_message(reply.message) == "Hi."
 
@@ -117,12 +117,13 @@ async def test_one_call_through_each_provider(
     assert case.signed_scope in authorization
 
 
+@pytest.mark.parametrize("surface", [WireSurface.ANTHROPIC, WireSurface.OPENAI_RESPONSES])
 async def test_an_sdk_error_becomes_the_error_of_its_status(
-    provider_settings_for: SettingsFactory,
+    provider_settings_for: SettingsFactory, surface: WireSurface
 ) -> None:
     with FakeModelServer(ScriptedPolicy([invalid_request("Bad field.")])) as server:
-        settings = provider_settings_for(server)
+        settings = provider_settings_for(server, surface)
 
         async with build_model_provider(settings) as provider:
-            with pytest.raises(ModelRequestInvalidError, match=r"anthropic: .*Bad field"):
+            with pytest.raises(ModelRequestInvalidError, match=r"(anthropic|openai): .*Bad field"):
                 await provider.complete(request_for(settings))

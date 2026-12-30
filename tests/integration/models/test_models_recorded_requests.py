@@ -4,16 +4,16 @@ Contract under test
 -------------------
 One scripted run of a ``GatedReactAgent`` covers every request shape: a thinking block sent
 back unchanged, text beside a tool call, failed and successful tool results, a rejected
-output, the gate's structured output, and effort. On each Claude endpoint, every request
-(path, protocol headers and body) must equal ``recorded_requests/<endpoint>.json``.
+output, the gate's structured output, and effort. On each surface, every request
+(path, protocol headers and body) must equal ``recorded_requests/<surface>.json``.
 
-The recordings were made before the library had its own message format. They prove that
+The Claude recordings were made before the library had its own message format. They prove that
 translating to and from that format changes nothing on the wire: a changed byte would lose the
-prompt cache and could invalidate thinking blocks. A deliberate change edits the recording
-in the same commit; any other difference is a bug.
+prompt cache and could invalidate thinking blocks. The OpenAI one was checked by hand.
+A deliberate change edits the recording in the same commit; any other difference is a bug.
 
-The test uses its own prompts, so editing a library prompt never touches a recording. Tool
-call ids are random, so they are renamed to ``call-1``, ``call-2``... in order of appearance.
+The test uses its own prompts, so editing a library prompt never touches a recording. Ids
+are random, so they are renamed to ``call-1``, ``call-2``... in order of appearance.
 """
 
 import json
@@ -47,7 +47,7 @@ from base_harness.types import EffortLevel, PromptName, ThreadId, ToolName
 
 RECORDINGS_DIRECTORY = Path(__file__).parent / "recorded_requests"
 PROTOCOL_HEADERS = ("anthropic-beta", "anthropic-version", "content-type")
-TOOL_CALL_IDENTIFIER = re.compile(r"toolu_[0-9a-f]{32}")
+RANDOM_IDENTIFIER = re.compile(r"(?:toolu|msg|rs)_[0-9a-f]{32}")
 
 PROMPTS = {
     "counter_system": "You are a counter.",
@@ -138,7 +138,7 @@ def described(requests: tuple[RecordedRequest, ...]) -> object:
         ]
     )
 
-    for position, identifier in enumerate(dict.fromkeys(TOOL_CALL_IDENTIFIER.findall(text)), 1):
+    for position, identifier in enumerate(dict.fromkeys(RANDOM_IDENTIFIER.findall(text)), 1):
         text = text.replace(identifier, f"call-{position}")
 
     return json.loads(text)

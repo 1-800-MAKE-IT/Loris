@@ -9,7 +9,7 @@ Contract under test
   under test fails.
 - On exit, also when the body raises, ``os.environ`` equals what it was before, key for
   key (nested inside the session-wide application of the root ``conftest.py``).
-- Every credential and endpoint variable it touches is one the ``anthropic`` SDK or
+- Every credential and endpoint variable it touches is one an SDK or
   ``botocore`` actually reads, so an SDK rename fails here instead of silently opening a hole.
 
 The pre-existing values used here are placeholders set through ``monkeypatch``; no real
@@ -34,9 +34,11 @@ EXPECTED_VALUES = {
     "AWS_SECRET_ACCESS_KEY": "fake-secret-key",
     "AWS_REGION": "us-east-1",
     "ANTHROPIC_API_KEY": "fake-anthropic-api-key",
+    "OPENAI_API_KEY": "fake-openai-api-key",
     "ANTHROPIC_BASE_URL": "http://127.0.0.1:9",
     "ANTHROPIC_BEDROCK_MANTLE_BASE_URL": "http://127.0.0.1:9",
     "ANTHROPIC_BEDROCK_BASE_URL": "http://127.0.0.1:9",
+    "OPENAI_BASE_URL": "http://127.0.0.1:9",
     "AWS_EC2_METADATA_DISABLED": "true",
     "NO_PROXY": "127.0.0.1",
     "no_proxy": "127.0.0.1",
@@ -65,6 +67,11 @@ MUST_BE_HIDDEN = (
     "ANTHROPIC_WORKSPACE_ID",
     "ANTHROPIC_SCOPE",
     "ANTHROPIC_AWS_API_KEY",
+    "OPENAI_ADMIN_KEY",
+    "OPENAI_ORG_ID",
+    "OPENAI_PROJECT_ID",
+    "OPENAI_WEBHOOK_SECRET",
+    "OPENAI_CUSTOM_HEADERS",
     "AWS_SESSION_TOKEN",
     "AWS_SECURITY_TOKEN",
     "AWS_CREDENTIAL_EXPIRATION",
@@ -135,10 +142,10 @@ def test_the_environment_is_restored_after_an_exception() -> None:
     assert dict(os.environ) == before
 
 
-def test_every_variable_name_is_read_by_the_sdk_or_botocore() -> None:
+def test_every_variable_name_is_read_by_an_sdk_or_botocore() -> None:
     sources = "".join(
         path.read_text(encoding="utf-8")
-        for package_name in ("anthropic", "botocore")
+        for package_name in ("anthropic", "openai", "botocore")
         for path in package_directory(package_name).rglob("*.py")
     )
     touched_names = {

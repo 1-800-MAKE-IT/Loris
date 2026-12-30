@@ -1,0 +1,605 @@
+[
+  {
+    "path": "/v1/responses",
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "model": "claude-opus-5-5",
+      "stream": true,
+      "include": [
+        "reasoning.encrypted_content"
+      ],
+      "input": [
+        {
+          "type": "message",
+          "role": "user",
+          "content": "Count the apples."
+        }
+      ],
+      "instructions": "You are a counter.",
+      "max_output_tokens": 16000,
+      "reasoning": {
+        "effort": "high"
+      },
+      "store": false,
+      "tool_choice": "auto",
+      "tools": [
+        {
+          "type": "function",
+          "name": "count_basket",
+          "description": "Count a basket.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "basket": {
+                "title": "Basket",
+                "type": "string"
+              }
+            },
+            "required": [
+              "basket"
+            ],
+            "title": "BasketArguments"
+          },
+          "strict": false
+        },
+        {
+          "type": "function",
+          "name": "emit_output",
+          "description": "Submit your final answer. Call this alone, when the task is complete. The arguments must match the schema exactly.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "total": {
+                "title": "Total",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "total"
+            ],
+            "title": "Total"
+          },
+          "strict": false
+        }
+      ]
+    }
+  },
+  {
+    "path": "/v1/responses",
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "model": "claude-opus-5-5",
+      "stream": true,
+      "include": [
+        "reasoning.encrypted_content"
+      ],
+      "input": [
+        {
+          "type": "message",
+          "role": "user",
+          "content": "Count the apples."
+        },
+        {
+          "id": "call-1",
+          "summary": [],
+          "type": "reasoning",
+          "encrypted_content": "signed-by-the-model"
+        },
+        {
+          "id": "call-2",
+          "content": [
+            {
+              "annotations": [],
+              "text": "Counting.",
+              "type": "output_text"
+            }
+          ],
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        },
+        {
+          "arguments": "{\"basket\": \"left\"}",
+          "call_id": "call-3",
+          "name": "count_basket",
+          "type": "function_call",
+          "id": "fc_call-3",
+          "status": "completed"
+        },
+        {
+          "type": "function_call_output",
+          "call_id": "call-3",
+          "output": "3 apples — all red"
+        }
+      ],
+      "instructions": "You are a counter.",
+      "max_output_tokens": 16000,
+      "reasoning": {
+        "effort": "high"
+      },
+      "store": false,
+      "tool_choice": "auto",
+      "tools": [
+        {
+          "type": "function",
+          "name": "count_basket",
+          "description": "Count a basket.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "basket": {
+                "title": "Basket",
+                "type": "string"
+              }
+            },
+            "required": [
+              "basket"
+            ],
+            "title": "BasketArguments"
+          },
+          "strict": false
+        },
+        {
+          "type": "function",
+          "name": "emit_output",
+          "description": "Submit your final answer. Call this alone, when the task is complete. The arguments must match the schema exactly.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "total": {
+                "title": "Total",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "total"
+            ],
+            "title": "Total"
+          },
+          "strict": false
+        }
+      ]
+    }
+  },
+  {
+    "path": "/v1/responses",
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "model": "claude-opus-5-5",
+      "stream": true,
+      "include": [
+        "reasoning.encrypted_content"
+      ],
+      "input": [
+        {
+          "type": "message",
+          "role": "user",
+          "content": "Count the apples."
+        },
+        {
+          "id": "call-1",
+          "summary": [],
+          "type": "reasoning",
+          "encrypted_content": "signed-by-the-model"
+        },
+        {
+          "id": "call-2",
+          "content": [
+            {
+              "annotations": [],
+              "text": "Counting.",
+              "type": "output_text"
+            }
+          ],
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        },
+        {
+          "arguments": "{\"basket\": \"left\"}",
+          "call_id": "call-3",
+          "name": "count_basket",
+          "type": "function_call",
+          "id": "fc_call-3",
+          "status": "completed"
+        },
+        {
+          "type": "function_call_output",
+          "call_id": "call-3",
+          "output": "3 apples — all red"
+        },
+        {
+          "arguments": "{\"basket\": \"missing\"}",
+          "call_id": "call-4",
+          "name": "count_basket",
+          "type": "function_call",
+          "id": "fc_call-4",
+          "status": "completed"
+        },
+        {
+          "type": "function_call_output",
+          "call_id": "call-4",
+          "output": "Error: There is no such basket. Hint: Fix the arguments or try another approach, then call the tool again."
+        }
+      ],
+      "instructions": "You are a counter.",
+      "max_output_tokens": 16000,
+      "reasoning": {
+        "effort": "high"
+      },
+      "store": false,
+      "tool_choice": "auto",
+      "tools": [
+        {
+          "type": "function",
+          "name": "count_basket",
+          "description": "Count a basket.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "basket": {
+                "title": "Basket",
+                "type": "string"
+              }
+            },
+            "required": [
+              "basket"
+            ],
+            "title": "BasketArguments"
+          },
+          "strict": false
+        },
+        {
+          "type": "function",
+          "name": "emit_output",
+          "description": "Submit your final answer. Call this alone, when the task is complete. The arguments must match the schema exactly.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "total": {
+                "title": "Total",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "total"
+            ],
+            "title": "Total"
+          },
+          "strict": false
+        }
+      ]
+    }
+  },
+  {
+    "path": "/v1/responses",
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "model": "claude-opus-5-5",
+      "stream": true,
+      "include": [
+        "reasoning.encrypted_content"
+      ],
+      "input": [
+        {
+          "type": "message",
+          "role": "user",
+          "content": "Count the apples."
+        },
+        {
+          "id": "call-1",
+          "summary": [],
+          "type": "reasoning",
+          "encrypted_content": "signed-by-the-model"
+        },
+        {
+          "id": "call-2",
+          "content": [
+            {
+              "annotations": [],
+              "text": "Counting.",
+              "type": "output_text"
+            }
+          ],
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        },
+        {
+          "arguments": "{\"basket\": \"left\"}",
+          "call_id": "call-3",
+          "name": "count_basket",
+          "type": "function_call",
+          "id": "fc_call-3",
+          "status": "completed"
+        },
+        {
+          "type": "function_call_output",
+          "call_id": "call-3",
+          "output": "3 apples — all red"
+        },
+        {
+          "arguments": "{\"basket\": \"missing\"}",
+          "call_id": "call-4",
+          "name": "count_basket",
+          "type": "function_call",
+          "id": "fc_call-4",
+          "status": "completed"
+        },
+        {
+          "type": "function_call_output",
+          "call_id": "call-4",
+          "output": "Error: There is no such basket. Hint: Fix the arguments or try another approach, then call the tool again."
+        },
+        {
+          "arguments": "{\"total\": \"three\"}",
+          "call_id": "call-5",
+          "name": "emit_output",
+          "type": "function_call",
+          "id": "fc_call-5",
+          "status": "completed"
+        },
+        {
+          "type": "function_call_output",
+          "call_id": "call-5",
+          "output": "Error: The arguments are invalid:\n- total: Input should be a valid integer\nFix them and call the tool again."
+        }
+      ],
+      "instructions": "You are a counter.",
+      "max_output_tokens": 16000,
+      "reasoning": {
+        "effort": "high"
+      },
+      "store": false,
+      "tool_choice": "auto",
+      "tools": [
+        {
+          "type": "function",
+          "name": "count_basket",
+          "description": "Count a basket.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "basket": {
+                "title": "Basket",
+                "type": "string"
+              }
+            },
+            "required": [
+              "basket"
+            ],
+            "title": "BasketArguments"
+          },
+          "strict": false
+        },
+        {
+          "type": "function",
+          "name": "emit_output",
+          "description": "Submit your final answer. Call this alone, when the task is complete. The arguments must match the schema exactly.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "total": {
+                "title": "Total",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "total"
+            ],
+            "title": "Total"
+          },
+          "strict": false
+        }
+      ]
+    }
+  },
+  {
+    "path": "/v1/responses",
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "stream": true,
+      "include": [
+        "reasoning.encrypted_content"
+      ],
+      "input": [
+        {
+          "type": "message",
+          "role": "user",
+          "content": "Count the apples.\nUSER: Count the apples.\nASSISTANT: Counting.\nTOOL CALL count_basket {\"basket\": \"left\"}\nTOOL RESULT: 3 apples — all red\nTOOL CALL count_basket {\"basket\": \"missing\"}\nTOOL RESULT (error): There is no such basket. Hint: Fix the arguments or try another approach, then call the tool again.\nTOOL CALL emit_output {\"total\": \"three\"}\nTOOL RESULT (error): The arguments are invalid:\n    - total: Input should be a valid integer\n    Fix them and call the tool again.\nTOOL CALL emit_output {\"total\": 2}\n{\n  \"total\": 2\n}"
+        }
+      ],
+      "instructions": "You are a reviewer.",
+      "max_output_tokens": 2000,
+      "store": false,
+      "text": {
+        "format": {
+          "type": "json_schema",
+          "name": "output",
+          "schema": {
+            "additionalProperties": false,
+            "description": "The verifier's verdict on a candidate output.",
+            "properties": {
+              "approved": {
+                "description": "True only if the output fully completes the task.",
+                "title": "Approved",
+                "type": "boolean"
+              },
+              "feedback": {
+                "description": "Concrete fixes when not approved; may be empty when approved.",
+                "title": "Feedback",
+                "type": "string"
+              }
+            },
+            "required": [
+              "approved",
+              "feedback"
+            ],
+            "title": "GateVerdict",
+            "type": "object"
+          },
+          "strict": true
+        }
+      }
+    }
+  },
+  {
+    "path": "/v1/responses",
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "model": "claude-opus-5-5",
+      "stream": true,
+      "include": [
+        "reasoning.encrypted_content"
+      ],
+      "input": [
+        {
+          "type": "message",
+          "role": "user",
+          "content": "Count the apples."
+        },
+        {
+          "id": "call-1",
+          "summary": [],
+          "type": "reasoning",
+          "encrypted_content": "signed-by-the-model"
+        },
+        {
+          "id": "call-2",
+          "content": [
+            {
+              "annotations": [],
+              "text": "Counting.",
+              "type": "output_text"
+            }
+          ],
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        },
+        {
+          "arguments": "{\"basket\": \"left\"}",
+          "call_id": "call-3",
+          "name": "count_basket",
+          "type": "function_call",
+          "id": "fc_call-3",
+          "status": "completed"
+        },
+        {
+          "type": "function_call_output",
+          "call_id": "call-3",
+          "output": "3 apples — all red"
+        },
+        {
+          "arguments": "{\"basket\": \"missing\"}",
+          "call_id": "call-4",
+          "name": "count_basket",
+          "type": "function_call",
+          "id": "fc_call-4",
+          "status": "completed"
+        },
+        {
+          "type": "function_call_output",
+          "call_id": "call-4",
+          "output": "Error: There is no such basket. Hint: Fix the arguments or try another approach, then call the tool again."
+        },
+        {
+          "arguments": "{\"total\": \"three\"}",
+          "call_id": "call-5",
+          "name": "emit_output",
+          "type": "function_call",
+          "id": "fc_call-5",
+          "status": "completed"
+        },
+        {
+          "type": "function_call_output",
+          "call_id": "call-5",
+          "output": "Error: The arguments are invalid:\n- total: Input should be a valid integer\nFix them and call the tool again."
+        },
+        {
+          "arguments": "{\"total\": 2}",
+          "call_id": "call-6",
+          "name": "emit_output",
+          "type": "function_call",
+          "id": "fc_call-6",
+          "status": "completed"
+        },
+        {
+          "type": "function_call_output",
+          "call_id": "call-6",
+          "output": "Error: A reviewer rejected this output. Feedback: Count again.\nRevise your work and call emit_output again."
+        }
+      ],
+      "instructions": "You are a counter.",
+      "max_output_tokens": 16000,
+      "reasoning": {
+        "effort": "high"
+      },
+      "store": false,
+      "tool_choice": "auto",
+      "tools": [
+        {
+          "type": "function",
+          "name": "count_basket",
+          "description": "Count a basket.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "basket": {
+                "title": "Basket",
+                "type": "string"
+              }
+            },
+            "required": [
+              "basket"
+            ],
+            "title": "BasketArguments"
+          },
+          "strict": false
+        },
+        {
+          "type": "function",
+          "name": "emit_output",
+          "description": "Submit your final answer. Call this alone, when the task is complete. The arguments must match the schema exactly.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "total": {
+                "title": "Total",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "total"
+            ],
+            "title": "Total"
+          },
+          "strict": false
+        }
+      ]
+    }
+  }
+]
