@@ -23,7 +23,6 @@ from contextlib import contextmanager
 from typing import Final
 
 from rich.console import Console
-from rich.markdown import Markdown
 from rich.padding import Padding
 from rich.progress import Progress, SpinnerColumn, TextColumn, TimeElapsedColumn
 from rich.table import Table
@@ -39,7 +38,7 @@ from coding_harness.chats import (
 )
 from coding_harness.chats.chat_history import Turn
 from coding_harness.conversation import ApprovalRequest, TextPiece, ToolFinished, ToolStarted
-from coding_harness.terminal.markdown_blocks import MarkdownBlocks
+from coding_harness.terminal.markdown_blocks import MarkdownBlocks, terminal_markdown
 from coding_harness.terminal.tool_text import change_lines, has_failed, printable, tool_call_line
 
 _THINKING: Final = "Working"
@@ -162,7 +161,7 @@ class Screen:
         """Show finished Markdown, if there is any."""
         if text.strip():
             self._console.print()
-            self._console.print(Markdown(printable(text), hyperlinks=False))
+            self._console.print(terminal_markdown(printable(text)))
 
     def _show_finished_tool(self, finished: ToolFinished) -> None:
         """Show a tool call that is done."""

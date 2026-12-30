@@ -12,6 +12,8 @@ It knows ``info``, ``pull``, ``image rm``, ``run``, ``exec``, ``cp`` and ``rm``,
 ``/tmp`` in arguments and copied scripts become folders of the container, so the real shell code
 of the package runs, in the machine's own bash.
 
+A command whose JSON matches the regular expression in ``<home>/broken.txt`` fails instead.
+
 It does NOT isolate anything.
 """
 
@@ -78,6 +80,11 @@ def main() -> int:
 
     with (HOME / "log.txt").open("a", encoding="utf-8") as log:
         log.write(json.dumps([command, *arguments]) + "\n")
+
+    broken = HOME / "broken.txt"
+    if broken.is_file() and re.search(broken.read_text(), json.dumps([command, *arguments])):
+        print("the daemon does not answer", file=sys.stderr)
+        return 1
 
     if command == "run":
         start(arguments)

@@ -5,20 +5,18 @@ Contract
 - ``SuiteRun``: a frozen, slotted dataclass with all a run needs: ``benchmark_folder``, ``docker``,
   ``evaluation``, ``provider_settings``, ``record`` (a ``RunRecord``), ``folder``,
   ``keeps_images`` and ``report``, which gets a line of progress.
-- ``async run_suite(run) -> tuple[TaskResult, ...]``. A task with a result is not run again, so a
-  stopped run goes on where it was. It stops before a task that could pass the cost limit of the
-  suite: what was spent plus the cap of one task.
-- ``async check_suite(run) -> bool``: grades each task's reference patch, which must pass, and an
-  empty one, which must fail. No model is called.
+- ``async run_suite(run) -> tuple[TaskResult, ...]``. A stopped run goes on where it was: a task
+  with a result is left alone, and one that was solved but not graded is only graded, which is
+  free. An attempt that was stopped is kept aside and made again. No task starts that could pass
+  the cost limit of the suite: what every attempt cost, plus the cap of one task.
 
 Errors: ``ConfigurationError`` when the folder holds a run of another version, or the settings
-have no cost cap for a task. An error that says nothing about the harness, such as no connection,
-propagates; the task then has no result.
+have no cost cap for a task. An error that says nothing about the harness, such as no connection
+or no score, propagates; the task then has no result.
 
 This module does NOT decide how a task is solved or graded.
 """
 
-import shutil
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -26,15 +24,18 @@ from pathlib import Path
 
 from base_harness.errors import ConfigurationError
 from base_harness.providers import ProviderSettings
-from harness_evals.benchmark_tasks import BenchmarkTask, load_task
+from harness_evals.benchmark_tasks import BenchmarkTask, load_task, short_name
 from harness_evals.docker import Docker
 from harness_evals.evaluation_settings import EvaluationSettings
 from harness_evals.grading import grade
 from harness_evals.run_records import (
+    ATTEMPT_FILE,
     RESULT_FILE,
     RUN_FILE,
+    Attempt,
     RunRecord,
     TaskResult,
+    money_spent,
     read_record,
     results_of,
     write_record,
@@ -74,69 +75,88 @@ async def run_suite(run: SuiteRun) -> tuple[TaskResult, ...]:
     await run.docker.require_running()
 
     for task in tasks:
-        folder = run.folder / task.identifier
+        folder = run.folder / short_name(task.identifier)
 
         if (folder / RESULT_FILE).is_file():
             continue
 
-        spent = sum(result.estimated_cost for result in results_of(run.folder))
+        # ---- 1. The paid part, unless it is done ----
+        attempt = _finished_attempt(folder)
 
-        if spent + task_limit > run.evaluation.suite_cost_limit:
-            run.report(f"Stopped: ${spent:.2f} spent, and one more task could pass the limit.")
-            break
+        if attempt is None:
+            spent = money_spent(run.folder)
 
-        # What a stopped attempt left is of no use, and its chat must not go on.
-        if folder.exists():
-            shutil.rmtree(folder)
+            if spent + task_limit > run.evaluation.suite_cost_limit:
+                run.report(f"Stopped: ${spent:.2f} spent, and one more task could pass the limit.")
+                break
 
-        folder.mkdir()
-        run.report(f"{task.identifier}: working")
-        result = await _run_task(run, task, folder)
-        write_record(folder / RESULT_FILE, result)
+            run.report(f"{folder.name}: working")
+            await run.docker.pull(task.image)
+            attempt = await solve(
+                task,
+                docker=run.docker,
+                provider_settings=run.provider_settings,
+                settings=run.record.settings,
+                minutes=run.evaluation.solve_minutes,
+                folder=_emptied(folder),
+            )
 
+        # ---- 2. The free part ----
+        result = await _grade_attempt(run, task, attempt, folder)
         outcome = "passed" if result.passed else "failed"
-        run.report(f"  {outcome}, {result.ending}, ${result.estimated_cost:.3f}")
+        run.report(f"{folder.name}: {outcome}, {attempt.ending}, ${attempt.estimated_cost:.3f}")
 
     return results_of(run.folder)
 
 
-async def _run_task(run: SuiteRun, task: BenchmarkTask, folder: Path) -> TaskResult:
-    """Solve and grade one task."""
+def _finished_attempt(folder: Path) -> Attempt | None:
+    """Return the attempt in ``folder``, unless there is none or it was stopped."""
+    path = folder / ATTEMPT_FILE
+
+    if not path.is_file():
+        return None
+
+    attempt = read_record(path, Attempt)
+
+    return None if attempt.ending == "stopped" else attempt
+
+
+def _emptied(folder: Path) -> Path:
+    """Return ``folder``, new and empty; what a stopped attempt left there is moved aside."""
+    if folder.exists():
+        number = len(list(folder.parent.glob(f"{folder.name}-stopped-*"))) + 1
+        folder.rename(folder.with_name(f"{folder.name}-stopped-{number}"))
+
+    folder.mkdir()
+
+    return folder
+
+
+async def _grade_attempt(
+    run: SuiteRun, task: BenchmarkTask, attempt: Attempt, folder: Path
+) -> TaskResult:
+    """Grade an attempt and write its result."""
     await run.docker.pull(task.image)
     started_at = time.monotonic()
-
-    solution = await solve(
-        task,
-        docker=run.docker,
-        provider_settings=run.provider_settings,
-        settings=run.record.settings,
-        minutes=run.evaluation.solve_minutes,
-        folder=folder,
-    )
-    solved_at = time.monotonic()
-
     passed = await grade(
         task,
-        solution.patch,
+        (folder / "model.patch").read_bytes(),
         docker=run.docker,
         minutes=run.evaluation.grade_minutes,
         folder=folder,
     )
+    result = TaskResult(
+        identifier=task.identifier,
+        passed=passed,
+        grade_seconds=time.monotonic() - started_at,
+        attempt=attempt,
+    )
+    write_record(folder / RESULT_FILE, result)
 
     if not run.keeps_images:
         await run.docker.remove_image(task.image)
 
-    return TaskResult(
-        identifier=task.identifier,
-        passed=passed,
-        ending=solution.ending,
-        error=solution.error,
-        estimated_cost=solution.estimated_cost,
-        model_calls=solution.model_calls,
-        context_tokens=solution.context_tokens,
-        solve_seconds=solved_at - started_at,
-        grade_seconds=time.monotonic() - solved_at,
-    )
+    return result
 
 
 def _open_run_folder(run: SuiteRun) -> None:
@@ -151,31 +171,3 @@ def _open_run_folder(run: SuiteRun) -> None:
         )
 
     write_record(path, run.record)
-
-
-# ---- The benchmark itself ----
-
-
-async def check_suite(run: SuiteRun) -> bool:
-    """Return whether every reference patch passes and every empty one fails."""
-    tasks = run.tasks()
-    await run.docker.require_running()
-    is_sound = True
-
-    for task in tasks:
-        folder = run.folder / task.identifier
-        folder.mkdir(parents=True, exist_ok=True)
-        reference = (task.folder / "solution" / "gold_patch.diff").read_bytes()
-        minutes = run.evaluation.grade_minutes
-
-        await run.docker.pull(task.image)
-        accepted = await grade(task, reference, docker=run.docker, minutes=minutes, folder=folder)
-        empty = await grade(task, b"", docker=run.docker, minutes=minutes, folder=folder)
-
-        if not run.keeps_images:
-            await run.docker.remove_image(task.image)
-
-        is_sound = is_sound and accepted and not empty
-        run.report(f"{task.identifier}: reference {accepted}, empty {empty}")
-
-    return is_sound

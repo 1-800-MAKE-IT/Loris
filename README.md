@@ -4,14 +4,31 @@ A lean terminal coding agent with the core features of Claude Code. It is a fork
 [`base_harness`](https://github.com/1-800-MAKE-IT/base_harness), and the base that later research
 harnesses are compared with.
 
-**Status: being built.** [`docs/coding-harness-plan.md`](docs/coding-harness-plan.md) is the
-specification and lists the build order.
+**Status:** built and tested offline. It has not called a real model yet, and the benchmark has not run on a
+real Docker yet. [The plan](docs/coding-harness-plan.md) lists the build order and what is next.
+
+## Use it
+
+It needs [uv](https://docs.astral.sh/uv/) and git (on Windows, Git for Windows, whose bash it uses).
 
 ```
-src/base_harness/     the library: agents, tools, prompts, providers, budgets (src/README.md)
-coding/               the coding harness
-docs/                 the plan, the library's design and its contracts
-tests/, coding/tests/ offline tests: they never reach a real provider
+uv sync --locked
+copy .env.example .env      # then fill in your provider's key; git ignores .env
+
+cd <your project>
+uv run --project <this folder> --env-file <this folder>/.env python -m coding_harness chat --provider anthropic
+```
+
+[`coding/README.md`](coding/README.md) explains the chat, its commands, approvals and settings.
+
+## What is where
+
+```
+src/base_harness/      the library: agents, tools, prompts, providers, budgets (src/README.md)
+coding/                the coding harness (coding/README.md)
+evals/                 the benchmark: SWE-bench Pro V2 (evals/README.md)
+docs/                  the plan, the library's design and its contracts
+tests/, */tests/       offline tests: they never reach a real provider
 ```
 
 ## Work on it
@@ -24,5 +41,4 @@ uv run python -m pytest
 git config core.hooksPath .githooks     # once per clone: prompt-version hooks
 ```
 
-Read [`CLAUDE.md`](CLAUDE.md) before changing anything. Keys live in a git-ignored `.env`;
-`.env.example` lists the variable names.
+Read [`CLAUDE.md`](CLAUDE.md) before changing anything.

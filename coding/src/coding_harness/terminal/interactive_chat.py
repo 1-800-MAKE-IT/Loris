@@ -51,12 +51,13 @@ async def chat_in_terminal(
 
     current: ChatRecord | None = None
     target: ChatRecord | None = None
+    draft = ""
 
     while True:
         try:
             async with harness.open_chat(target, approval_mode=approval_mode) as session:
                 terminal_chat = _TerminalChat(session, harness, screen, user_input)
-                next_chat = await terminal_chat.run()
+                next_chat = await terminal_chat.run(draft)
                 current, approval_mode = session.record, session.approval_mode
         except HarnessError as error:
             # The chat did not open, for example because another terminal has it.
@@ -64,13 +65,13 @@ async def chat_in_terminal(
                 raise
 
             screen.show_error(error)
-            target = current
+            target, draft = current, ""
             continue
 
         if isinstance(next_chat, Leave):
             return
 
-        target = next_chat.record
+        target, draft = next_chat.record, next_chat.draft
 
 
 async def _point_to_unfinished_chat(harness: CodingHarness, screen: Screen) -> None:
@@ -97,7 +98,7 @@ class _TerminalChat:
         self._user_input = user_input
         self._commands = SlashCommands(session, harness=harness, screen=screen)
 
-    async def run(self) -> NextChat:
+    async def run(self, draft: str) -> NextChat:
         """Take messages until the user goes to another chat or leaves."""
         if turns := await self._session.turns():
             self._screen.show_turn(turns[-1])
@@ -108,18 +109,18 @@ class _TerminalChat:
             await self._show_waiting_note()
 
             try:
-                text = await self._user_input.read_message()
+                text = await self._user_input.read_message(draft)
             except EOFError:
                 return Leave()
             except KeyboardInterrupt:
                 if wants_to_leave:
                     return Leave()
 
-                wants_to_leave = True
+                wants_to_leave, draft = True, ""
                 self._screen.show_note("Ctrl+C again leaves.")
                 continue
 
-            wants_to_leave = False
+            wants_to_leave, draft = False, ""
 
             try:
                 if is_command(text):

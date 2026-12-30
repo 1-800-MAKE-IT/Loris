@@ -41,6 +41,7 @@ from base_harness.tools import ToolBindingSettings, ToolRegistry
 from base_harness.types import PromptName, new_thread_id
 from coding_harness.tools import reading_tool_definitions
 from coding_harness.workspace import LocalWorkspace, RestrictedWorkspace
+from harness_evals.benchmark_tasks import short_name
 from harness_evals.evaluation_settings import EvaluationSettings
 from harness_evals.run_records import RUN_FILE, RunRecord, read_record, results_of, write_record
 
@@ -97,7 +98,7 @@ async def diagnose_run(
         model_client = ModelClient(provider, events)
 
         for result in results_of(run_folder):
-            folder = run_folder / result.identifier
+            folder = run_folder / short_name(result.identifier)
 
             if result.passed or (folder / DIAGNOSIS_FILE).is_file():
                 continue

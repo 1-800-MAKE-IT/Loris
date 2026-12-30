@@ -1,3 +1,3 @@
 #!/bin/sh
 # Through Python: Windows Application Control blocks newly built command files.
-exec uv run --no-sync python -m base_harness.prompts.versioning_cli check src/base_harness/prompt_templates coding/src/coding_harness/prompt_templates
+exec uv run --no-sync python -m base_harness.prompts.versioning_cli check src/base_harness/prompt_templates coding/src/coding_harness/prompt_templates evals/src/harness_evals/prompt_templates

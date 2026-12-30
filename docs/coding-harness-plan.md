@@ -55,7 +55,7 @@ New repository `base-coding-harness`, made from `base_harness` `main`, which sta
 
 | Part | Change |
 |---|---|
-| `src/base_harness/` | Kept. Two small additions (below) |
+| `src/base_harness/` | Kept. Two small additions (below), and `docs/contracts/` says so |
 | `graphs/` (the sales example) | Removed. Its provider files move to `coding/`, and the tests that need a sample application use the coding harness |
 | `coding/src/coding_harness/` | **New.** The coding harness |
 | `evals/src/harness_evals/` | Rewritten as the benchmark wrapper |
@@ -181,8 +181,8 @@ One file, `~/.coding-harness/chats.sqlite`, holds LangGraph's checkpoints and it
 class ChatSession:
     async def send(self, text: str) -> AsyncIterator[ChatUpdate]          # a new turn
     async def continue_turn(self) -> AsyncIterator[ChatUpdate]            # a turn that was cut off
-    async def answer(self, decisions: Mapping[ToolCallIdentifier, ApprovalDecision]) -> AsyncIterator[ChatUpdate]
-    async def compact(self) -> CompactionResult
+    async def answer(self, decisions, *, allowed_commands=()) -> AsyncIterator[ChatUpdate]
+    async def compact(self) -> Compacted
     async def branch(self, turn_number: int) -> ChatRecord
     async def turns(self) -> tuple[Turn, ...]                             # history, for browsing
     async def status(self) -> ChatStatus                                  # READY, CUT_OFF or AWAITING_APPROVAL
@@ -345,12 +345,16 @@ harness-evals report   --label NAME [--against NAME]                      # comp
 **`run`**, for each task, one at a time:
 1. Pull the image and start a container with **no network**. The harness and the key stay outside.
 2. Give a new chat the task text, in mode `auto`, web search off, 50 minutes and $0.25 at most.
-3. Save the patch: `git add -A`, then `git diff --cached --binary` against the commit noted at the start, so new files
-   and the agent's own commits count. Then remove the container. The repository is at `/app` or `/testbed`.
+3. Save the patch: the difference between a snapshot of all files taken at the start and one taken now, each made with
+   an index of its own. So new files and the agent's own commits count, and files the image already had do not.
+   Write `attempt.json`. The paid part ends here. The repository is at `/app` or `/testbed`.
 4. Grade in a **fresh** container, with network as the benchmark specifies: apply the patch, run the task's own `tests/test.sh`, read the score.
-5. Write `result.json`, the full conversation, the patch and what the grader and the tests printed. Remove the image.
+   The tests run even if the patch applied only partly, as in the official protocol.
+5. Write `result.json`. Remove the image. The conversation, the patch and all output are kept.
 
-It stops before a task that could pass the $5 suite cap, and a stopped run continues where it left off.
+It stops before a task that could pass the $5 suite cap, counting every attempt. A stopped run continues where it left
+off: a solved task is only graded, which is free, and a stopped attempt is kept aside and made again. A fault that is not
+the harness's (no connection, no credit, no Docker, no score) stops the suite and never becomes a score.
 
 **`diagnose`** gives each failed run its own `ReactAgent` with `read_file` and `search_files` over that
 run's folder. It stops at $0.10 a failure, and refuses a scored run until the harness is frozen. It returns:
@@ -437,3 +441,5 @@ One commit or more per row, each green and pushed. An adversarial reviewer check
 
 - Docker Desktop and WSL, before row 12's practice task.
 - An OK for each paid step.
+
+A clean clone of the benchmark is ready beside this repository, in `swe-bench-pro`; the 17 chosen tasks match their checksums.

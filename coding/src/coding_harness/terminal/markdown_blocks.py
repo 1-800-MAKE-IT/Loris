@@ -1,8 +1,11 @@
-"""Cuts a reply that is still being written into finished Markdown blocks.
+"""Markdown for the terminal: the finished blocks of a growing reply, and how they are shown.
 
 Contract
 --------
-``MarkdownBlocks``:
+``terminal_markdown(text) -> rich.markdown.Markdown``: ``text``, ready to print. ``<tags>`` are
+shown as they are, where Rich alone would leave them out, and links show their address.
+
+``MarkdownBlocks`` cuts a reply that is still being written:
 - ``add(piece) -> str``: takes the next piece and returns the text that is now finished, or an
   empty text. Finished text ends before a line that starts a new block: one that follows an empty
   line, is not indented and is not inside a code fence. So a list item keeps its indented
@@ -12,10 +15,26 @@ Contract
 All text comes back once and in order. A block is shown when it can no longer change, so nothing
 on the screen is ever drawn twice.
 
-This module does NOT render Markdown (``screen.py`` does).
+This module does NOT print anything (``screen.py`` does).
 """
 
-_FENCES = ("```", "~~~")
+from typing import Final
+
+from markdown_it import MarkdownIt
+from rich.markdown import Markdown
+
+_FENCES: Final = ("```", "~~~")
+
+# The parser that Rich uses itself, except that HTML is plain text.
+_PARSER: Final = MarkdownIt(options_update={"html": False}).enable(["strikethrough", "table"])
+
+
+def terminal_markdown(text: str) -> Markdown:
+    """Return ``text`` as Markdown to print."""
+    markdown = Markdown(text, hyperlinks=False)
+    markdown.parsed = _PARSER.parse(text)
+
+    return markdown
 
 
 class MarkdownBlocks:

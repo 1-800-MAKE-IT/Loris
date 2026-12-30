@@ -49,9 +49,9 @@ async def test_a_turn_is_shown_with_its_approvals(chat: Chat, project: Path) -> 
         multi_tool_use_reply(calls),
         bash("echo one > a.txt"),
         tool_use_reply("edit_file", edit),
-        text_reply("**Done.** \x1b[2J\n\nAll of it."),
+        text_reply("**Done.** \x1b[2J <your-token>\n\n<b>All</b> of it."),
     ]
-    typed = [f"line one{ALT_ENTER}line two", "a", "maybe", "y", "n not now"]
+    typed = [f"line one{ALT_ENTER}line two", "a", "yes and also the docs", "y", "n not now"]
 
     with FakeModelServer(ScriptedPolicy(replies)) as server:
         shown = await chat(server, ENTER.join(typed) + ENTER + LEAVE)
@@ -65,7 +65,7 @@ async def test_a_turn_is_shown_with_its_approvals(chat: Chat, project: Path) -> 
     assert "edit_file changes a file\n  path: a.txt\n  -one\n  +two" in shown
     assert "not now" in str(server.journal.requests[3].messages[-1])
     assert (project / "a.txt").read_text(encoding="utf-8") == "one\n"
-    assert "\nDone. \\x1b[2J" in shown
+    assert "\nDone. \\x1b[2J <your-token>\n\n<b>All</b> of it." in shown
     assert "4 model calls" in shown
 
 
@@ -121,7 +121,16 @@ async def test_an_error_leaves_the_chat_usable(chat: Chat) -> None:
 
 async def test_the_commands(chat: Chat) -> None:
     replies = [text_reply(f"Reply {number}.") for number in (1, 2, 3)]
-    typed = ["one", "two", "/history", "/branch 2", "three", "/history 2", "/history 9", "/chats"]
+    typed = [
+        "one",
+        "two",
+        "/history",
+        "/branch 2",
+        " and more",
+        "/history 2",
+        "/history 9",
+        "/chats",
+    ]
     typed += ["/chats 2", "/mode edits", "/new", "/status", "/history", "/nope", "/help", "/exit"]
 
     with FakeModelServer(ScriptedPolicy(replies)) as server:
@@ -130,7 +139,7 @@ async def test_the_commands(chat: Chat) -> None:
     assert "1  one\n2  two" in shown
     branched = str(server.journal.requests[2].messages)
     assert "Reply 1." in branched
-    assert "two" not in branched
+    assert "'two and more'" in branched  # The old message was there to be changed.
     assert "There is no message 9; there are 2." in shown
     assert shown.count("Reply 2.") == 2  # When it was written, and when its chat was reopened.
     assert "Approval mode: edits." in shown

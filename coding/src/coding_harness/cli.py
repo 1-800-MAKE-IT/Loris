@@ -42,6 +42,7 @@ from coding_harness.terminal.interactive_chat import chat_in_terminal
 from coding_harness.terminal.one_shot import run_once
 from coding_harness.terminal.screen import Screen
 from coding_harness.terminal.slash_commands import COMMANDS
+from coding_harness.terminal.tool_text import printable
 from coding_harness.terminal.user_input import UserInput
 from coding_harness.workspace import LocalWorkspace
 
@@ -87,7 +88,7 @@ def run(task: str, provider: str, settings_path: Path | None, mode: str, as_json
         ):
             result = await run_once(session, task, report=lambda line: click.echo(line, err=True))
 
-        click.echo(result.model_dump_json(indent=2) if as_json else result.reply)
+        click.echo(result.model_dump_json(indent=2) if as_json else printable(result.reply))
 
     with _readable_errors():
         asyncio.run(do_task())

@@ -8,7 +8,8 @@ Contract
   message may begin with a path such as ``/etc/hosts``.
 - ``SlashCommands(session, *, harness, screen)`` and ``async run(text) -> NextChat | None``.
 - ``NextChat``: what the terminal must do next, when it is not to stay in this chat:
-  ``OpenChat(record)``, with ``None`` for a new chat, or ``Leave()``.
+  ``OpenChat(record, draft)``, with ``None`` for a new chat, or ``Leave()``. After ``/branch``, the
+  draft is the message that the branch starts before.
 
 A wrong command or argument is explained and changes nothing. Library errors propagate.
 
@@ -30,7 +31,7 @@ COMMANDS: Final[Mapping[str, str]] = {
     "/new": "start a new chat",
     "/chats": "list the chats of this folder; /chats 2 opens the second",
     "/history": "list your messages in this chat; /history 3 shows the third and its reply",
-    "/branch": "/branch 3 starts a new chat from just before your third message",
+    "/branch": "/branch 3 goes back to your third message, to change it, in a new chat",
     "/compact": "shorten the conversation now",
     "/mode": "what needs approval: /mode ask (commands, edits), edits (commands), auto (nothing)",
     "/status": "model, context size, cost and approval mode",
@@ -41,9 +42,10 @@ COMMANDS: Final[Mapping[str, str]] = {
 
 @dataclass(frozen=True, slots=True)
 class OpenChat:
-    """Go to another chat; ``None`` is a new one."""
+    """Go to another chat; ``None`` is a new one. ``draft`` is put in its input line."""
 
     record: ChatRecord | None
+    draft: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -126,7 +128,7 @@ class SlashCommands:
         record = await self._session.branch(number)
         self._screen.show_note("Files stay as they are: a branch only goes back in the chat.")
 
-        return OpenChat(record)
+        return OpenChat(record, draft=turns[number - 1].text)
 
     async def _history(self, argument: str) -> None:
         """List the user's messages, or show one with its reply."""

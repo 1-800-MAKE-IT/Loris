@@ -5,9 +5,11 @@ Contract
 - ``Docker(program=("docker",))``: ``program`` is the command; tests give a fake one.
   - ``async run(arguments, *, stdin=b"", timeout_seconds) -> CommandResult``;
   - ``async require_running()``: ``ConfigurationError`` when Docker is missing or not started;
-  - ``async pull(image)`` and ``async remove_image(image)``;
+  - ``async pull(image)`` and ``async remove_image(image)``. Cleaning up is an attempt only: a
+    failure costs disk space, and must never cost a result;
   - ``container(task, *, has_network)``: an async context manager that yields a ``Container`` of
-    the task's image, with the processors and memory the task asks for. It is always removed.
+    the task's image, with the processors and memory the task asks for. It is always removed;
+    should even this program be killed, the container ends by itself after some hours.
 - ``Container``: ``async run(arguments, *, stdin=b"", timeout_seconds) -> CommandResult`` runs a
   program inside, ``async copy_in(folder, target)`` copies a folder's content into it.
 - ``CommandResult``: ``{exit_code, output, errors}``, the last two as bytes.
@@ -19,6 +21,7 @@ This module does NOT know what runs in a container.
 """
 
 import asyncio
+import contextlib
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -30,6 +33,7 @@ from harness_evals.benchmark_tasks import BenchmarkTask
 
 _PULL_SECONDS: Final = 3_600
 _QUICK_SECONDS: Final = 120
+_LIFETIME: Final = "4h"
 
 # No program waits for a person, and git accepts a folder that another user owns.
 _VARIABLES: Final = {
@@ -112,7 +116,12 @@ class Docker:
 
     async def remove_image(self, image: str) -> None:
         """Free the disk space of ``image``."""
-        await self._run_checked(["image", "rm", image], timeout_seconds=_QUICK_SECONDS)
+        await self._clean_up(["image", "rm", image])
+
+    async def _clean_up(self, arguments: Sequence[str]) -> None:
+        """Run a command whose failure does not matter."""
+        with contextlib.suppress(DockerError, OSError):
+            await self.run(arguments, timeout_seconds=_QUICK_SECONDS)
 
     # ---- Containers ----
 
@@ -126,11 +135,11 @@ class Docker:
         ]
         identifier = await self._run_checked(
             [
-                *("run", "--detach", "--init"),
+                *("run", "--detach", "--init", "--rm"),
                 *("--network", "bridge" if has_network else "none"),
                 *("--cpus", str(task.processors), "--memory", f"{task.memory_megabytes}m"),
                 *variables,
-                *("--entrypoint", "sleep", task.image, "infinity"),
+                *("--entrypoint", "sleep", task.image, _LIFETIME),
             ],
             timeout_seconds=_QUICK_SECONDS,
         )
@@ -138,9 +147,7 @@ class Docker:
         try:
             yield Container(self, identifier)
         finally:
-            await self._run_checked(
-                ["rm", "--force", "--volumes", identifier], timeout_seconds=_QUICK_SECONDS
-            )
+            await self._clean_up(["rm", "--force", "--volumes", identifier])
 
 
 @dataclass(frozen=True, slots=True)

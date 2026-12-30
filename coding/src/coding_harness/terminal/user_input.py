@@ -4,12 +4,13 @@ Contract
 --------
 ``UserInput(*, history_file, command_names, input=None, output=None)``. The last two replace the
 real keyboard and screen in tests.
-- ``async read_message() -> str``: one message, without the space around it. Enter sends it,
-  Alt+Enter adds a line, and several pasted lines are one message. The arrow keys bring back
-  earlier messages, which ``history_file`` keeps. Tab completes a command.
+- ``async read_message(draft="") -> str``: one message, without the space around it, starting from
+  ``draft``. Enter sends it, Alt+Enter adds a line, and several pasted lines are one message. The
+  arrow keys bring back earlier messages, which ``history_file`` keeps. Tab completes a command.
 - ``async read_decision(*, can_allow_always) -> Decision``: asks until the answer is one of ``y``;
   ``a``, for this call and every later one like it, only when ``can_allow_always``; or ``n``,
-  which may be followed by a reason for the model: ``n use make instead``.
+  which may be followed by a reason for the model: ``n use make instead``. An approval must be the
+  whole line, so a message typed while the model worked cannot become one.
 - ``Decision``: a frozen, slotted dataclass ``{is_approved, is_always, feedback}``.
 
 Errors: Ctrl+C raises ``KeyboardInterrupt`` and Ctrl+D ``EOFError``, from both.
@@ -62,9 +63,9 @@ class UserInput:
         )
         self._decisions: PromptSession[str] = PromptSession(input=input, output=output)
 
-    async def read_message(self) -> str:
+    async def read_message(self, draft: str = "") -> str:
         """Return the next message."""
-        return (await self._messages.prompt_async(_MESSAGE_PROMPT)).strip()
+        return (await self._messages.prompt_async(_MESSAGE_PROMPT, default=draft)).strip()
 
     async def read_decision(self, *, can_allow_always: bool) -> Decision:
         """Return the user's answer about a call."""
@@ -73,15 +74,16 @@ class UserInput:
 
         while True:
             answer = (await self._decisions.prompt_async(prompt)).strip()
-            letter, _, reason = answer.partition(" ")
+            first_word, _, reason = answer.partition(" ")
 
-            match letter.lower():
-                case "y" | "yes":
-                    return Decision(is_approved=True)
-                case "a" | "always" if can_allow_always:
-                    return Decision(is_approved=True, is_always=True)
-                case "n" | "no":
-                    return Decision(is_approved=False, feedback=reason.strip())
+            if answer.lower() in ("y", "yes"):
+                return Decision(is_approved=True)
+
+            if answer.lower() in ("a", "always") and can_allow_always:
+                return Decision(is_approved=True, is_always=True)
+
+            if first_word.lower() in ("n", "no"):
+                return Decision(is_approved=False, feedback=reason.strip())
 
 
 def _line_break_on_alt_enter() -> KeyBindings:

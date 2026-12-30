@@ -2,25 +2,26 @@
 
 Contract
 --------
-``async solve(task, *, docker, provider_settings, settings, minutes, folder) -> Solution``. A new
+``async solve(task, *, docker, provider_settings, settings, minutes, folder) -> Attempt``. A new
 chat gets the task's text, in mode ``auto``. The agent sees only the container: not the tests, not
 the reference solution, not the internet.
 
-``Solution``: ``{patch, ending, error, estimated_cost, model_calls, context_tokens}``. ``patch`` is
-all that differs from the start, new files and the agent's own commits included. Also written to
-``folder``: the instruction, the conversation, the patch and the stored chat.
+It writes to ``folder``: the instruction, the stored chat, the conversation, ``model.patch`` with
+all that was changed, and last ``attempt.json``. Whatever stops the work, the conversation and
+``attempt.json`` are written, because they were paid for.
 
 A time limit, a cap of the budget, or a reply that no program can use ends the work, and what was
-changed until then counts, as in the benchmark's own rules. Every other error, such as no
-connection or no credit, says nothing about the harness: it propagates, and there is no result.
+changed until then counts, as in the benchmark's own rules. Every other error, and Ctrl+C, says
+nothing about the harness: the attempt is recorded as ``stopped``, and the error propagates.
 
 This module does NOT grade (``grading.py`` does, in another container).
 """
 
 import asyncio
-from dataclasses import dataclass
+import time
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Final, Literal
 
 from base_harness.errors import (
     ModelBudgetExceededError,
@@ -30,28 +31,15 @@ from base_harness.errors import (
 )
 from base_harness.providers import ProviderSettings
 from coding_harness.application import CodingSettings, open_coding_harness
+from coding_harness.chats import ChatSession
 from coding_harness.terminal.one_shot import run_once
+from coding_harness.workspace import Workspace
 from harness_evals.benchmark_tasks import BenchmarkTask
 from harness_evals.container_workspace import open_repository
-from harness_evals.docker import Container, Docker, DockerError
-from harness_evals.run_records import conversation_text
-
-_GIT_SECONDS: Final = 300
-_SAVE_PATCH: Final = (
-    'cd "$1" && rm -f .git/index.lock && git add -A && git diff --cached --binary --no-color "$2"'
-)
-
-
-@dataclass(frozen=True, slots=True)
-class Solution:
-    """What the agent changed, and what it took."""
-
-    patch: bytes
-    ending: Literal["finished", "time_limit", "budget", "model_error"]
-    error: str | None
-    estimated_cost: float
-    model_calls: int
-    context_tokens: int
+from harness_evals.conversation_text import conversation_text
+from harness_evals.docker import Docker, DockerError
+from harness_evals.repository_changes import patch_between, snapshot
+from harness_evals.run_records import ATTEMPT_FILE, Attempt, Ending, write_record
 
 
 async def solve(
@@ -62,82 +50,100 @@ async def solve(
     settings: CodingSettings,
     minutes: float,
     folder: Path,
-) -> Solution:
+) -> Attempt:
     """Let the harness work on ``task``."""
     (folder / "instruction.md").write_text(task.instruction, encoding="utf-8", newline="\n")
-    ending: Literal["finished", "time_limit", "budget", "model_error"] = "finished"
-    error_text: str | None = None
 
     async with docker.container(task, has_network=False) as container:
         workspace = await open_repository(container)
-        start = (await _git(container, "rev-parse", workspace.root, "HEAD")).decode().strip()
+        start = await snapshot(container, workspace.root)
 
-        async with (
-            open_coding_harness(
-                settings,
-                provider_settings,
-                workspace=workspace,
-                data_folder=folder / "home",
-                skill_folders=[],
-            ) as harness,
-            harness.open_chat(None, approval_mode="auto") as session,
-        ):
-            # ---- 1. Work, within the limits ----
+        if start is None:
+            raise DockerError(f"git cannot read the repository of {task.identifier}.")
+
+        async with _opened_chat(settings, provider_settings, workspace, folder) as session:
+            started_at = time.monotonic()
+            ending: Ending = "stopped"
+            error: str | None = None
+
             try:
-                async with asyncio.timeout(minutes * 60):
-                    await run_once(session, task.instruction, report=lambda _: None)
-            except TimeoutError:
-                ending = "time_limit"
-            except ModelBudgetExceededError as error:
-                ending, error_text = "budget", error.message
-            except (
-                ModelContextWindowExceededError,
-                ModelRefusalError,
-                ModelResponseInvalidError,
-            ) as error:
-                ending, error_text = "model_error", error.message
+                ending, error = await _work(session, task.instruction, minutes)
+                patch = await patch_between(container, workspace.root, start)
 
-            # ---- 2. What was said, and what it cost ----
-            status = await session.status()
-            turns = await session.turns()
+                if patch is None:
+                    error = "The agent left a repository that git cannot read."
 
-        (folder / "conversation.txt").write_text(conversation_text(turns), encoding="utf-8")
+                (folder / "model.patch").write_bytes(patch or b"")
+            except BaseException:
+                ending = "stopped"
+                raise
+            finally:
+                attempt = await _recorded_attempt(
+                    session, ending, error, time.monotonic() - started_at, folder
+                )
 
-        # ---- 3. What was changed ----
-        patch = await _saved_patch(container, workspace.root, start)
-        (folder / "model.patch").write_bytes(patch)
+    return attempt
 
+
+@asynccontextmanager
+async def _opened_chat(
+    settings: CodingSettings,
+    provider_settings: ProviderSettings,
+    workspace: Workspace,
+    folder: Path,
+) -> AsyncIterator[ChatSession]:
+    """Open a new chat over the container's repository."""
+    async with (
+        open_coding_harness(
+            settings,
+            provider_settings,
+            workspace=workspace,
+            data_folder=folder / "home",
+            skill_folders=[],
+        ) as harness,
+        harness.open_chat(None, approval_mode="auto") as session,
+    ):
+        yield session
+
+
+async def _work(
+    session: ChatSession, instruction: str, minutes: float
+) -> tuple[Ending, str | None]:
+    """Give the agent the task, and return how it ended."""
+    try:
+        async with asyncio.timeout(minutes * 60):
+            await run_once(session, instruction, report=lambda _: None)
+    except TimeoutError:
+        return "time_limit", None
+    except ModelBudgetExceededError as error:
+        return "budget", error.message
+    except (
+        ModelContextWindowExceededError,
+        ModelRefusalError,
+        ModelResponseInvalidError,
+    ) as error:
+        return "model_error", error.message
+
+    return "finished", None
+
+
+async def _recorded_attempt(
+    session: ChatSession, ending: Ending, error: str | None, seconds: float, folder: Path
+) -> Attempt:
+    """Write the conversation and what the attempt took."""
+    status = await session.status()
+    turns = await session.turns()
     replies = [entry for turn in turns for entry in turn.entries if entry["origin"] == "model"]
-
-    return Solution(
-        patch=patch,
+    attempt = Attempt(
         ending=ending,
-        error=error_text,
+        error=error,
         estimated_cost=status.estimated_cost,
         model_calls=len(replies),
         context_tokens=status.context_tokens,
+        solve_seconds=seconds,
     )
 
+    (folder / "conversation.txt").write_text(conversation_text(turns), encoding="utf-8")
+    write_record(folder / ATTEMPT_FILE, attempt)
 
-async def _git(container: Container, command: str, root: str, *arguments: str) -> bytes:
-    """Run git in the repository and return what it printed."""
-    result = await container.run(
-        ["git", "-C", root, command, *arguments], timeout_seconds=_GIT_SECONDS
-    )
-
-    if result.exit_code != 0:
-        raise DockerError(f"git {command} failed: {result.errors.decode('utf-8', 'replace')}")
-
-    return result.output
-
-
-async def _saved_patch(container: Container, root: str, start: str) -> bytes:
-    """Return the difference between the commit ``start`` and the files as they are now."""
-    result = await container.run(
-        ["bash", "-c", _SAVE_PATCH, "save", root, start], timeout_seconds=_GIT_SECONDS
-    )
-
-    if result.exit_code != 0:
-        raise DockerError(f"The patch was not saved: {result.errors.decode('utf-8', 'replace')}")
-
-    return result.output
+    return attempt

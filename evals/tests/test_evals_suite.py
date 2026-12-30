@@ -2,46 +2,38 @@
 
 Contract under test (``suite_run.py``, ``solving.py``, ``grading.py``, ``diagnosis.py``,
 ``report.py``):
-- the patch holds new, binary and committed changes, and is graded in a new container;
+- the patch is the agent's new, binary and committed changes only, and is graded in a new container;
 - a finished task is not run again; a task that reached a limit is graded too;
-- no task starts that could pass the suite's cost limit, and an outage leaves no result;
+- no task starts that could pass the suite's cost limit;
 - the reference patch passes and an empty one fails, without a model;
 - each failure is explained once, and never one of a scored suite before the harness is final.
 """
 
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Any
 
 import pytest
 
-from base_harness.errors import ConfigurationError, ModelAuthenticationError
+from base_harness.errors import ConfigurationError
 from base_harness.testing import (
     FakeModelServer,
     ScriptedPolicy,
-    SimulatedError,
-    SimulatedResponse,
-    WireSurface,
-    authentication_failed,
     emit_output_reply,
     text_reply,
     tool_use_reply,
 )
-from coding_harness.application import load_configuration
+from harness_evals.benchmark_check import check_suite
 from harness_evals.diagnosis import diagnose_run
-from harness_evals.docker import Docker
 from harness_evals.evaluation_settings import (
-    BENCHMARK_CODING_SETTINGS,
     load_evaluation_settings,
 )
 from harness_evals.report import report_text
-from harness_evals.run_records import RunRecord, results_of
-from harness_evals.suite_run import SuiteRun, check_suite, run_suite
+from harness_evals.run_records import results_of
+from harness_evals.suite_run import SuiteRun, run_suite
 
-FIX = (
-    "echo fixed > answer.txt; git config user.email x; git config user.name x; "
-    "git commit -qam fix; printf '\\0\\377\\n' > new.bin"
-)
+type RunMaker = Callable[..., SuiteRun]
+
+
 DIAGNOSIS = {
     "root_cause": "It stopped before it changed anything.",
     "category": "incomplete_change",
@@ -49,41 +41,6 @@ DIAGNOSIS = {
     "evidence": ["2. model: Nothing to do."],
     "general_fix": None,
 }
-
-type RunMaker = Callable[..., SuiteRun]
-
-
-@pytest.fixture
-def make_run(tmp_path: Path, benchmark: Path, docker: Docker) -> RunMaker:
-    def make(server: FakeModelServer, label: str = "first", **changes: Any) -> SuiteRun:
-        provider_settings, settings = load_configuration("anthropic", BENCHMARK_CODING_SETTINGS)
-        address = server.base_url_for(WireSurface.ANTHROPIC)
-        suites = {"development": ("one", "two")}
-        budget = settings.turn_budget.model_copy(update=changes.pop("caps", {}))
-        return SuiteRun(
-            benchmark_folder=benchmark,
-            docker=docker,
-            evaluation=load_evaluation_settings().model_copy(update={"suites": suites, **changes}),
-            provider_settings=provider_settings.model_copy(update={"base_url": address}),
-            record=RunRecord(
-                label=label,
-                suite="development",
-                harness_commit="a" * 40,
-                provider="anthropic",
-                settings=settings.model_copy(update={"turn_budget": budget}),
-            ),
-            folder=tmp_path / "runs" / label,
-            keeps_images=False,
-            report=lambda _: None,
-        )
-
-    return make
-
-
-def server_with(
-    *replies: SimulatedResponse | SimulatedError,
-) -> FakeModelServer:
-    return FakeModelServer(ScriptedPolicy(list(replies)))
 
 
 async def diagnose(run: SuiteRun, *, scored: Sequence[str] = ()) -> None:
@@ -98,12 +55,16 @@ async def diagnose(run: SuiteRun, *, scored: Sequence[str] = ()) -> None:
 
 
 async def test_a_suite_from_start_to_report(
-    make_run: RunMaker, docker_log: Callable[[], list[list[str]]]
+    make_run: RunMaker, fix: str, docker_log: Callable[[], list[list[str]]]
 ) -> None:
-    fix = tool_use_reply("bash", {"command": FIX})
-    replies = [fix, text_reply("Done."), text_reply("Nothing to do."), emit_output_reply(DIAGNOSIS)]
+    replies = [
+        tool_use_reply("bash", {"command": fix}),
+        text_reply("Done."),
+        text_reply("Nothing to do."),
+        emit_output_reply(DIAGNOSIS),
+    ]
 
-    with server_with(*replies) as server:
+    with FakeModelServer(ScriptedPolicy(replies)) as server:
         run = make_run(server)
         await run_suite(run)
         first, second = await run_suite(run)  # Nothing is left to do.
@@ -111,8 +72,12 @@ async def test_a_suite_from_start_to_report(
         await diagnose(run)
 
     server.journal.assert_no_failures()
-    assert (first.passed, first.ending, first.model_calls) == (True, "finished", 2)
-    assert (second.passed, second.ending, second.model_calls) == (False, "finished", 1)
+    assert (first.passed, first.attempt.ending, first.attempt.model_calls) == (True, "finished", 2)
+    assert (second.passed, second.attempt.ending, second.attempt.model_calls) == (
+        False,
+        "finished",
+        1,
+    )
     assert len(server.journal.requests) == 4
 
     networks = [entry[entry.index("--network") + 1] for entry in docker_log() if entry[0] == "run"]
@@ -130,27 +95,40 @@ async def test_a_suite_from_start_to_report(
 
 async def test_a_task_that_reaches_its_cap_is_graded_and_costs_stop_a_suite(
     make_run: RunMaker,
+    fix: str,
 ) -> None:
-    with server_with(tool_use_reply("bash", {"command": FIX}), text_reply("unused")) as server:
+    with FakeModelServer(
+        ScriptedPolicy([tool_use_reply("bash", {"command": fix}), text_reply("unused")])
+    ) as server:
         run = make_run(server, caps={"max_model_calls": 1}, suite_cost_limit=0.25)
         [result] = await run_suite(run)
 
-    assert (result.passed, result.ending) == (True, "budget")
+    assert (result.passed, result.attempt.ending) == (True, "budget")
     assert len(server.journal.requests) == 1
     assert [item.identifier for item in results_of(run.folder)] == ["one"]
 
 
-async def test_an_outage_leaves_no_result(make_run: RunMaker) -> None:
-    with server_with(authentication_failed()) as server:
-        run = make_run(server)
-        with pytest.raises(ModelAuthenticationError):
-            await run_suite(run)
+async def test_the_patch_is_only_what_the_agent_changed(
+    make_run: RunMaker, fix: str, docker_home: Path
+) -> None:
+    repository = docker_home / "images" / "registry_image_tag" / "app"
+    (repository / "of the image.txt").write_text("not committed", encoding="utf-8")
+    command = f"{fix}; git init -q scratch; git config diff.noprefix true"
+    replies = [tool_use_reply("bash", {"command": command}), text_reply("Done."), text_reply("No.")]
 
-    assert results_of(run.folder) == ()
+    with FakeModelServer(ScriptedPolicy(replies)) as server:
+        run = make_run(server)
+        first, _ = await run_suite(run)
+
+    patch = (run.folder / "one" / "model.patch").read_bytes()
+    assert first.passed
+    assert b"diff --git a/answer.txt b/answer.txt" in patch
+    assert b"GIT binary patch" in patch
+    assert b"of the image" not in patch
 
 
 async def test_the_benchmark_checks_itself(make_run: RunMaker, docker_home: Path) -> None:
-    with server_with() as server:
+    with FakeModelServer(ScriptedPolicy([])) as server:
         run = make_run(server)
         assert await check_suite(run)
         repository = docker_home / "images" / "registry_image_tag" / "app"

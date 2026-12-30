@@ -46,6 +46,7 @@ def test_control_characters_are_shown() -> None:
 
     assert tool_call_line(call) == r"bash  rm -r x\x1b[2K\rls ls"
     assert printable("a\u202eb\tc\r\nd") == "a\\u202eb\tc\nd"
+    assert printable("1\u00a0000 x\u200dy") == "1\u00a0000 x\u200dy"  # As in French, and in emoji.
 
 
 def test_an_edit_is_shown_as_a_diff() -> None:

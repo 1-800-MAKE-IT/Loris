@@ -2,9 +2,10 @@ r"""Tool calls as text a terminal can show safely.
 
 Contract
 --------
-- ``printable(text) -> str``: ``text`` with every control character but line breaks and tabs made
-  visible as ``\x1b`` and the like. What a model writes must never be able to move the cursor,
-  hide part of a command that is up for approval, or set the terminal's title.
+- ``printable(text) -> str``: ``text`` with every control character but line breaks and tabs, and
+  every character that changes the direction of writing, made visible as ``\x1b`` and the like.
+  What a model writes must never be able to move the cursor, hide or reorder part of a command
+  that is up for approval, or set the terminal's title.
 - ``tool_call_line(call) -> str``: the tool's name and what it works on, on one line of at most
   ``_MAXIMUM_CHARACTERS``: ``bash  pytest -q``.
 - ``change_lines(tool_name, arguments) -> list[str]``: what an edit changes, as the lines of a
@@ -18,11 +19,18 @@ All are pure. This module does NOT print or colour anything.
 from collections.abc import Mapping
 from difflib import unified_diff
 from typing import Final
+from unicodedata import bidirectional, category
 
 from base_harness.types import ToolCall
 from coding_harness.conversation import ToolFinished
 
 _MAXIMUM_CHARACTERS: Final = 100
+
+# Unicode's names for control characters, broken halves, and line and paragraph separators.
+_CONTROL_CATEGORIES: Final = frozenset({"Cc", "Cs", "Zl", "Zp"})
+_DIRECTION_CONTROLS: Final = frozenset(
+    {"LRE", "RLE", "LRO", "RLO", "PDF", "LRI", "RLI", "FSI", "PDI"}
+)
 
 # The argument that says what each tool works on, in order of preference.
 _MAIN_ARGUMENTS: Final = (
@@ -39,10 +47,16 @@ _MAIN_ARGUMENTS: Final = (
 def printable(text: str) -> str:
     """Return ``text`` with its control characters made visible."""
     return "".join(
-        character
-        if character.isprintable() or character in "\n\t"
-        else character.encode("unicode_escape").decode("ascii")
+        character.encode("unicode_escape").decode("ascii") if _is_control(character) else character
         for character in text.replace("\r\n", "\n")
+    )
+
+
+def _is_control(character: str) -> bool:
+    """Whether ``character`` acts on the terminal instead of being shown."""
+    return character not in "\n\t" and (
+        category(character) in _CONTROL_CATEGORIES
+        or bidirectional(character) in _DIRECTION_CONTROLS
     )
 
 

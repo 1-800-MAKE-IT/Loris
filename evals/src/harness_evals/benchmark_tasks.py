@@ -5,6 +5,8 @@ Contract
 - ``BenchmarkTask``: a frozen, slotted dataclass ``{identifier, instruction, image, folder,
   processors, memory_megabytes}``. ``folder`` holds the task's files; its ``tests`` and
   ``solution`` must never enter a container the agent works in.
+- ``short_name(identifier) -> str``: ``vuls-ca3f6b1``, for the folders of a run: Windows allows
+  paths of 259 characters only.
 - ``load_task(benchmark_folder, identifier) -> BenchmarkTask``: ``benchmark_folder`` is the
   clone's ``v2`` folder. Every file of the task is first checked against ``SHA256SUMS``.
 
@@ -32,6 +34,13 @@ class BenchmarkTask:
     folder: Path
     processors: int
     memory_megabytes: int
+
+
+def short_name(identifier: str) -> str:
+    """Return the project and the start of the commit."""
+    project, _, commit = identifier.rpartition("__")[2].partition("-")
+
+    return f"{project}-{commit[:7]}" if commit else project
 
 
 def load_task(benchmark_folder: Path, identifier: str) -> BenchmarkTask:

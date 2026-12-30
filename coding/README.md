@@ -1,3 +1,83 @@
 # The coding harness
 
-A lean terminal coding agent. It is being built; [the plan](../docs/coding-harness-plan.md) is its specification.
+A lean coding agent for the terminal: it reads, changes and runs the code in the folder you start it in. The
+design and its reasons are in [the plan](../docs/coding-harness-plan.md).
+
+## Commands
+
+```
+python -m coding_harness chat --provider anthropic                 # a chat about the current folder
+python -m coding_harness run "Fix the failing test" --provider anthropic --mode auto    # one task, one answer
+```
+
+`coding-harness` does the same as `python -m coding_harness`; some Windows machines block it.
+
+| Option | Meaning |
+|---|---|
+| `--provider` | `anthropic`, `bedrock`, `openai`, `deepseek` or `local`, or a provider file of your own. Always needed: nobody should pay one they did not pick |
+| `--settings` | A settings file instead of `configs/settings/<provider>.yaml`. Needed with a provider file of your own |
+| `--mode` | What needs your approval (below). `ask` by default |
+| `--json` | Only for `run`: the answer with its cost, model calls and chat identifier |
+
+## Approvals
+
+| Mode | Commands | Changes to files | Outside the folder, `.env` files, changes in `.git` |
+|---|---|---|---|
+| `ask` | asked | asked | asked |
+| `edits` | asked | free | asked |
+| `auto` | free | free | free: only for a folder or machine you can lose |
+
+Answer `y`, `n`, or `n` and a reason that the agent gets. `a` allows this exact command for the rest of the
+chat. In `run` nobody can answer, so a call that needs approval is refused and the agent goes on without it.
+
+## In the chat
+
+Enter sends. Alt+Enter adds a line. Ctrl+C stops the work, and Enter alone then goes on from there; twice at an
+empty prompt, or Ctrl+D, leaves.
+
+| Command | Does |
+|---|---|
+| `/new`, `/chats`, `/chats 2` | Starts a chat; lists this folder's chats; opens the second |
+| `/history`, `/history 3` | Lists your messages; shows the third and what followed |
+| `/branch 3` | Goes back to your third message, to change it, in a new chat. Files stay as they are |
+| `/compact` | Shortens the conversation now. It also happens by itself at `compact_at_tokens` |
+| `/mode edits` | Changes what needs approval |
+| `/status`, `/help`, `/exit` | |
+
+Everything is saved at each step in `~/.coding-harness` (or the folder `CODING_HARNESS_HOME` names), so a chat
+survives a crash or a closed window. One chat can be open in one terminal at a time.
+
+## In your project
+
+- `AGENTS.md`, or else `CLAUDE.md`: its first 8,000 characters are part of every new chat.
+- `.coding-harness/skills/<name>/SKILL.md`: skills of your own. A line each in the prompt; the agent loads the
+  rest when it needs it. `debugging` is included.
+
+## Settings and cost
+
+`configs/settings/<provider>.yaml` names the two models (one works, a cheaper one searches), when a
+conversation is shortened, and the caps of a turn. A turn that reaches a cap stops, and your next message starts
+a new one. `web_search: true` adds a web search; it needs `TAVILY_API_KEY`.
+
+Costs come from the prices in the provider file. Bedrock's file has none, so it shows $0. What a failed step
+cost counts towards the cap, but is missing from the chat's total.
+
+## Packages
+
+Imports go downwards only; a test enforces it. Each file starts with its contract.
+
+| Layer | Package | Owns |
+|---|---|---|
+| 1 | `workspace/` | Files and programs, on this machine or elsewhere |
+| 2 | `tools/` | `bash`, `read_file`, `edit_file`, `write_file`, `search_files`, `web_search` |
+| 3 | `conversation/` | The state and graph of one turn: model, approvals, tools, shortening |
+| 4 | `chats/` | Stored chats: send, stop, repair, go on, branch |
+| 5 | `application/` | Settings, prompts, the explorer; puts everything together |
+| 6 | `terminal/`, `cli.py` | The screen, the keyboard and the commands |
+
+The rules a change must keep:
+- Messages are only ever added, and the system prompt of a chat never changes. The model's cache and its
+  reasoning depend on it.
+- A chat may be stopped at any moment. `ChatThread.repaired_state` runs before anything is added to it.
+- What a model, a file or a command wrote is printed through `printable`.
+- After changing a prompt: `uv run python -m base_harness.prompts.versioning_cli record coding/src/coding_harness/prompt_templates`.

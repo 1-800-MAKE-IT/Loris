@@ -15,6 +15,7 @@ This module does NOT run or judge anything.
 
 from pathlib import Path
 
+from harness_evals.benchmark_tasks import short_name
 from harness_evals.run_records import RUN_FILE, RunRecord, TaskResult, read_record, results_of
 
 
@@ -31,12 +32,12 @@ def report_text(run_folder: Path, against: Path | None = None) -> str:
         *(_line(result, earlier.get(result.identifier)) for result in results),
     ]
     passed = sum(result.passed for result in results)
-    cost = sum(result.estimated_cost for result in results)
+    cost = sum(result.attempt.estimated_cost for result in results)
     lines.append(f"{passed} of {len(results)} passed, ${cost:.2f}")
 
     if earlier:
         passed_before = sum(result.passed for result in earlier.values())
-        cost_before = sum(result.estimated_cost for result in earlier.values())
+        cost_before = sum(result.attempt.estimated_cost for result in earlier.values())
         lines.append(f"before: {passed_before} of {len(earlier)} passed, ${cost_before:.2f}")
 
     return "\n".join(lines)
@@ -44,10 +45,11 @@ def report_text(run_folder: Path, against: Path | None = None) -> str:
 
 def _line(result: TaskResult, before: TaskResult | None) -> str:
     """Return the line of one task."""
+    attempt = result.attempt
     line = (
-        f"{'passed' if result.passed else 'failed':<8} {result.ending:<11} "
-        f"${result.estimated_cost:.3f} {result.model_calls:>6} {result.context_tokens:>8} "
-        f"{result.solve_seconds / 60:>8.1f}  {_short_name(result.identifier)}"
+        f"{'passed' if result.passed else 'failed':<8} {attempt.ending:<11} "
+        f"${attempt.estimated_cost:.3f} {attempt.model_calls:>6} {attempt.context_tokens:>8} "
+        f"{attempt.solve_seconds / 60:>8.1f}  {short_name(result.identifier)}"
     )
 
     if before is None:
@@ -57,11 +59,4 @@ def _line(result: TaskResult, before: TaskResult | None) -> str:
         (before.passed, result.passed), ""
     )
 
-    return f"{line}  {change}({result.estimated_cost - before.estimated_cost:+.3f})"
-
-
-def _short_name(identifier: str) -> str:
-    """Return ``vuls-ca3f6b1`` for an identifier of the benchmark."""
-    project, _, commit = identifier.rpartition("__")[2].partition("-")
-
-    return f"{project}-{commit[:7]}"
+    return f"{line}  {change}({result.attempt.estimated_cost - before.attempt.estimated_cost:+.3f})"
