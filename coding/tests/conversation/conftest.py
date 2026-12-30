@@ -5,7 +5,7 @@ Contract
 Fixtures:
 - ``open_chat`` -> ``(server, **settings) -> async context manager of OpenChat``: a chat graph
   whose model is the fake server, whose workspace is ``tmp_path`` and whose saver is in memory.
-  ``settings`` replaces fields of ``ModelSettings``.
+  ``settings`` replaces fields of ``ModelSettings``; ``compact_at_tokens`` is 75,000.
 - ``OpenChat``: ``graph``; ``config(mode="ask", **budget)``, a new turn's config with its own
   budget; and ``run(value, config)``, which runs the graph and returns ``(state, progress)``.
 
@@ -80,7 +80,9 @@ def open_chat(
     tmp_path: Path,
 ) -> Callable[..., AbstractAsyncContextManager[OpenChat]]:
     @asynccontextmanager
-    async def opened(server: FakeModelServer, **settings: Any) -> AsyncIterator[OpenChat]:
+    async def opened(
+        server: FakeModelServer, compact_at_tokens: int = 75_000, **settings: Any
+    ) -> AsyncIterator[OpenChat]:
         provider = {
             "kind": "anthropic_messages",
             "name": "anthropic",
@@ -100,6 +102,8 @@ def open_chat(
                 tools={tool.name: tool for tool in coding_tools(workspace, web_search_key=None)},
                 workspace=workspace,
                 events=events,
+                compaction_request="Summarise.",
+                compact_at_tokens=compact_at_tokens,
             )
             yield OpenChat(build_chat_graph(dependencies, InMemorySaver()))
 

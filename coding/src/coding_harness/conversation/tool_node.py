@@ -26,10 +26,9 @@ from collections.abc import Awaitable, Callable
 from langchain_core.runnables import RunnableConfig
 from langgraph.config import get_stream_writer
 
-from base_harness.observability import EventScope
 from base_harness.runtime import read_run_context
 from base_harness.tools import execute_tool_calls
-from coding_harness.conversation.chat_dependencies import ChatDependencies
+from coding_harness.conversation.chat_dependencies import ChatDependencies, event_scope
 from coding_harness.conversation.chat_state import (
     ApprovalDecision,
     ChatState,
@@ -68,7 +67,7 @@ def build_tool_node(
             dependencies.tools,
             config=config,
             events=dependencies.events,
-            scope=EventScope(context.thread_id, context.run_identifier, context.agent_path),
+            scope=event_scope(context),
         )
 
         # ---- 3. Its result ----

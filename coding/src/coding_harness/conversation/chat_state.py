@@ -3,19 +3,20 @@
 Contract
 --------
 - ``ChatEntry``: ``{origin, message}``: one message and who wrote it. The harness writes user
-  messages of its own (``"harness"``), so the role alone does not say what the user typed.
+  messages of its own (``"harness"``), so the role alone does not say what the user typed. A
+  ``"summary"`` stands for everything before it.
 - ``ApprovalDecision``: ``{approved, feedback}``: the user's answer about one tool call.
 - ``ChatState``: the graph's state.
   - ``entries``: complete and append-only. Nothing is ever changed or removed;
   - ``system_prompt``: rendered once, when the chat began, so that the model's cache and its
     preserved reasoning stay valid;
-  - ``context_start``: the first entry the model still sees;
+  - ``context_start``: the first entry the model still sees, a summary after a compaction;
   - ``context_tokens``: the size of the last request and its reply;
   - ``approvals``: the decisions about the current reply, by tool call identifier;
   - ``allowed_commands``: the commands the user always allows in this chat;
   - ``estimated_cost``: of the whole chat, 0 for a model without prices.
-- ``new_chat_state(system_prompt)``; ``user_entry(text)``, ``harness_entry(text)`` and
-  ``tool_result_entry(call, content, *, is_error)``: constructors.
+- ``new_chat_state(system_prompt)``; ``user_entry(text)``, ``harness_entry(text)``,
+  ``summary_entry(text)`` and ``tool_result_entry(call, content, *, is_error)``: constructors.
 - ``unanswered_calls(entries) -> tuple[ToolCall, ...]``: the calls of the last reply that have
   no result yet, in order.
 
@@ -46,7 +47,7 @@ from base_harness.types import (
 class ChatEntry(TypedDict):
     """One message of a chat, and who wrote it."""
 
-    origin: Literal["user", "model", "tool", "harness"]
+    origin: Literal["user", "model", "tool", "harness", "summary"]
     message: ConversationMessage
 
 
@@ -109,6 +110,11 @@ def user_entry(text: str) -> ChatEntry:
 def harness_entry(text: str) -> ChatEntry:
     """Return a note to the model from the harness itself."""
     return ChatEntry(origin="harness", message=user_text_message(text))
+
+
+def summary_entry(text: str) -> ChatEntry:
+    """Return the message that replaces everything before it."""
+    return ChatEntry(origin="summary", message=user_text_message(text))
 
 
 def tool_result_entry(call: ToolCall, content: str, *, is_error: bool) -> ChatEntry:

@@ -218,8 +218,8 @@ check, hence the margin.
 - The user's messages share one limit of 80,000 characters. The first and the newest are kept whole; then the
   others, newest first, while they fit. A line says how many were left out. If those two alone do not fit,
   compaction fails with a clear error. A long specification is therefore never cut in the middle.
-- If the reply has no text, it is asked for once more; then the turn stops with a clear error and nothing is
-  changed. If the view is still over the limit, the turn stops too, so it can never loop.
+- A reply without text, with a tool call or cut off is asked for once more; then the turn stops with a clear
+  error and nothing is changed. After a summary the model is always called next, so shortening cannot loop.
 
 ## 7. Tools and subagent
 

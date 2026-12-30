@@ -26,8 +26,6 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.config import get_stream_writer
 
 from base_harness.errors import ModelOutputTruncatedError
-from base_harness.models import ModelRequest
-from base_harness.observability import EventScope
 from base_harness.runtime import read_run_context
 from coding_harness.conversation.chat_dependencies import ChatDependencies
 from coding_harness.conversation.chat_state import ChatEntry, ChatState, harness_entry
@@ -45,8 +43,7 @@ def build_model_node(
     dependencies: ChatDependencies,
 ) -> Callable[..., Awaitable[dict[str, object]]]:
     """Return the step that calls the main model."""
-    settings = dependencies.model_settings
-    tool_descriptions = dependencies.tool_descriptions
+    max_tokens = dependencies.model_settings.max_tokens
 
     async def call_model(state: ChatState, config: RunnableConfig) -> dict[str, object]:
         """Call the model once and return the update."""
@@ -57,18 +54,15 @@ def build_model_node(
 
         try:
             response = await dependencies.model_client.call(
-                ModelRequest(
-                    scope=EventScope(context.thread_id, context.run_identifier, context.agent_path),
-                    settings=settings,
-                    system_prompt=state["system_prompt"],
+                dependencies.model_request(
+                    state,
+                    context,
                     messages=messages_for_model(state),
-                    tools=tool_descriptions,
-                    budget=context.budget,
                     on_text=lambda text: write(TextPiece(text)),
                 )
             )
         except ModelOutputTruncatedError:
-            entry = harness_entry(CUT_OFF_NOTE.format(max_tokens=settings.max_tokens))
+            entry = harness_entry(CUT_OFF_NOTE.format(max_tokens=max_tokens))
         else:
             usage = response.usage
             update["context_tokens"] = usage.total_input_tokens + usage.output_tokens
