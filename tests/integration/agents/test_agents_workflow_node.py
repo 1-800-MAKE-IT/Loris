@@ -8,7 +8,8 @@ Contract under test (``workflow_node.py``, ``graph_builder.py``, ``checkpointer_
   same thread, a newly opened saver on the same SQLite file and ``ainvoke(None, ...)``. The
   first agent does not run again, and the second continues its own conversation, because its
   graph is nested under the parent's saver;
-- an agent built with ``saves_progress=False`` leaves no checkpoint of its own there.
+- an agent built with ``saves_progress=False`` leaves no checkpoint of its own there,
+  also when the workflow waits for each of its checkpoints (``durability="sync"``).
 
 Everything is real: LangGraph, aiosqlite, the SDK and the SQLite file.
 """
@@ -170,7 +171,8 @@ async def test_an_agent_is_checkpointed_only_when_it_saves_progress(
             )
             graph = StateGraph(WorkflowState).add_node("plan", node).add_edge(START, "plan")
             workflow = graph.compile(checkpointer=saver)
-            await workflow.ainvoke({"topic": "apples", "plan": None, "report": None}, run_config())
+            state: WorkflowState = {"topic": "apples", "plan": None, "report": None}
+            await workflow.ainvoke(state, run_config(), durability="sync")
 
     namespaces = set(saver.storage["thread-1"])
     assert (len(namespaces) > 1) is saves_progress

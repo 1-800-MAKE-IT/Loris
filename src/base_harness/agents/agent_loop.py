@@ -11,9 +11,9 @@ or a tool named ``emit_output``, raises ``DuplicateToolError``); the tool descri
 name, ``emit_output`` last; the system prompt; the version labels; and the compiled graph.
 
 ``async run(task, config) -> AgentResult[OutputT]`` derives the child config, emits
-``AgentRunStarted``, streams the graph's states from ``initial_agent_state(task)``, validates
-the last one's ``output`` strictly, emits ``AgentRunFinished`` with that state's calls and usage,
-and returns the result or re-raises. A call that ended the run is counted only in its own event.
+``AgentRunStarted``, streams the states from ``initial_agent_state(task)``, validates the last
+``output`` strictly, emits ``AgentRunFinished`` with that state's calls and usage, and returns or
+re-raises. A call that ended the run is counted only in its own event.
 """
 
 import json
@@ -111,7 +111,7 @@ class AgentLoop[OutputT: BaseModel]:
         system_prompt = dependencies.prompts.render(settings.system_prompt, prompt_variables)
 
         # ---- 6. The compiled graph and the versions of every prompt this agent uses ----
-        self._agent_kind = agent_kind
+        self._agent_kind, self._saves_progress = agent_kind, saves_progress
         self._output_model = output_model
         self._prompt_version_labels: tuple[str, ...] = (system_prompt.version_label,)
 
@@ -137,9 +137,11 @@ class AgentLoop[OutputT: BaseModel]:
 
         # ---- 1 and 2. The effective call cap, the child config and its event scope ----
         context = read_run_context(config)
-        max_calls = effective_max_model_calls(settings, context)
         child = child_runnable_config(
-            config, agent_name=agent_name, recursion_limit=recursion_limit_for(max_calls)
+            config,
+            agent_name=agent_name,
+            recursion_limit=recursion_limit_for(effective_max_model_calls(settings, context)),
+            saves_progress=self._saves_progress,
         )
         scope = scope_of(read_run_context(child))
 
@@ -167,13 +169,11 @@ class AgentLoop[OutputT: BaseModel]:
             async for state in self._graph.astream(final, child, stream_mode="values"):
                 final = cast(AgentState, state)
 
-            output = self._output_model.model_validate_json(
-                json.dumps(final["output"]), strict=True
-            )
+            output_text = json.dumps(final["output"])
+            output = self._output_model.model_validate_json(output_text, strict=True)
         except BaseException as error:
-            error_code = (
-                str(error.error_code) if isinstance(error, HarnessError) else type(error).__name__
-            )
+            code = error.error_code if isinstance(error, HarnessError) else type(error).__name__
+            error_code = str(code)
             raise
         finally:
             usage = TokenUsage.from_dict(final["usage"])

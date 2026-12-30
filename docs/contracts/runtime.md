@@ -92,7 +92,7 @@ def read_run_context(config: RunnableConfig) -> RunContext
 def build_root_runnable_config(*, thread_id: ThreadId, run_settings: RunSettings,
                                budget_settings: RunBudgetSettings, recursion_limit: int) -> RunnableConfig
 def child_runnable_config(config: RunnableConfig, *, agent_name: AgentName,
-                          recursion_limit: int) -> RunnableConfig
+                          recursion_limit: int, saves_progress: bool = True) -> RunnableConfig
 ```
 - `build_root_runnable_config` returns this dict, with a new `RunIdentifier` and a new
   `RunBudgetLedger(budget_settings)` in the context:
@@ -105,6 +105,9 @@ def child_runnable_config(config: RunnableConfig, *, agent_name: AgentName,
   `patch_config(config, configurable={RUN_CONTEXT_KEY: replace(context, agent_path=context.agent_path + (agent_name,))}, recursion_limit=recursion_limit)`,
   where `context = read_run_context(config)`. `patch_config` (langchain_core) returns a
   new dict and never mutates its input. `thread_id` is never touched.
+  - `saves_progress=False` leaves only `thread_id` and the context in `configurable`, so LangGraph
+    runs the agent as a graph of its own. As a subgraph it would inherit `durability="sync"` from
+    its parent and crash, waiting for a checkpoint that a graph without a saver never writes.
 
 ### `__init__.py`
 Re-exports exactly: `AgentRuntimeOverrides`, `RunSettings`, `RunBudgetSettings`,

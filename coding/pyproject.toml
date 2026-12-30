@@ -12,6 +12,9 @@ dependencies = [
     "httpx>=0.29",
 ]
 
+[project.scripts]
+coding-harness = "coding_harness.cli:main"
+
 [tool.uv.sources]
 base-harness = { workspace = true }
 

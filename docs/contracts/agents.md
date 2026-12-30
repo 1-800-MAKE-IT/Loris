@@ -250,7 +250,7 @@ The constructor builds everything once:
 
 `run` does these steps in order:
 1. `max_calls = effective_max_model_calls(settings, read_run_context(config))`.
-2. `child = child_runnable_config(config, agent_name=settings.name, recursion_limit=recursion_limit_for(max_calls))`,
+2. `child = child_runnable_config(config, agent_name=settings.name, recursion_limit=recursion_limit_for(max_calls), saves_progress=saves_progress)`,
    then `scope = scope_of(read_run_context(child))`.
 3. It emits `AgentRunStarted`, with:
    - `agent_kind`;

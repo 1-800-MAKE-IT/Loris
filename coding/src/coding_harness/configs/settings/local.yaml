@@ -1,0 +1,17 @@
+# How the coding harness works with the provider file of the same name.
+# Every key is documented in application/coding_settings.py.
+main_model:
+  model_identifier: qwen3-coder-30b
+  max_tokens: 32000
+  effort: null
+explorer_model:
+  model_identifier: qwen3-coder-30b
+  max_tokens: 8000
+  effort: null
+compact_at_tokens: 75000
+turn_budget:
+  max_model_calls: 200
+  max_input_tokens: null
+  max_output_tokens: null
+  max_estimated_cost: null  # It costs nothing per token.
+web_search: false

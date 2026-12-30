@@ -1,7 +1,15 @@
 {
   "prompts": {
+    "coding_system": {
+      "fingerprint": "53fe85714f45259281bf29df884da2039cb4f64aa3801a02729101ffb5a672b0",
+      "version": 1
+    },
     "compaction_request": {
       "fingerprint": "1a4edd9bee244ad514379a715b3a8e225a6546badcaa445659911372c78aad10",
+      "version": 1
+    },
+    "explorer_system": {
+      "fingerprint": "5c22701bfe62aabfb043e24ee2832a75fb04e2a8e022c221dba3b5334904a555",
       "version": 1
     }
   }

@@ -7,11 +7,16 @@ Public names:
   recursion_limit) -> RunnableConfig``: a new config holding ``thread_id``, the
   recursion limit and a fresh ``RunContext`` (a new run identifier, an empty agent path,
   ``run_settings`` and a new ``RunBudgetLedger(budget_settings)``: one ledger per run).
-- ``child_runnable_config(config, *, agent_name, recursion_limit) -> RunnableConfig``:
+- ``child_runnable_config(config, *, agent_name, recursion_limit, saves_progress=True)
+  -> RunnableConfig``:
   ``patch_config(config, configurable={RUN_CONTEXT_KEY: <context with agent_name
   appended to agent_path>}, recursion_limit=recursion_limit)``. ``patch_config``
   (langchain_core) returns a new dict and never mutates its input. The child keeps the
   same ``thread_id``, run identifier, run settings and ledger object.
+  - ``saves_progress=False``: ``configurable`` holds only those two keys. LangGraph then runs
+    the agent as a graph of its own, instead of a subgraph that inherits how its parent
+    saves. A parent run with ``durability="sync"`` would make a graph without a saver wait
+    for a checkpoint that never comes, and crash.
 
 Errors: ``child_runnable_config`` raises ``ConfigurationError`` through
 ``read_run_context`` when ``config`` carries no run context or its ``thread_id`` was
@@ -62,13 +67,22 @@ def child_runnable_config(
     *,
     agent_name: AgentName,
     recursion_limit: int,
+    saves_progress: bool = True,
 ) -> RunnableConfig:
     """Return a new config for ``agent_name``, nested under ``config``; ``config`` is unchanged."""
     context = read_run_context(config)
     child_context = replace(context, agent_path=(*context.agent_path, agent_name))
 
-    return patch_config(
+    child = patch_config(
         config,
         configurable={RUN_CONTEXT_KEY: child_context},
         recursion_limit=recursion_limit,
     )
+
+    if not saves_progress:
+        child["configurable"] = {
+            "thread_id": context.thread_id,
+            RUN_CONTEXT_KEY: child_context,
+        }
+
+    return child

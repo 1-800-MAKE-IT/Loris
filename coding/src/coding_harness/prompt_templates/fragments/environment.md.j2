@@ -1,0 +1,8 @@
+# Environment
+
+- Workspace: {{ workspace_root }}
+- System: {{ platform }}
+- Date: {{ date }}
+{%- if git_branch %}
+- Git branch: {{ git_branch }}
+{%- endif %}
