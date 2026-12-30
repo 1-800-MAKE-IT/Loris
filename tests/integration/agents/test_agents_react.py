@@ -1,4 +1,4 @@
-"""Integration: ``ReactAgent`` end to end against ``FakeClaudeServer``, with the real SDK.
+"""Integration: ``ReactAgent`` end to end against ``FakeModelServer``, with the real SDK.
 
 Contract under test (``tools_node.py``, ``model_node.py``, ``agent_loop.py``):
 1. an ``emit_output`` on the first call ends the run with the validated output;
@@ -29,7 +29,7 @@ from base_harness.agents.tools_node import EMIT_ALONE_TEXT, REMINDER_TEXT
 from base_harness.config import HarnessDataModel
 from base_harness.skills import Skill, skills_index_text
 from base_harness.testing import (
-    FakeClaudeServer,
+    FakeModelServer,
     RequestJournal,
     ScriptedPolicy,
     SimulatedReply,
@@ -73,7 +73,7 @@ async def run_agent(
     replies: Sequence[SimulatedReply],
     **dependency_fields: Any,
 ) -> tuple[AgentResult[Answer], RequestJournal]:
-    with FakeClaudeServer(ScriptedPolicy(replies)) as server:
+    with FakeModelServer(ScriptedPolicy(replies)) as server:
         async with open_agent_dependencies(server, **dependency_fields) as dependencies:
             agent = ReactAgent(settings, output_model=Answer, dependencies=dependencies)
             result = await agent.run("Count the apples.", root_config)

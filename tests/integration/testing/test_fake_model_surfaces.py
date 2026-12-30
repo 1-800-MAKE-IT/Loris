@@ -17,14 +17,14 @@ from anthropic import AsyncAnthropic, AsyncAnthropicBedrock, AsyncAnthropicBedro
 from anthropic.types import Message, MessageParam
 
 from base_harness.testing import (
-    ClaudeSurface,
-    FakeClaudeServer,
+    FakeModelServer,
     ScriptedPolicy,
+    WireSurface,
     tool_use_reply,
 )
 
 type ClaudeClient = AsyncAnthropic | AsyncAnthropicBedrockMantle | AsyncAnthropicBedrock
-type ClientFactory = Callable[[FakeClaudeServer, ClaudeSurface], ClaudeClient]
+type ClientFactory = Callable[[FakeModelServer, WireSurface], ClaudeClient]
 
 # An id with a slash: the SDK escapes it in the bedrock-runtime path.
 MODEL = "inference-profile/claude-opus-5-5"
@@ -32,15 +32,15 @@ QUESTION: list[MessageParam] = [{"role": "user", "content": "Weather in Zürich?
 
 
 @pytest.mark.parametrize("streaming", [False, True], ids=["create", "stream"])
-@pytest.mark.parametrize("surface", tuple(ClaudeSurface))
+@pytest.mark.parametrize("surface", tuple(WireSurface))
 async def test_the_sdk_rebuilds_the_scripted_reply(
-    surface: ClaudeSurface, streaming: bool, client_for: ClientFactory
+    surface: WireSurface, streaming: bool, client_for: ClientFactory
 ) -> None:
     reply = tool_use_reply("get_weather", {"city": "Zürich"}, text="Checking… 🌦")
 
     message: Message
 
-    with FakeClaudeServer(ScriptedPolicy([reply])) as server:
+    with FakeModelServer(ScriptedPolicy([reply])) as server:
         messages = client_for(server, surface).messages
 
         if streaming:

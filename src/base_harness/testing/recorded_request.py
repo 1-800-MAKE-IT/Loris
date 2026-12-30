@@ -1,9 +1,9 @@
-"""An immutable record of one request that reached the fake Claude server.
+"""An immutable record of one request that reached the fake model server.
 
 Contract
 --------
 ``RecordedRequest``: frozen dataclass with
-- ``surface``: the ``ClaudeSurface`` its path routed to;
+- ``surface``: the ``WireSurface`` its path routed to;
 - ``path``: the request path, as sent;
 - ``headers``: the request headers, names lower-cased;
 - ``body``: the parsed JSON object;
@@ -34,7 +34,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import cast
 
-from base_harness.testing.claude_surfaces import ClaudeSurface, RoutedRequest, route_request
+from base_harness.testing.wire_surfaces import RoutedRequest, WireSurface, route_request
 
 # ---- The record -------------------------------------------------------------------------
 
@@ -43,7 +43,7 @@ from base_harness.testing.claude_surfaces import ClaudeSurface, RoutedRequest, r
 class RecordedRequest:
     """One request as the fake server saw it."""
 
-    surface: ClaudeSurface
+    surface: WireSurface
     path: str
     headers: Mapping[str, str]
     body: Mapping[str, object]
@@ -54,7 +54,7 @@ class RecordedRequest:
     @property
     def model_identifier(self) -> str:
         """The model id: from the body, or from the path on bedrock-runtime."""
-        if self.surface is ClaudeSurface.BEDROCK_RUNTIME:
+        if self.surface is WireSurface.BEDROCK_RUNTIME:
             # A recorded request's path always routes, and a runtime route carries the id.
             routed_request = cast(RoutedRequest, route_request(self.path))
             return cast(str, routed_request.path_model_identifier)

@@ -1,4 +1,4 @@
-"""Integration: ``GatedReactAgent`` against ``FakeClaudeServer``, with the real SDK.
+"""Integration: ``GatedReactAgent`` against ``FakeModelServer``, with the real SDK.
 
 Contract under test (``gate_node.py``, ``tools_node.py``, ``graph_builder.py``). The
 verifier is routed by its system-prompt marker and answers ``text_reply(<verdict
@@ -39,7 +39,7 @@ from base_harness.runtime import (
     build_root_runnable_config,
 )
 from base_harness.testing import (
-    FakeClaudeServer,
+    FakeModelServer,
     RecordedRequest,
     RequestJournal,
     RoutedPolicy,
@@ -93,7 +93,7 @@ async def run_gated_agent(
         }
     )
 
-    with FakeClaudeServer(policy) as server:
+    with FakeModelServer(policy) as server:
         async with open_agent_dependencies(server) as dependencies:
             agent = GatedReactAgent(
                 settings, GATE_SETTINGS, output_model=Answer, dependencies=dependencies

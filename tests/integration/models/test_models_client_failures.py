@@ -1,6 +1,6 @@
 """Integration: the failures of ``ModelClient.call`` that never retry, with the real SDK.
 
-Contract under test (``models/model_client.py``), against ``FakeClaudeServer``:
+Contract under test (``models/model_client.py``), against ``FakeModelServer``:
 - a refusal, a full context window, a reply that hit ``max_tokens`` and one cut off before its
   stop reason raise their error, after the events and the budget record;
 - an API key with a trailing newline (an illegal header value) raises
@@ -40,7 +40,7 @@ from base_harness.observability import (
 from base_harness.providers import ProviderSettings, build_model_provider
 from base_harness.runtime import RunBudgetLedger, RunBudgetSettings
 from base_harness.testing import (
-    FakeClaudeServer,
+    FakeModelServer,
     ScriptedPolicy,
     SimulatedResponse,
     max_tokens_reply,
@@ -91,7 +91,7 @@ def failed_call(provider_settings_for: Callable[..., ProviderSettings]) -> Faile
             budget=ledger if ledger is not None else RunBudgetLedger(RunBudgetSettings()),
         )
 
-        with FakeClaudeServer(ScriptedPolicy(replies)) as server:
+        with FakeModelServer(ScriptedPolicy(replies)) as server:
             async with build_model_provider(provider_settings_for(server)) as provider:
                 client = ModelClient(provider, EventDispatcher([sink], max_preview_characters=200))
                 with pytest.raises(error_type) as caught:

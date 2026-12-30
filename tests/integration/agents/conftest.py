@@ -35,7 +35,7 @@ from base_harness.prompts import PromptLibrary, default_prompt_directory
 from base_harness.providers import ProviderSettings, build_model_provider
 from base_harness.runtime import RunBudgetSettings, RunSettings, build_root_runnable_config
 from base_harness.skills import Skill
-from base_harness.testing import FakeClaudeServer
+from base_harness.testing import FakeModelServer
 from base_harness.tools import ToolDefinition, ToolRegistry
 from base_harness.types import ImmutableMapping, PromptName, SkillName, ThreadId
 
@@ -62,7 +62,7 @@ def open_agent_dependencies(
 ) -> Callable[..., AbstractAsyncContextManager[AgentDependencies]]:
     @asynccontextmanager
     async def open_dependencies(
-        server: FakeClaudeServer,
+        server: FakeModelServer,
         *,
         tool_definitions: Sequence[ToolDefinition[Any, Any]] = (),
         skills: Mapping[SkillName, Skill] = ImmutableMapping(),

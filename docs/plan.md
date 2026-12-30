@@ -82,7 +82,7 @@ included, ends in output validated by a Pydantic model:
 **Safety**
 - Claude only, through either provider; never OpenAI.
 - No live call without the owner's approval and a cost limit. Every test runs offline against the
-  fake Claude server, behind the root `conftest.py` safety net.
+  fake model server, behind the root `conftest.py` safety net.
 
 **Code** follows `docs/architecture.md` §9.
 

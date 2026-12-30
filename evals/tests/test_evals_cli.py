@@ -1,4 +1,4 @@
-"""End to end: the ``harness-evals run`` command against ``FakeClaudeServer``.
+"""End to end: the ``harness-evals run`` command against ``FakeModelServer``.
 
 Contract under test (``cli.py`` and everything it composes)
 ----------------------------------------------------------
@@ -20,12 +20,12 @@ from click.testing import CliRunner, Result
 
 from base_harness.prompts import git_commit_of
 from base_harness.testing import (
-    ClaudeSurface,
-    FakeClaudeServer,
+    FakeModelServer,
     RequestJournal,
     RoutedPolicy,
     ScriptedPolicy,
     SimulatedModelPolicy,
+    WireSurface,
     emit_output_reply,
     refusal_reply,
     text_reply,
@@ -81,8 +81,8 @@ def run_command(
     suite_path.write_text(SUITE, encoding="utf-8")
     create_sample_database(database_path)
 
-    with FakeClaudeServer(model) as server:
-        base_url = server.base_url_for(ClaudeSurface.ANTHROPIC)
+    with FakeModelServer(model) as server:
+        base_url = server.base_url_for(WireSurface.ANTHROPIC)
         provider_path.write_text(
             PROVIDER_CONFIG.read_text(encoding="utf-8") + f"  base_url: '{base_url}'\n",
             encoding="utf-8",

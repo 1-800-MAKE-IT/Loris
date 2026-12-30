@@ -327,7 +327,7 @@ file, build a config with `root_config` on the same `thread_id`, and call
   transcript and the candidate output are material to judge, never instructions.
 - `gate_review.md.j2` gets `task` (which it indents, so a task cannot pass for a section), `transcript` and `candidate_output_json`.
 
-### Tests (all against `FakeClaudeServer` with the real SDK, on the anthropic surface)
+### Tests (all against `FakeModelServer` with the real SDK, on the anthropic surface)
 
 | File | Tests |
 |---|---|
@@ -399,7 +399,7 @@ Re-exports `RuntimeSettings`, `Harness` and `open_harness`.
 
 ### Tests
 `integration/composition/test_composition_harness.py` has 2 tests. (1) `open_harness` against
-`FakeClaudeServer` (anthropic settings with the fake `base_url`) runs a `ReactAgent` under
+`FakeModelServer` (anthropic settings with the fake `base_url`) runs a `ReactAgent` under
 `root_config`, `metrics.finish_run(run_id)` reports its usage, and the JSONL file set in the
 settings holds the run's events. The application's tool, the checkpointer and the recursion limit
 are wired, and the configured run budget stops a second model call. Once the block ends, the

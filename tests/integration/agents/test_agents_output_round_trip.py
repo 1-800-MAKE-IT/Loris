@@ -5,7 +5,7 @@ stored in the state as the model wrote it, then validated again as the result, s
 alias used only for validation works. ``output_json`` keeps an alias and leaves out a
 computed field.
 
-The run goes through ``FakeClaudeServer`` with the real SDK.
+The run goes through ``FakeModelServer`` with the real SDK.
 """
 
 from collections.abc import Callable
@@ -16,7 +16,7 @@ from pydantic import Field, computed_field
 
 from base_harness.agents import AgentDependencies, AgentSettings, ReactAgent
 from base_harness.config import HarnessDataModel
-from base_harness.testing import FakeClaudeServer, ScriptedPolicy, emit_output_reply
+from base_harness.testing import FakeModelServer, ScriptedPolicy, emit_output_reply
 
 type DependenciesOpener = Callable[..., AbstractAsyncContextManager[AgentDependencies]]
 type SettingsFactory = Callable[..., AgentSettings]
@@ -39,7 +39,7 @@ async def test_aliased_and_computed_fields_survive_the_run(
     root_config: RunnableConfig,
     agent_settings: SettingsFactory,
 ) -> None:
-    with FakeClaudeServer(ScriptedPolicy([emit_output_reply(EMITTED)])) as server:
+    with FakeModelServer(ScriptedPolicy([emit_output_reply(EMITTED)])) as server:
         async with open_agent_dependencies(server) as dependencies:
             agent = ReactAgent(
                 agent_settings("counter"), output_model=Basket, dependencies=dependencies

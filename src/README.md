@@ -481,7 +481,7 @@ How to run it, and how to judge your own workflow: [`evals/`](../evals/README.md
 
 ## 12. Testing
 
-No test calls a real model. The real SDK talks to a **fake Claude server** on your own machine, which
+No test calls a real model. The real SDK talks to a **fake model server** on your own machine, which
 plays replies you script and refuses requests that break the API's rules. So everything except the
 model's thinking is the code that runs in production.
 

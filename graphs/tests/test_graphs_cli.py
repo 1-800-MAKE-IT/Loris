@@ -1,4 +1,4 @@
-"""End to end: the ``harness-graphs run`` command against ``FakeClaudeServer``.
+"""End to end: the ``harness-graphs run`` command against ``FakeModelServer``.
 
 Contract under test (``cli.py`` and everything it composes)
 ----------------------------------------------------------
@@ -18,12 +18,12 @@ from pathlib import Path
 from click.testing import CliRunner, Result
 
 from base_harness.testing import (
-    ClaudeSurface,
-    FakeClaudeServer,
+    FakeModelServer,
     RequestJournal,
     RoutedPolicy,
     ScriptedPolicy,
     SimulatedModelPolicy,
+    WireSurface,
     emit_output_reply,
     refusal_reply,
     text_reply,
@@ -80,8 +80,8 @@ def run_command(
     created = runner.invoke(main, ["create-sample-database", str(database_path)])
     assert created.stdout.strip() == str(database_path)
 
-    with FakeClaudeServer(model or scripted_model()) as server:
-        base_url = server.base_url_for(ClaudeSurface.ANTHROPIC)
+    with FakeModelServer(model or scripted_model()) as server:
+        base_url = server.base_url_for(WireSurface.ANTHROPIC)
         provider_config.write_text(
             PROVIDER_CONFIG.read_text(encoding="utf-8") + f"  base_url: '{base_url}'\n",
             encoding="utf-8",

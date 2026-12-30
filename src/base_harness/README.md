@@ -25,7 +25,7 @@ package imports it.
 | 0 | [`types`](types/README.md) | Custom types: identifiers, messages, token usage |
 | 0 | [`errors`](errors/README.md) | The error catalogue |
 | - | [`prompt_templates`](prompt_templates/README.md) | The library's own templates (data) |
-| - | [`testing`](testing/README.md) | The fake Claude server; never imported by the library |
+| - | [`testing`](testing/README.md) | The fake model server; never imported by the library |
 
 Each package's `__init__.py` docstring lists what it exports. `docs/contracts/` has the exact
 API, and changes in the same commit as the code.
@@ -91,8 +91,8 @@ The same agent without a real model, which is how to test one:
 
 ```python
 from base_harness.testing import (
-    ClaudeSurface,
-    FakeClaudeServer,
+    WireSurface,
+    FakeModelServer,
     ScriptedPolicy,
     applied_fake_credentials,
     emit_output_reply,
@@ -100,9 +100,9 @@ from base_harness.testing import (
 
 with (
     applied_fake_credentials(),
-    FakeClaudeServer(ScriptedPolicy([emit_output_reply({"total": 5})])) as server,
+    FakeModelServer(ScriptedPolicy([emit_output_reply({"total": 5})])) as server,
 ):
-    address = server.base_url_for(ClaudeSurface.ANTHROPIC)
+    address = server.base_url_for(WireSurface.ANTHROPIC)
     answer = asyncio.run(count(AnthropicProviderSettings(kind="anthropic", base_url=address)))
 
 server.journal.assert_no_failures()

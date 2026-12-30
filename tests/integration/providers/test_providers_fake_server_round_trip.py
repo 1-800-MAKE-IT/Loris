@@ -1,4 +1,4 @@
-"""Integration: each provider makes one call against ``FakeClaudeServer``, with the real SDK.
+"""Integration: each provider makes one call against ``FakeModelServer``, with the real SDK.
 
 Contract under test (``providers``, end to end):
 - ``build_model_provider`` turns validated settings into a provider of the right kind, used
@@ -22,9 +22,9 @@ from anthropic import Timeout
 from base_harness.errors import ModelRequestInvalidError
 from base_harness.providers import CompletionRequest, ProviderSettings, build_model_provider
 from base_harness.testing import (
-    ClaudeSurface,
-    FakeClaudeServer,
+    FakeModelServer,
     ScriptedPolicy,
+    WireSurface,
     invalid_request,
     text_reply,
 )
@@ -40,7 +40,7 @@ type SettingsFactory = Callable[..., ProviderSettings]
 
 @dataclass(frozen=True, slots=True)
 class SurfaceCase:
-    surface: ClaudeSurface
+    surface: WireSurface
     wire_model: str
     authorization_start: str
     signed_scope: str = ""
@@ -48,21 +48,21 @@ class SurfaceCase:
 
 
 CASES = [
-    SurfaceCase(ClaudeSurface.ANTHROPIC, "claude-opus-5-5", "Bearer"),
+    SurfaceCase(WireSurface.ANTHROPIC, "claude-opus-5-5", "Bearer"),
     SurfaceCase(
-        ClaudeSurface.BEDROCK_MANTLE,
+        WireSurface.BEDROCK_MANTLE,
         "global.anthropic.claude-opus-5-5",
         "AWS4-HMAC-SHA256",
         f"/{REGION}/bedrock-mantle/",
     ),
     SurfaceCase(
-        ClaudeSurface.BEDROCK_RUNTIME,
+        WireSurface.BEDROCK_RUNTIME,
         "global.anthropic.claude-opus-5-5",
         "AWS4-HMAC-SHA256",
         f"/{REGION}/bedrock/",
     ),
     SurfaceCase(
-        ClaudeSurface.BEDROCK_MANTLE,
+        WireSurface.BEDROCK_MANTLE,
         "global.anthropic.claude-opus-5-5",
         "Bearer",
         bearer_variable="AWS_BEARER_TOKEN_BEDROCK",
@@ -93,9 +93,9 @@ async def test_one_call_through_each_provider(
     if case.bearer_variable is not None:
         monkeypatch.setenv(case.bearer_variable, "fake-bedrock-api-key")
 
-    region = {} if case.surface is ClaudeSurface.ANTHROPIC else {"aws_region": REGION}
+    region = {} if case.surface is WireSurface.ANTHROPIC else {"aws_region": REGION}
 
-    with FakeClaudeServer(ScriptedPolicy([text_reply("Hi.")])) as server:
+    with FakeModelServer(ScriptedPolicy([text_reply("Hi.")])) as server:
         settings = provider_settings_for(server, case.surface, max_retries=MAX_RETRIES, **region)
 
         async with build_model_provider(settings) as provider:
@@ -120,7 +120,7 @@ async def test_one_call_through_each_provider(
 async def test_an_sdk_error_becomes_the_error_of_its_status(
     provider_settings_for: SettingsFactory,
 ) -> None:
-    with FakeClaudeServer(ScriptedPolicy([invalid_request("Bad field.")])) as server:
+    with FakeModelServer(ScriptedPolicy([invalid_request("Bad field.")])) as server:
         settings = provider_settings_for(server)
 
         async with build_model_provider(settings) as provider:

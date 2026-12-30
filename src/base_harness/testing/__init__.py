@@ -1,4 +1,4 @@
-"""Offline test support: a fake Claude service that the real SDK clients talk to.
+"""Offline test support: a fake model service that the real SDK clients talk to.
 
 Contract
 --------
@@ -11,13 +11,13 @@ mistakes an agent loop could make. It is test tooling: the library never imports
 Typical use::
 
     policy = ScriptedPolicy([text_reply("Hello!")])
-    with FakeClaudeServer(policy) as server:
-        client = AsyncAnthropic(base_url=server.base_url_for(ClaudeSurface.ANTHROPIC))
+    with FakeModelServer(policy) as server:
+        client = AsyncAnthropic(base_url=server.base_url_for(WireSurface.ANTHROPIC))
         ...
     server.journal.assert_no_failures()
 
 Public names (re-exported here; see each module's docstring):
-- server: ``FakeClaudeServer``, ``ClaudeSurface``;
+- server: ``FakeModelServer``, ``WireSurface``;
 - journal: ``RecordedRequest``, ``RequestJournal``;
 - policies: ``SimulatedModelPolicy``, ``SimulatedReply``, ``ScriptedPolicy``,
   ``RoutedPolicy``;
@@ -34,9 +34,8 @@ Invariants
 - Never contacts any host other than ``127.0.0.1``.
 """
 
-from base_harness.testing.claude_surfaces import ClaudeSurface
 from base_harness.testing.environment import applied_fake_credentials
-from base_harness.testing.fake_claude_server import FakeClaudeServer
+from base_harness.testing.fake_model_server import FakeModelServer
 from base_harness.testing.recorded_request import RecordedRequest
 from base_harness.testing.request_journal import RequestJournal
 from base_harness.testing.simulated_errors import (
@@ -62,10 +61,10 @@ from base_harness.testing.simulated_responses import (
     text_reply,
     tool_use_reply,
 )
+from base_harness.testing.wire_surfaces import WireSurface
 
 __all__ = [
-    "ClaudeSurface",
-    "FakeClaudeServer",
+    "FakeModelServer",
     "RecordedRequest",
     "RequestJournal",
     "RoutedPolicy",
@@ -74,6 +73,7 @@ __all__ = [
     "SimulatedModelPolicy",
     "SimulatedReply",
     "SimulatedResponse",
+    "WireSurface",
     "applied_fake_credentials",
     "authentication_failed",
     "emit_output_reply",

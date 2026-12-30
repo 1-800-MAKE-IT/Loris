@@ -2,11 +2,11 @@
 
 Contract
 --------
-- ``FakeClaudeHttpServer(policy, journal)``: a
+- ``FakeModelHttpServer(policy, journal)``: a
   ``ThreadingHTTPServer`` bound to ``127.0.0.1`` on a free port, serving each
-  connection with ``FakeClaudeRequestHandler`` on a daemon thread. It holds ``policy``
+  connection with ``FakeModelRequestHandler`` on a daemon thread. It holds ``policy``
   and ``journal`` as public attributes for its handlers.
-- ``FakeClaudeRequestHandler``: HTTP/1.1 (keep-alive), access logs silenced.
+- ``FakeModelRequestHandler``: HTTP/1.1 (keep-alive), access logs silenced.
   ``do_POST`` answers one request, in order:
   1. it reads exactly ``Content-Length`` bytes first, so the connection stays usable;
   2. ``route_request(path)``; no route gives 404 and a journal failure;
@@ -38,7 +38,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import cast
 
 from base_harness.testing.aws_event_stream import encode_message_as_event_stream_frames
-from base_harness.testing.claude_surfaces import ClaudeSurface, route_request
 from base_harness.testing.message_validation import message_violations
 from base_harness.testing.recorded_request import RecordedRequest
 from base_harness.testing.request_journal import RequestJournal
@@ -47,6 +46,7 @@ from base_harness.testing.simulated_errors import SimulatedError, error_body, in
 from base_harness.testing.simulated_policies import SimulatedModelPolicy
 from base_harness.testing.simulated_responses import complete_message
 from base_harness.testing.stream_encoding import server_sent_events
+from base_harness.testing.wire_surfaces import WireSurface, route_request
 
 LOOPBACK_ADDRESS = ("127.0.0.1", 0)
 JSON_CONTENT_TYPE = "application/json"
@@ -59,13 +59,13 @@ type _HttpAnswer = tuple[int, str, bytes, Mapping[str, str]]
 # ---- The server -------------------------------------------------------------------------
 
 
-class FakeClaudeHttpServer(ThreadingHTTPServer):
+class FakeModelHttpServer(ThreadingHTTPServer):
     """A threaded loopback HTTP server that carries the policy and the journal."""
 
     daemon_threads = True
 
     def __init__(self, policy: SimulatedModelPolicy, journal: RequestJournal) -> None:
-        super().__init__(LOOPBACK_ADDRESS, FakeClaudeRequestHandler)
+        super().__init__(LOOPBACK_ADDRESS, FakeModelRequestHandler)
         self.policy = policy
         self.journal = journal
 
@@ -73,7 +73,7 @@ class FakeClaudeHttpServer(ThreadingHTTPServer):
 # ---- The handler ------------------------------------------------------------------------
 
 
-class FakeClaudeRequestHandler(BaseHTTPRequestHandler):
+class FakeModelRequestHandler(BaseHTTPRequestHandler):
     """Answers each POST the way the Claude service would, as the policy decides."""
 
     protocol_version = "HTTP/1.1"
@@ -83,7 +83,7 @@ class FakeClaudeRequestHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         """Read, route, parse and record one request, then validate and answer it."""
-        server = cast(FakeClaudeHttpServer, self.server)
+        server = cast(FakeModelHttpServer, self.server)
 
         # ---- 1. Read the whole body first, so the connection stays usable ------------
         raw_body = self.rfile.read(int(self.headers["Content-Length"]))
@@ -91,7 +91,7 @@ class FakeClaudeRequestHandler(BaseHTTPRequestHandler):
         # ---- 2. Route ----------------------------------------------------------------
         routed_request = route_request(self.path)
         if routed_request is None:
-            description = f"No fake Claude route for POST {self.path}."
+            description = f"No fake model route for POST {self.path}."
             self._refuse(server, SimulatedError(404, "not_found_error", description, {}))
             return
 
@@ -107,7 +107,7 @@ class FakeClaudeRequestHandler(BaseHTTPRequestHandler):
             return
 
         # ---- 4. Record ---------------------------------------------------------------
-        is_runtime = routed_request.surface is ClaudeSurface.BEDROCK_RUNTIME
+        is_runtime = routed_request.surface is WireSurface.BEDROCK_RUNTIME
         streaming = routed_request.runtime_streaming if is_runtime else body.get("stream") is True
         request = RecordedRequest(
             surface=routed_request.surface,
@@ -122,7 +122,7 @@ class FakeClaudeRequestHandler(BaseHTTPRequestHandler):
         try:
             answer = _build_answer(server, request)
         except Exception as error:
-            description = f"The fake Claude server raised {type(error).__name__}: {error}"
+            description = f"The fake model server raised {type(error).__name__}: {error}"
             no_retry = {"x-should-retry": "false"}
             self._refuse(server, SimulatedError(500, "api_error", description, no_retry))
             return
@@ -132,7 +132,7 @@ class FakeClaudeRequestHandler(BaseHTTPRequestHandler):
 
     # ---- Writing ------------------------------------------------------------------------
 
-    def _refuse(self, server: FakeClaudeHttpServer, error: SimulatedError) -> None:
+    def _refuse(self, server: FakeModelHttpServer, error: SimulatedError) -> None:
         """Record ``error``'s message as a journal failure, then answer with ``error``."""
         server.journal.record_failure(error.message)
 
@@ -156,7 +156,7 @@ class FakeClaudeRequestHandler(BaseHTTPRequestHandler):
 # ---- Answers: (status, content type, body, headers) -------------------------------------
 
 
-def _build_answer(server: FakeClaudeHttpServer, request: RecordedRequest) -> _HttpAnswer:
+def _build_answer(server: FakeModelHttpServer, request: RecordedRequest) -> _HttpAnswer:
     """Validate the request, ask the policy and encode its reply; ``do_POST`` guards it."""
     violations = message_violations(request.body) + request_violations(
         {**request.body, "model": request.model_identifier}, surface=request.surface
@@ -175,7 +175,7 @@ def _build_answer(server: FakeClaudeHttpServer, request: RecordedRequest) -> _Ht
     if not request.streaming:
         return 200, JSON_CONTENT_TYPE, _json_bytes(message), {}
 
-    if request.surface is ClaudeSurface.BEDROCK_RUNTIME:
+    if request.surface is WireSurface.BEDROCK_RUNTIME:
         frames = encode_message_as_event_stream_frames(message)
         return 200, AWS_EVENT_STREAM_CONTENT_TYPE, b"".join(frames), {}
 

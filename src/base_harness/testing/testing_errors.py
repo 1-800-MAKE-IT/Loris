@@ -1,4 +1,4 @@
-"""The error the fake Claude test support raises for a reply it cannot send.
+"""The error the fake model test support raises for a reply it cannot send.
 
 Contract
 --------

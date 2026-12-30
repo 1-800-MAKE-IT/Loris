@@ -2,7 +2,7 @@
 
 Contract
 --------
-- ``ClaudeSurface``: ``ANTHROPIC`` (the Anthropic API, ``AsyncAnthropic``),
+- ``WireSurface``: ``ANTHROPIC`` (the Anthropic API, ``AsyncAnthropic``),
   ``BEDROCK_MANTLE`` (Bedrock's Messages-compatible endpoint,
   ``AsyncAnthropicBedrockMantle``) or ``BEDROCK_RUNTIME`` (Bedrock's InvokeModel API,
   ``AsyncAnthropicBedrock``).
@@ -40,7 +40,7 @@ RUNTIME_STREAM_OPERATION = "invoke-with-response-stream"
 # ---- Values -----------------------------------------------------------------------------
 
 
-class ClaudeSurface(StrEnum):
+class WireSurface(StrEnum):
     """One of the three ways the real SDK reaches Claude."""
 
     ANTHROPIC = "anthropic"
@@ -52,7 +52,7 @@ class ClaudeSurface(StrEnum):
 class RoutedRequest:
     """What the path of a POST request says about it."""
 
-    surface: ClaudeSurface
+    surface: WireSurface
     path_model_identifier: str | None
     runtime_streaming: bool
 
@@ -63,10 +63,10 @@ class RoutedRequest:
 def route_request(path: str) -> RoutedRequest | None:
     """Route a POST path, as sent, to its surface; ``None`` for any other path."""
     if path == MESSAGES_PATH:
-        return RoutedRequest(ClaudeSurface.ANTHROPIC, None, runtime_streaming=False)
+        return RoutedRequest(WireSurface.ANTHROPIC, None, runtime_streaming=False)
 
     if path == MANTLE_BASE_PATH + MESSAGES_PATH:
-        return RoutedRequest(ClaudeSurface.BEDROCK_MANTLE, None, runtime_streaming=False)
+        return RoutedRequest(WireSurface.BEDROCK_MANTLE, None, runtime_streaming=False)
 
     if not path.startswith(RUNTIME_PATH_PREFIX):
         return None
@@ -76,7 +76,7 @@ def route_request(path: str) -> RoutedRequest | None:
         return None
 
     return RoutedRequest(
-        ClaudeSurface.BEDROCK_RUNTIME,
+        WireSurface.BEDROCK_RUNTIME,
         unquote(encoded_model),
         runtime_streaming=operation == RUNTIME_STREAM_OPERATION,
     )
@@ -85,9 +85,9 @@ def route_request(path: str) -> RoutedRequest | None:
 # ---- Base URLs --------------------------------------------------------------------------
 
 
-def base_url_for(surface: ClaudeSurface, port: int) -> str:
+def base_url_for(surface: WireSurface, port: int) -> str:
     """The base URL to give the SDK client of ``surface`` for a server on ``port``."""
-    if surface is ClaudeSurface.BEDROCK_MANTLE:
+    if surface is WireSurface.BEDROCK_MANTLE:
         return f"{LOOPBACK_ORIGIN}:{port}{MANTLE_BASE_PATH}"
 
     return f"{LOOPBACK_ORIGIN}:{port}"

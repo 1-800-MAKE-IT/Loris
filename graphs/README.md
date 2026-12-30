@@ -61,7 +61,7 @@ A failure the library recognises is printed with a hint, and the command exits w
 | `src/harness_graphs/skills/sql-style/` | One skill: how to write SQL here |
 | `src/harness_graphs/sample_database.py` | Creates the database, always with the same rows |
 | `src/harness_graphs/cli.py` | The `harness-graphs` command |
-| `tests/` | The whole workflow against the fake Claude server |
+| `tests/` | The whole workflow against the fake model server |
 
 ## Who decides what
 

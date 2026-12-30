@@ -29,7 +29,7 @@ from collections.abc import Mapping, Sequence
 from types import MappingProxyType
 from typing import cast
 
-from base_harness.testing.claude_surfaces import ClaudeSurface
+from base_harness.testing.wire_surfaces import WireSurface
 
 TOOL_NAME_PATTERN = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
 ALLOWED_TOOL_CHOICE_TYPES = ("auto", "none")
@@ -41,7 +41,7 @@ SAMPLING_PARAMETERS = ("temperature", "top_p", "top_k")
 # ---- Entry point ------------------------------------------------------------------------
 
 
-def request_violations(body: Mapping[str, object], *, surface: ClaudeSurface) -> tuple[str, ...]:
+def request_violations(body: Mapping[str, object], *, surface: WireSurface) -> tuple[str, ...]:
     """One sentence per broken request rule; ``()`` when the request is valid."""
     sentences = (
         _model_and_max_tokens_violation(body),
@@ -124,9 +124,9 @@ def _sampling_violation(body: Mapping[str, object]) -> str | None:
     return None
 
 
-def _automatic_caching_violation(body: Mapping[str, object], surface: ClaudeSurface) -> str | None:
+def _automatic_caching_violation(body: Mapping[str, object], surface: WireSurface) -> str | None:
     """Rule 6: no top-level ``cache_control`` on bedrock-runtime."""
-    if surface is ClaudeSurface.BEDROCK_RUNTIME and "cache_control" in body:
+    if surface is WireSurface.BEDROCK_RUNTIME and "cache_control" in body:
         return "bedrock-runtime does not accept a top-level cache_control field."
 
     return None

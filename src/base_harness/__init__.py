@@ -23,7 +23,7 @@ set of subpackages in layers (see its README), each a folder of small single-pur
 - ``skills``: Claude-Code-style skills.
 - ``agents``: ``ReactAgent``, ``GatedReactAgent`` and ``SupervisorAgent``.
 - ``composition``: ``open_harness``, the composition root.
-- ``testing``: a fake Claude server for offline tests (never imported by the library).
+- ``testing``: a fake model server for offline tests (never imported by the library).
 
 Import from the subpackages directly (for example
 ``from base_harness.agents import ReactAgent``). This module deliberately re-exports

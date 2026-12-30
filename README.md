@@ -48,7 +48,7 @@ src/                the library; src/README.md explains the whole system, and
                     src/base_harness/README.md maps every package
 graphs/             an example three-stage workflow and its CLI, harness-graphs
 evals/              AI-as-a-judge evals of that workflow, harness-evals
-tests/              library tests: unit, integration (fake Claude server), architecture
+tests/              library tests: unit, integration (fake model server), architecture
 docs/               architecture.md (in brief, and the coding rules), contracts/ (exact API of each package),
                     blueprint.md (design decisions), plan.md (principles, checks)
 conftest.py         the safety net that keeps every test off the real providers

@@ -2,7 +2,7 @@
 
 Contract under test (``composition/harness.py``)
 -----------------------------------------------
-Against ``FakeClaudeServer``, ``open_harness`` yields a ``Harness`` whose
+Against ``FakeModelServer``, ``open_harness`` yields a ``Harness`` whose
 ``agent_dependencies`` construct a working ``ReactAgent``. A run under ``root_config`` reaches
 the metrics and the JSONL file: ``metrics.finish_run`` reports the run's usage, and the JSONL
 file holds its events. The application's tool is bound, the configured checkpointer is open, and
@@ -35,7 +35,7 @@ from base_harness.providers import (
 )
 from base_harness.runtime import RunBudgetSettings, RunSettings, read_run_context
 from base_harness.testing import (
-    FakeClaudeServer,
+    FakeModelServer,
     ScriptedPolicy,
     emit_output_reply,
 )
@@ -96,7 +96,7 @@ async def test_an_opened_harness_runs_an_agent_and_feeds_metrics_and_jsonl(
         tools=(ToolBindingSettings(name="hello"),),
     )
 
-    with FakeClaudeServer(ScriptedPolicy([emit_output_reply({"total": 3})])) as server:
+    with FakeModelServer(ScriptedPolicy([emit_output_reply({"total": 3})])) as server:
         async with open_harness(
             settings,
             provider_settings_for(server),

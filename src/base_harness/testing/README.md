@@ -13,7 +13,7 @@ client sends real HTTP to a local port, and the server checks each request again
 before it answers.
 
 ```
-your agent → ClaudeModelClient → real anthropic SDK ──HTTP──> FakeClaudeServer
+your agent → ClaudeModelClient → real anthropic SDK ──HTTP──> FakeModelServer
                                                                ├─ checks the request
                                                                ├─ records it in the journal
                                                                └─ sends your scripted reply
@@ -23,8 +23,8 @@ your agent → ClaudeModelClient → real anthropic SDK ──HTTP──> FakeCl
 
 | Files | What they do |
 |---|---|
-| `fake_claude_server.py`, `request_handler.py` | The server, and how it handles one request |
-| `claude_surfaces.py` | The three endpoints it imitates: the Anthropic API, Bedrock Mantle, Bedrock Runtime |
+| `fake_model_server.py`, `request_handler.py` | The server, and how it handles one request |
+| `wire_surfaces.py` | The three endpoints it imitates: the Anthropic API, Bedrock Mantle, Bedrock Runtime |
 | `simulated_policies.py` | `ScriptedPolicy` (replies in order) and `RoutedPolicy` (one script per agent) |
 | `simulated_responses.py`, `simulated_errors.py` | Build replies and errors: `text_reply`, `emit_output_reply`, `rate_limited` and others |
 | `message_validation.py`, `request_validation.py` | The API rules a request must follow |
@@ -38,8 +38,8 @@ your agent → ClaudeModelClient → real anthropic SDK ──HTTP──> FakeCl
 [`src/base_harness/README.md`](../README.md) has a complete example. The steps:
 
 1. Enter `applied_fake_credentials()`. This repository's `conftest.py` already does it for its tests.
-2. Start `FakeClaudeServer(policy)` and point the provider's `base_url` at
-   `server.base_url_for(ClaudeSurface.ANTHROPIC)`.
+2. Start `FakeModelServer(policy)` and point the provider's `base_url` at
+   `server.base_url_for(WireSurface.ANTHROPIC)`.
 3. Run your agent or workflow as usual.
 4. Call `server.journal.assert_no_failures()`. A request that breaks a rule gets a 400 and is written
    there.

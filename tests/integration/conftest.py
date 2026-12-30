@@ -2,7 +2,7 @@
 
 Contract
 --------
-- ``provider_settings_for`` -> ``(server, surface=ClaudeSurface.ANTHROPIC, **fields) ->
+- ``provider_settings_for`` -> ``(server, surface=WireSurface.ANTHROPIC, **fields) ->
   ProviderSettings``: valid settings of the provider kind that speaks to ``surface``, with
   the server's address. ``fields`` replace or add any setting, for example ``max_retries`` or
   ``models``.
@@ -22,24 +22,24 @@ import pytest
 
 from base_harness.config import validate_settings
 from base_harness.providers import ProviderSettings, ProviderSettingsDocument
-from base_harness.testing import ClaudeSurface, FakeClaudeServer
+from base_harness.testing import FakeModelServer, WireSurface
 
 MODELS = ("claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5")
 EFFORT_LEVELS = ["low", "medium", "high", "xhigh"]
 BEDROCK_WIRE_PREFIX = "global.anthropic."
 
-CONNECTIONS: dict[ClaudeSurface, dict[str, object]] = {
-    ClaudeSurface.ANTHROPIC: {
+CONNECTIONS: dict[WireSurface, dict[str, object]] = {
+    WireSurface.ANTHROPIC: {
         "kind": "anthropic_messages",
         "name": "anthropic",
         "api_key_environment_variable": "ANTHROPIC_API_KEY",
     },
-    ClaudeSurface.BEDROCK_MANTLE: {
+    WireSurface.BEDROCK_MANTLE: {
         "kind": "bedrock",
         "aws_region": "us-east-1",
         "endpoint": "mantle",
     },
-    ClaudeSurface.BEDROCK_RUNTIME: {
+    WireSurface.BEDROCK_RUNTIME: {
         "kind": "bedrock",
         "aws_region": "us-east-1",
         "endpoint": "runtime",
@@ -50,8 +50,8 @@ CONNECTIONS: dict[ClaudeSurface, dict[str, object]] = {
 @pytest.fixture
 def provider_settings_for() -> Callable[..., ProviderSettings]:
     def settings_for(
-        server: FakeClaudeServer,
-        surface: ClaudeSurface = ClaudeSurface.ANTHROPIC,
+        server: FakeModelServer,
+        surface: WireSurface = WireSurface.ANTHROPIC,
         **fields: object,
     ) -> ProviderSettings:
         connection = CONNECTIONS[surface]

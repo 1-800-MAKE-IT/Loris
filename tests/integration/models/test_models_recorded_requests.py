@@ -32,12 +32,12 @@ from base_harness.models import ModelSettings
 from base_harness.providers import ProviderSettings
 from base_harness.runtime import RunBudgetSettings, RunSettings
 from base_harness.testing import (
-    ClaudeSurface,
-    FakeClaudeServer,
+    FakeModelServer,
     RecordedRequest,
     RoutedPolicy,
     ScriptedPolicy,
     SimulatedResponse,
+    WireSurface,
     emit_output_reply,
     text_reply,
     tool_use_reply,
@@ -145,14 +145,14 @@ def described(requests: tuple[RecordedRequest, ...]) -> object:
 
 
 async def requests_of_one_run(
-    surface: ClaudeSurface,
+    surface: WireSurface,
     provider_settings_for: Callable[..., ProviderSettings],
     prompt_directory: Path,
 ) -> object:
     for name, text in PROMPTS.items():
         (prompt_directory / f"{name}.md.j2").write_text(text, encoding="utf-8")
 
-    with FakeClaudeServer(scripted_policy()) as server:
+    with FakeModelServer(scripted_policy()) as server:
         async with open_harness(
             RUNTIME_SETTINGS,
             provider_settings_for(server, surface),
@@ -177,9 +177,9 @@ async def requests_of_one_run(
     return described(server.journal.requests)
 
 
-@pytest.mark.parametrize("surface", list(ClaudeSurface))
+@pytest.mark.parametrize("surface", list(WireSurface))
 async def test_a_run_sends_exactly_the_recorded_requests(
-    surface: ClaudeSurface,
+    surface: WireSurface,
     provider_settings_for: Callable[..., ProviderSettings],
     tmp_path: Path,
 ) -> None:

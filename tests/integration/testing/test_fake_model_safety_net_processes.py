@@ -31,15 +31,15 @@ import asyncio
 from anthropic import AsyncAnthropicBedrockMantle
 
 from base_harness.testing import (
-    ClaudeSurface, FakeClaudeServer, ScriptedPolicy, applied_fake_credentials, text_reply,
+    WireSurface, FakeModelServer, ScriptedPolicy, applied_fake_credentials, text_reply,
 )
 
 
 async def main() -> None:
     with applied_fake_credentials():
-        with FakeClaudeServer(ScriptedPolicy([text_reply("signed")])) as server:
+        with FakeModelServer(ScriptedPolicy([text_reply("signed")])) as server:
             client = AsyncAnthropicBedrockMantle(
-                base_url=server.base_url_for(ClaudeSurface.BEDROCK_MANTLE),
+                base_url=server.base_url_for(WireSurface.BEDROCK_MANTLE),
                 aws_region="us-east-1",
                 max_retries=0,
                 timeout=10,

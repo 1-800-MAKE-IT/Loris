@@ -22,7 +22,7 @@ Read before changing anything:
   translates it at the edge (Anthropic Messages or OpenAI Responses). Only `providers/` imports a
   vendor's SDK, and no SDK type leaves it.
 - **No live calls to any provider** without explicit user approval and cost limits. Tests use
-  `base_harness.testing.FakeClaudeServer` (the real SDK against a local wire-compatible server)
+  `base_harness.testing.FakeModelServer` (the real SDK against a local wire-compatible server)
   inside the root `conftest.py` safety net (`applied_fake_credentials()`); never weaken it.
   Keep tests lean: one sharp test per behaviour, no duplicate coverage; the fake server is
   feature-complete (no new protocol rules or features unless a package cannot be tested

@@ -119,7 +119,7 @@ message, a hint and details. `ERROR_CATALOGUE` maps every code to its class (26 
 `render()` gives the terminal message the CLIs print.
 
 ## 8. Testing
-- **Fake Claude server.** `base_harness.testing.FakeClaudeServer` is a stdlib HTTP
+- **Fake model server.** `base_harness.testing.FakeModelServer` is a stdlib HTTP
   server.
   - It speaks the three wire surfaces: the Anthropic API, Bedrock Mantle and
     bedrock-runtime with AWS eventstream.

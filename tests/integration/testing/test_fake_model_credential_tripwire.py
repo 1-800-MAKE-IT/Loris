@@ -14,7 +14,7 @@ import anthropic
 import pytest
 from anthropic import AsyncAnthropic, AsyncAnthropicBedrock, AsyncAnthropicBedrockMantle
 
-from base_harness.testing import ClaudeSurface
+from base_harness.testing import WireSurface
 from base_harness.testing.environment import TRIPWIRE_BASE_URL
 
 CONNECT_TIMEOUT_SECONDS = 0.5
@@ -22,18 +22,18 @@ CONNECT_TIMEOUT_SECONDS = 0.5
 type ClaudeClient = AsyncAnthropic | AsyncAnthropicBedrockMantle | AsyncAnthropicBedrock
 
 
-def client_without_base_url(surface: ClaudeSurface) -> ClaudeClient:
-    if surface == ClaudeSurface.ANTHROPIC:
+def client_without_base_url(surface: WireSurface) -> ClaudeClient:
+    if surface == WireSurface.ANTHROPIC:
         return AsyncAnthropic(max_retries=0, timeout=CONNECT_TIMEOUT_SECONDS)
 
-    if surface == ClaudeSurface.BEDROCK_MANTLE:
+    if surface == WireSurface.BEDROCK_MANTLE:
         return AsyncAnthropicBedrockMantle(max_retries=0, timeout=CONNECT_TIMEOUT_SECONDS)
 
     return AsyncAnthropicBedrock(max_retries=0, timeout=CONNECT_TIMEOUT_SECONDS)
 
 
-@pytest.mark.parametrize("surface", tuple(ClaudeSurface))
-async def test_a_client_without_base_url_hits_the_tripwire(surface: ClaudeSurface) -> None:
+@pytest.mark.parametrize("surface", tuple(WireSurface))
+async def test_a_client_without_base_url_hits_the_tripwire(surface: WireSurface) -> None:
     client = client_without_base_url(surface)
 
     try:

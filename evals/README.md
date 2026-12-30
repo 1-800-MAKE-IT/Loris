@@ -85,7 +85,7 @@ check, not a measurement.
 | `src/harness_evals/prompts/` | The judge's prompt, with the scoring rules above, and its version |
 | `src/harness_evals/report.py` | The screen and JSON reports |
 | `src/harness_evals/cli.py` | The `harness-evals` command; the only file that knows the sales workflow |
-| `tests/` | The whole command against the fake Claude server |
+| `tests/` | The whole command against the fake model server |
 
 ## Judge another workflow
 

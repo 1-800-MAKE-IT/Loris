@@ -1,4 +1,4 @@
-"""Integration: ``ModelClient.call`` against ``FakeClaudeServer``, with the real SDK clients.
+"""Integration: ``ModelClient.call`` against ``FakeModelServer``, with the real SDK clients.
 
 Contract under test (``models/model_client.py``), in order:
 - a text reply gives usage, exact cost, the ledger record and both events;
@@ -29,9 +29,9 @@ from base_harness.observability import (
 from base_harness.providers import ProviderSettings, build_model_provider
 from base_harness.runtime import RunBudgetLedger, RunBudgetSettings
 from base_harness.testing import (
-    ClaudeSurface,
-    FakeClaudeServer,
+    FakeModelServer,
     ScriptedPolicy,
+    WireSurface,
     rate_limited,
     text_reply,
     tool_use_reply,
@@ -99,7 +99,7 @@ async def test_a_text_reply_gives_usage_cost_the_ledger_record_and_both_events(
     reply_usage = {**counts, "cache_creation_input_tokens": 300}
     sink = RecordingSink()
     ledger = RunBudgetLedger(RunBudgetSettings(max_estimated_cost=1.0))
-    with FakeClaudeServer(ScriptedPolicy([text_reply("Hi.", usage=reply_usage)])) as server:
+    with FakeModelServer(ScriptedPolicy([text_reply("Hi.", usage=reply_usage)])) as server:
         settings = provider_settings_for(server, models=[PRICED_MODEL])
         response = await call_model(settings, model_request(ledger), sink)
 
@@ -120,7 +120,7 @@ async def test_a_tool_call_is_in_the_message_beside_the_exact_reply(
 ) -> None:
     sink = RecordingSink()
     reply = tool_use_reply("lookup", {"term": "cache"})
-    with FakeClaudeServer(ScriptedPolicy([reply])) as server:
+    with FakeModelServer(ScriptedPolicy([reply])) as server:
         request = model_request(RunBudgetLedger(RunBudgetSettings()), LOOKUP_TOOL)
         response = await call_model(provider_settings_for(server), request, sink)
 
@@ -146,7 +146,7 @@ async def test_rate_limits_are_retried_by_the_sdk_then_translated(
 ) -> None:
     sink = RecordingSink()
     policy = ScriptedPolicy([rate_limited()] * rate_limit_count + [text_reply("Done.")])
-    with FakeClaudeServer(policy) as server, expectation as caught:
+    with FakeModelServer(policy) as server, expectation as caught:
         request = model_request(RunBudgetLedger(RunBudgetSettings()))
         await call_model(provider_settings_for(server, max_retries=2), request, sink)
 
@@ -163,8 +163,8 @@ async def test_events_carry_the_neutral_model_id_and_the_request_the_wire_name(
     provider_settings_for: SettingsFactory,
 ) -> None:
     sink = RecordingSink()
-    with FakeClaudeServer(ScriptedPolicy([text_reply("Hi.")])) as server:
-        settings = provider_settings_for(server, ClaudeSurface.BEDROCK_RUNTIME)
+    with FakeModelServer(ScriptedPolicy([text_reply("Hi.")])) as server:
+        settings = provider_settings_for(server, WireSurface.BEDROCK_RUNTIME)
         await call_model(settings, model_request(RunBudgetLedger(RunBudgetSettings())), sink)
 
     [sent] = server.journal.requests

@@ -4,7 +4,7 @@ Contract
 --------
 ``applied_fake_credentials()`` is a context manager that, for its duration, makes ``os.environ``
 safe for the real SDK clients:
-- dummy credentials, so every client can authenticate against ``FakeClaudeServer``:
+- dummy credentials, so every client can authenticate against ``FakeModelServer``:
   ``AWS_ACCESS_KEY_ID``, ``AWS_SECRET_ACCESS_KEY`` (botocore signs SigV4 with them),
   ``AWS_REGION=us-east-1`` and ``ANTHROPIC_API_KEY`` (sent as ``Authorization: Bearer``);
 - tripwire base URLs: ``ANTHROPIC_BASE_URL``, ``ANTHROPIC_BEDROCK_MANTLE_BASE_URL`` and

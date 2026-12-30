@@ -10,7 +10,7 @@ Contract under test
 ``InvalidSimulationError``.
 
 That the real SDK rebuilds the message from these events is checked end to end in
-``tests/integration/testing/test_fake_claude_surfaces.py``.
+``tests/integration/testing/test_fake_wire_surfaces.py``.
 
 These tests are pure: no server, no HTTP.
 """

@@ -1,4 +1,4 @@
-"""Integration: ``SupervisorAgent`` with a ``ReactAgent`` subagent, against ``FakeClaudeServer``.
+"""Integration: ``SupervisorAgent`` with a ``ReactAgent`` subagent, against ``FakeModelServer``.
 
 Contract under test (``delegation_tool.py``, ``supervisor_agent.py``, ``agent_loop.py``).
 Each agent's requests are routed by its system-prompt marker:
@@ -31,7 +31,7 @@ from base_harness.errors import AgentIterationLimitError, ModelRefusalError
 from base_harness.observability import AgentRunFinished, HarnessEvent
 from base_harness.runtime import read_run_context
 from base_harness.testing import (
-    FakeClaudeServer,
+    FakeModelServer,
     RequestJournal,
     RoutedPolicy,
     ScriptedPolicy,
@@ -70,7 +70,7 @@ async def run_supervisor(
         }
     )
 
-    with FakeClaudeServer(policy) as server:
+    with FakeModelServer(policy) as server:
         async with open_agent_dependencies(server) as dependencies:
             researcher_settings = agent_settings("researcher", **researcher_fields)
             researcher = ReactAgent(
