@@ -265,7 +265,7 @@ Bedrock or OpenAI client can reach a real provider or use a real credential:
 - the credentials are fake, and a client built without a `base_url` aims at `127.0.0.1:9`, where
   nothing listens;
 - every variable, profile and file from which the clients of the four surfaces read a real
-  credential is hidden;
+  credential is hidden, and so is every other variable whose name ends in `_API_KEY`;
 - no proxy sees a request, and LangSmith tracing is off.
 
 The previous environment is restored exactly at the end.

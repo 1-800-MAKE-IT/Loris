@@ -16,6 +16,8 @@ safe for the real SDK clients:
   (it also stops Python reading a proxy from the Windows registry);
 - no LangSmith tracing, which would upload every prompt and tool result: its four switches
   are removed;
+- no other provider's key: every other variable whose name ends in ``_API_KEY`` is removed, as a
+  provider file can name any variable and set its own ``base_url``, which no tripwire covers;
 - no other credential source, even when a test deletes the dummy keys: it removes
   every variable from which the clients of the four surfaces, or botocore, would read a
   real credential, token, profile or extra header (``REMOVED_VARIABLES``: ``ANTHROPIC_AUTH_TOKEN``,
@@ -118,6 +120,7 @@ REMOVED_VARIABLES = (
 )
 
 REMOVED_VARIABLE_PREFIX = "AWS_BEARER_TOKEN_"
+REMOVED_VARIABLE_SUFFIX = "_API_KEY"
 
 
 # ---- Context manager -------------------------------------------------------------------
@@ -133,7 +136,8 @@ def applied_fake_credentials() -> Iterator[None]:
     applied_values = {**dict(FAKE_CREDENTIAL_VARIABLES), **dict(TRIPWIRE_VARIABLES)}
     applied_values.update(_nonexistent_configuration_paths())
 
-    removed_names = (*REMOVED_VARIABLES, *_bearer_token_variables())
+    other_secrets = [name for name in _secret_variables() if name not in applied_values]
+    removed_names = (*REMOVED_VARIABLES, *other_secrets)
     touched_names = (*applied_values, *removed_names)
     previous_values = {name: os.environ.get(name) for name in touched_names}
 
@@ -168,6 +172,11 @@ def _nonexistent_configuration_paths() -> dict[str, str]:
     }
 
 
-def _bearer_token_variables() -> tuple[str, ...]:
-    """Every ``AWS_BEARER_TOKEN_*`` variable currently set (botocore reads one per service)."""
-    return tuple(name for name in os.environ if name.upper().startswith(REMOVED_VARIABLE_PREFIX))
+def _secret_variables() -> tuple[str, ...]:
+    """Every ``AWS_BEARER_TOKEN_*`` (botocore reads one per service) and ``*_API_KEY`` now set."""
+    return tuple(
+        name
+        for name in os.environ
+        if name.upper().startswith(REMOVED_VARIABLE_PREFIX)
+        or name.upper().endswith(REMOVED_VARIABLE_SUFFIX)
+    )

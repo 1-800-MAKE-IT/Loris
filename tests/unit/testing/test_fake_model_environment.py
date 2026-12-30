@@ -142,6 +142,16 @@ def test_the_environment_is_restored_after_an_exception() -> None:
     assert dict(os.environ) == before
 
 
+def test_the_key_of_any_other_provider_is_hidden(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SOME_OTHER_COMPANY_API_KEY", "canary")
+
+    with applied_fake_credentials():
+        assert "SOME_OTHER_COMPANY_API_KEY" not in os.environ
+        assert os.environ["OPENAI_API_KEY"] == "fake-openai-api-key"
+
+    assert os.environ["SOME_OTHER_COMPANY_API_KEY"] == "canary"
+
+
 def test_every_variable_name_is_read_by_an_sdk_or_botocore() -> None:
     sources = "".join(
         path.read_text(encoding="utf-8")
