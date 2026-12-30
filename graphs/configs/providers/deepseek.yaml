@@ -1,0 +1,34 @@
+# Provider config: DeepSeek, which serves OpenAI's Responses format at its own address.
+# (It also serves the Anthropic format, but ignores the output schema there, and the gate's
+# reviewer needs it.)
+# The key is read from the environment variable named below, never from this file. Pass this
+# file with `--provider-config`, and name its models in your workflow's agent settings. The
+# keys are documented in src/base_harness/providers/provider_settings.py and model_table.py.
+#
+# Prices: USD per million tokens at peak hours, from api-docs.deepseek.com on 2026-12-30.
+# Off-peak calls cost half, so a run's cost is never underestimated. DeepSeek does not charge
+# for cache writes or report them.
+provider:
+  kind: openai_responses
+  name: deepseek
+  base_url: https://api.deepseek.com
+  api_key_environment_variable: DEEPSEEK_API_KEY
+  models:
+    - model_identifier: deepseek-flash
+      wire_name: deepseek-flash
+      reasoning: true
+      effort_levels: [low, high, max]
+      price:
+        input_per_million: 0.3
+        output_per_million: 1.2
+        cache_read_per_million: 0.006
+        cache_write_per_million: 0.0
+    - model_identifier: deepseek-v4-pro
+      wire_name: deepseek-v4-pro
+      reasoning: true
+      effort_levels: [low, high, max]
+      price:
+        input_per_million: 1.32
+        output_per_million: 3.96
+        cache_read_per_million: 0.044
+        cache_write_per_million: 0.0

@@ -5,8 +5,8 @@ Contract
 Internal to ``providers``. Public name:
 - ``completion_reply(response: Response, *, provider_name, request_identifier)
   -> CompletionReply`` is pure:
-  - ``message.native_reply``: every output item as JSON data, exactly as received, encrypted
-    reasoning included;
+  - ``message.native_reply``: every output item as JSON data, as received, reasoning included
+    (only fields that are null are left out);
   - ``message.content``: the text parts and the function calls, in order. The calls of a reply
     that was cut off are left out: their arguments may be cut off too;
   - ``usage``: OpenAI counts cached tokens inside ``input_tokens``, so they are taken out: our

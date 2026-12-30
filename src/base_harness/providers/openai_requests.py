@@ -16,7 +16,8 @@ Internal to ``providers``. Public name:
     is off: strict mode refuses the schemas of optional arguments, and the harness validates
     arguments itself;
   - ``include: ["reasoning.encrypted_content"]`` when the entry's ``reasoning`` is true, so the
-    reply holds its reasoning in a form that can be sent back;
+    reply holds its reasoning in a form that can be sent back (DeepSeek ignores this and always
+    returns it as plain text);
   - ``reasoning: {"effort"}`` when effort is set;
   - ``text: {"format"}`` for structured output.
 - The format has no error flag, so a failed tool result starts with ``Error: ``.

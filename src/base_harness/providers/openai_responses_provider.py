@@ -1,4 +1,4 @@
-"""``OpenAIResponsesProvider``: OpenAI, over the Responses format.
+"""``OpenAIResponsesProvider``: OpenAI and DeepSeek, over the Responses format.
 
 Contract
 --------

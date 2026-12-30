@@ -1,0 +1,22 @@
+# Provider config: OpenAI, through its Responses API.
+# The key is read from the environment variable named below, never from this file. Pass this
+# file with `--provider-config`, and name its models in your workflow's agent settings. The
+# keys are documented in src/base_harness/providers/provider_settings.py and model_table.py.
+#
+# A `model_identifier` has no dots, so `wire_name` holds OpenAI's own spelling.
+# Prices: USD per million tokens, from developers.openai.com/api/docs/models/gpt-6.2-sol on
+# 2026-12-30. They are for prompts up to 272,000 tokens; longer ones cost more.
+provider:
+  kind: openai_responses
+  name: openai
+  api_key_environment_variable: OPENAI_API_KEY
+  models:
+    - model_identifier: gpt-6-2-sol
+      wire_name: gpt-6.2-sol
+      reasoning: true
+      effort_levels: [low, medium, high, xhigh]
+      price:
+        input_per_million: 2.0
+        output_per_million: 10.0
+        cache_read_per_million: 0.1
+        cache_write_per_million: 2.5

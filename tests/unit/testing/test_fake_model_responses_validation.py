@@ -4,7 +4,7 @@ Contract under test (``testing/responses_validation.py``):
 - a valid conversation with reasoning, a call and its output has no violation;
 - each rule reports its own sentence: a missing model, too few output tokens, stored replies, a
   tool that is not a function, a forced tool, an empty input, a call without its output, an
-  output without its call, a repeated ``call_id``, reasoning without its encrypted content and
+  output without its call, a repeated ``call_id``, reasoning without its content and
   reasoning cut off from its reply.
 """
 
@@ -43,7 +43,7 @@ def test_a_valid_request_has_no_violation() -> None:
         ({"input": [USER, CALL]}, "no output found"),
         ({"input": [USER, OUTPUT]}, "answers no open call"),
         ({"input": [USER, CALL, OUTPUT, CALL, OUTPUT]}, "used more than once"),
-        ({"input": [USER, {"type": "reasoning"}, CALL, OUTPUT]}, "needs its encrypted_content"),
+        ({"input": [USER, {"type": "reasoning"}, CALL, OUTPUT]}, "needs its content"),
         ({"input": [USER, REASONING, USER]}, "followed by the rest of its reply"),
     ],
 )

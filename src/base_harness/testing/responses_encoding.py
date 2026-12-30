@@ -5,8 +5,9 @@ Contract
 - ``complete_response(response, *, model) -> dict``: the Responses API object for a
   ``SimulatedResponse``, whose blocks and stop reason are written in the Messages format:
   - ``text`` becomes an assistant ``message`` item, ``tool_use`` a ``function_call`` item (the
-    block's id is its ``call_id``) and ``thinking`` a ``reasoning`` item whose
-    ``encrypted_content`` is the signature;
+    block's id is its ``call_id``) and ``thinking`` a ``reasoning`` item: its
+    signature, if any, is the ``encrypted_content`` (OpenAI), and its text, if any, the plain
+    ``content`` (DeepSeek);
   - stop reason ``"refusal"`` adds a message with a refusal part; ``"max_tokens"`` gives status
     ``incomplete``; ``None`` (a cut-off stream) gives status ``in_progress``; any other gives
     ``completed``;
@@ -109,15 +110,23 @@ def _output_item(block: Mapping[str, object]) -> JsonObject:
             }
 
         case "thinking":
-            return {
-                "id": "rs_" + uuid.uuid4().hex,
-                "type": "reasoning",
-                "summary": [],
-                "encrypted_content": block["signature"],
-            }
+            return _reasoning_item(str(block["thinking"]), str(block["signature"]))
 
         case other:
             raise InvalidSimulationError(f"Cannot write a {other!r} block as a response item.")
+
+
+def _reasoning_item(text: str, signature: str) -> JsonObject:
+    """Reasoning, encrypted or in plain text."""
+    item: JsonObject = {"id": "rs_" + uuid.uuid4().hex, "type": "reasoning", "summary": []}
+
+    if signature:
+        item["encrypted_content"] = signature
+
+    if text:
+        item["content"] = [{"type": "reasoning_text", "text": text}]
+
+    return item
 
 
 def _message_item(part: Mapping[str, object]) -> JsonObject:

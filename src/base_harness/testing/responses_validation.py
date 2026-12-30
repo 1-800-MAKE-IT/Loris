@@ -11,8 +11,9 @@ Contract
 4. ``input`` is a non-empty list. When it is not, this is the last sentence.
 5. Every ``function_call`` is answered by exactly one later ``function_call_output``, every
    output answers an earlier call, and no two calls share a ``call_id``.
-6. Every ``reasoning`` item holds its ``encrypted_content`` (nothing is stored, so it could not
-   be looked up) and is followed by another item of the same reply.
+6. Every ``reasoning`` item holds its ``encrypted_content`` or, as DeepSeek writes it, its plain
+   ``content`` (nothing is stored, so it could not be looked up), and is followed by another
+   item of the same reply.
 
 Invariants
 ----------
@@ -118,13 +119,13 @@ def _call_pairing_violation(items: Items) -> str | None:
 
 
 def _reasoning_violation(items: Items) -> str | None:
-    """Rule 6: reasoning is sent back encrypted, with the rest of its reply."""
+    """Rule 6: reasoning is sent back whole, with the rest of its reply."""
     for index, item in enumerate(items):
         if item.get("type") != "reasoning":
             continue
 
-        if not item.get("encrypted_content"):
-            return f"input[{index}]: a reasoning item needs its encrypted_content."
+        if not item.get("encrypted_content") and not item.get("content"):
+            return f"input[{index}]: a reasoning item needs its content, encrypted or plain."
 
         following = items[index + 1] if index + 1 < len(items) else {}
         if following.get("type") not in REPLY_ITEM_TYPES or following.get("role") == "user":
