@@ -5,7 +5,8 @@ Contract
 - ``async read_text(workspace, path) -> str``: the file's text exactly as stored, its line
   endings and byte-order mark included. ``ToolExecutionError`` when it is not UTF-8 text.
 - ``with_line_endings_of(text, existing) -> str``: ``text`` with the line ending that most lines
-  of ``existing`` use.
+  of ``existing`` use; unchanged when ``existing`` has no line ending.
+- ``BYTE_ORDER_MARK``: the invisible first character of some Windows files.
 
 The model always works with plain line feeds. These two functions let the tools show it
 such text and still leave a Windows file a Windows file.
@@ -13,8 +14,12 @@ such text and still leave a Windows file a Windows file.
 This module does NOT write files or cut long ones.
 """
 
+from typing import Final
+
 from base_harness.errors import ToolExecutionError
 from coding_harness.workspace import Workspace
+
+BYTE_ORDER_MARK: Final = "\ufeff"
 
 
 async def read_text(workspace: Workspace, path: str) -> str:
@@ -34,6 +39,9 @@ async def read_text(workspace: Workspace, path: str) -> str:
 
 def with_line_endings_of(text: str, existing: str) -> str:
     """Return ``text`` with the line ending that most lines of ``existing`` use."""
+    if "\n" not in existing:
+        return text
+
     plain = text.replace("\r\n", "\n")
     uses_windows_endings = existing.count("\r\n") * 2 > existing.count("\n")
 

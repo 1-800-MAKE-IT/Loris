@@ -9,11 +9,16 @@ Contract
     reader, for as long as any process started in the background lives.
   - It is over when the program itself ends; what it left in the background goes on.
   - Past ``timeout_seconds``, or ``MAXIMUM_OUTPUT_BYTES`` of output, all of it is killed.
+  - Of more output than that, the first and last halves of the maximum are returned: errors
+    come last.
 
 Errors: ``ToolExecutionError`` when the program cannot start. When the caller is cancelled, all
 of it is killed and the cancellation goes on.
 
-This module does NOT find programs, build the environment or shorten output.
+Limit: what a background process prints later is neither read nor limited, and its file stays
+until the system clears its temporary folder.
+
+This module does NOT find programs or build the environment.
 """
 
 import asyncio
@@ -57,7 +62,7 @@ async def run_to_end(
                 stderr=descriptor,
                 **START_OPTIONS,
             )
-        except OSError as error:
+        except (OSError, ValueError) as error:  # ValueError: a null character
             raise ToolExecutionError(f"{arguments[0]} could not start: {error}") from error
         finally:
             os.close(descriptor)
@@ -79,7 +84,7 @@ async def run_to_end(
             tree.close()
 
         # ---- 3. What it printed ----
-        output = output_path.read_bytes()[:MAXIMUM_OUTPUT_BYTES].decode("utf-8", "replace")
+        output = _read_output(output_path).decode("utf-8", "replace")
 
         return ProgramResult(output, ending, process.returncode if ending == "finished" else None)
 
@@ -106,3 +111,19 @@ async def _wait(
                 return "timed_out"
         else:
             return "finished"
+
+
+def _read_output(path: Path) -> bytes:
+    """Return the output, or its first and last parts when it is over the maximum."""
+    size = path.stat().st_size
+
+    if size <= MAXIMUM_OUTPUT_BYTES:
+        return path.read_bytes()
+
+    half = MAXIMUM_OUTPUT_BYTES // 2
+
+    with path.open("rb") as file:
+        start = file.read(half)
+        file.seek(size - half)
+
+        return start + file.read(half)

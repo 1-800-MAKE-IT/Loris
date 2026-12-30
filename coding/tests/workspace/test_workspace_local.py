@@ -14,12 +14,13 @@ Every process that must die writes to a file a second later, so its survival wou
 import asyncio
 import os
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
 from base_harness.errors import ConfigurationError, ToolExecutionError
-from coding_harness.workspace import LocalWorkspace, ProgramResult
+from coding_harness.workspace import LocalWorkspace, ProgramResult, program_runner
 
 # Bash's own child, a pipeline and a background process: three ways to outlive a parent.
 STUBBORN_SCRIPT = """
@@ -51,12 +52,12 @@ async def test_a_script_gets_no_input_and_no_hidden_variable(
 ) -> None:
     monkeypatch.setenv("SECRET_API_KEY", "canary")
     monkeypatch.setenv("PLAIN_VARIABLE", "kept")
-    workspace = LocalWorkspace(tmp_path, hidden_variables={"SECRET_API_KEY"})
+    workspace = LocalWorkspace(tmp_path, hidden_variables={"Secret_Api_Key"})
 
-    script = 'read answer; echo "[$answer] [$SECRET_API_KEY] [$PLAIN_VARIABLE]"'
+    script = 'read answer; echo "[$answer] [$SECRET_API_KEY] [$PLAIN_VARIABLE] $GIT_PAGER"'
     result = await workspace.run_script(script, timeout_seconds=30)
 
-    assert result == ProgramResult("[] [] [kept]\n", "finished", 0)
+    assert result == ProgramResult("[] [] [kept] cat\n", "finished", 0)
 
 
 async def test_a_timeout_kills_everything_and_keeps_the_output(
@@ -96,6 +97,17 @@ async def test_endless_output_is_stopped(workspace: LocalWorkspace) -> None:
     assert (result.ending, result.exit_code) == ("too_much_output", None)
 
 
+async def test_a_program_that_ends_with_too_much_output_keeps_its_last_words(
+    workspace: LocalWorkspace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(program_runner, "MAXIMUM_OUTPUT_BYTES", 20)
+    monkeypatch.setattr(program_runner, "_CHECK_INTERVAL_SECONDS", 30)
+
+    result = await workspace.run_script("echo first; seq 1000; echo last", timeout_seconds=60)
+
+    assert result == ProgramResult("first\n1\n2\n1000\nlast\n", "finished", 0)
+
+
 async def test_a_program_that_cannot_start_is_a_tool_error(workspace: LocalWorkspace) -> None:
     with pytest.raises(ToolExecutionError, match="no-such-program could not start"):
         await workspace.run_program(["no-such-program"], timeout_seconds=5)
@@ -109,6 +121,10 @@ async def test_files_are_written_with_their_folders_and_read_back(
     assert await workspace.read_file("new/folder/file.txt") == b"a\r\n"
     with pytest.raises(ToolExecutionError, match=r"missing\.txt could not be read"):
         await workspace.read_file("missing.txt")
+    with pytest.raises(ToolExecutionError, match=r"could not be read: .*null"):
+        await workspace.read_file("a\0b")
+    with pytest.raises(ToolExecutionError, match=r"could not start: .*null"):
+        await workspace.run_program(["git", "a\0b"], timeout_seconds=5)
     with pytest.raises(ToolExecutionError, match="new is a folder"):
         await workspace.read_file("new")
     with pytest.raises(ToolExecutionError, match="could not be written"):
@@ -126,10 +142,26 @@ def test_a_path_is_judged_after_it_is_resolved(workspace: LocalWorkspace, tmp_pa
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Git Bash paths exist on Windows only")
-def test_a_git_bash_path_is_understood(workspace: LocalWorkspace) -> None:
+async def test_a_git_bash_path_means_the_same_file_to_a_script(workspace: LocalWorkspace) -> None:
     drive, rest = workspace.root.split(":")
 
     assert workspace.resolve(f"/{drive.lower()}{rest}/main.py").is_inside
+
+    printed = await workspace.run_script("cygpath -m -l /tmp", timeout_seconds=30)
+    assert workspace.resolve("/tmp").path == printed.output.strip()
+
+
+def test_a_path_through_a_link_is_judged_by_where_it_leads(
+    tmp_path: Path, link_folder: Callable[[Path, Path], None]
+) -> None:
+    root, outside = tmp_path / "root", tmp_path / "outside"
+    root.mkdir()
+    outside.mkdir()
+    link_folder(root / "link", outside)
+
+    resolved = LocalWorkspace(root, hidden_variables=()).resolve("link/file.txt")
+
+    assert (resolved.path, resolved.is_inside) == (f"{outside.as_posix()}/file.txt", False)
 
 
 def test_a_workspace_must_be_a_folder(tmp_path: Path) -> None:

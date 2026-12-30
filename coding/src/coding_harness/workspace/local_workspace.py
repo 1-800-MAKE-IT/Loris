@@ -9,7 +9,8 @@ Contract
   Windows changes backslashes in a command line and limits its length.
 - Programs get this process's environment without ``hidden_variables`` (the API keys), and with
   pagers and password prompts off.
-- ``resolve`` also understands Git Bash paths on Windows: ``/c/code`` is ``C:/code``.
+- On Windows every path is read as Git Bash reads it, so that the file tools and a script mean
+  the same file: ``/c/code`` is ``C:/code`` and ``/tmp`` is the user's temporary folder.
 
 Errors: ``ConfigurationError`` from the constructor when ``root`` is not a folder or bash is
 missing. File errors become ``ToolExecutionError`` with the system's own words.
@@ -33,6 +34,7 @@ from coding_harness.workspace.workspace import ProgramResult, ResolvedPath
 
 _IS_WINDOWS = os.name == "nt"
 _GIT_BASH_DRIVE = re.compile(r"^/([a-zA-Z])(?=/|$)")
+_GIT_BASH_TEMPORARY = re.compile(r"^/tmp(?=/|$)")
 
 # Nothing may wait for a person: no pager, no editor, no password.
 _QUIET_VARIABLES = {
@@ -52,8 +54,11 @@ class LocalWorkspace:
 
         self._root = root.resolve()
         self._bash = _find_bash()
+
+        # Windows ignores the case of variable names and lists them in capitals.
+        hidden = {name.upper() for name in hidden_variables}
         self._environment = {
-            name: value for name, value in os.environ.items() if name not in hidden_variables
+            name: value for name, value in os.environ.items() if name.upper() not in hidden
         } | _QUIET_VARIABLES
 
     @property
@@ -82,6 +87,7 @@ class LocalWorkspace:
         """Return ``path`` as an absolute path of this system."""
         if _IS_WINDOWS:
             path = _GIT_BASH_DRIVE.sub(r"\1:/", path)
+            path = _GIT_BASH_TEMPORARY.sub(lambda _: tempfile.gettempdir(), path)
 
         return self._root / path
 
@@ -114,14 +120,16 @@ class LocalWorkspace:
 
     async def read_file(self, path: str) -> bytes:
         """Return the content of the file at ``path``."""
+        file_path = self._absolute(path)
+
         # Windows would say only "Permission denied".
-        if self._absolute(path).is_dir():
+        if file_path.is_dir():
             raise ToolExecutionError(f"{path} is a folder.")
 
         try:
-            return await asyncio.to_thread(self._absolute(path).read_bytes)
-        except OSError as error:
-            raise ToolExecutionError(f"{path} could not be read: {error.strerror}.") from error
+            return await asyncio.to_thread(file_path.read_bytes)
+        except (OSError, ValueError) as error:  # ValueError: a null character
+            raise ToolExecutionError(f"{path} could not be read: {_reason(error)}.") from error
 
     async def write_file(self, path: str, content: bytes) -> None:
         """Make ``content`` the content of the file at ``path``, creating its folders."""
@@ -130,8 +138,13 @@ class LocalWorkspace:
         try:
             file_path.parent.mkdir(parents=True, exist_ok=True)
             await asyncio.to_thread(file_path.write_bytes, content)
-        except OSError as error:
-            raise ToolExecutionError(f"{path} could not be written: {error.strerror}.") from error
+        except (OSError, ValueError) as error:
+            raise ToolExecutionError(f"{path} could not be written: {_reason(error)}.") from error
+
+
+def _reason(error: OSError | ValueError) -> str:
+    """Return the system's own words, without its error number and path."""
+    return (error.strerror if isinstance(error, OSError) else None) or str(error)
 
 
 # ---- Bash ----

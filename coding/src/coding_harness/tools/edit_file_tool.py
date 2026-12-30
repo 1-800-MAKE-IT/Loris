@@ -52,7 +52,8 @@ def edit_file_definition(
         pattern = _either_line_ending(arguments.old_text)
 
         # ---- 1. The text must be there, once ----
-        count = len(pattern.findall(text))
+        # Looking ahead also counts places that overlap: "aa" is in "aaa" twice.
+        count = len(re.findall(f"(?={pattern.pattern})", text))
 
         if count == 0:
             raise ToolExecutionError(
@@ -68,14 +69,14 @@ def edit_file_definition(
 
         # ---- 2. The new text; a function, so that its backslashes mean nothing ----
         new_text = with_line_endings_of(arguments.new_text, text)
-        edited = pattern.sub(lambda _: new_text, text)
+        edited, replaced = pattern.subn(lambda _: new_text, text)
 
         if edited == text:
             raise ToolExecutionError("old_text and new_text are the same; nothing changed.")
 
         await workspace.write_file(arguments.path, edited.encode("utf-8"))
 
-        return f"Replaced {count} occurrence{'s' if count > 1 else ''} in {arguments.path}."
+        return f"Replaced {replaced} occurrence{'s' if replaced > 1 else ''} in {arguments.path}."
 
     return ToolDefinition(
         name=ToolName("edit_file"),

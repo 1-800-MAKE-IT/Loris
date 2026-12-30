@@ -13,9 +13,12 @@ Contract
     the rest.
 
 Errors the model can act on: an invalid pattern, a pattern that leaves the workspace, a timeout.
-Git would search there, so this check is what keeps a restricted workspace closed.
 
-This module does NOT follow links to folders.
+Git itself would search outside the workspace, through such a pattern or through a Windows folder
+link (a junction). So both the pattern and the folder of every result are checked; that is what
+keeps a restricted workspace closed.
+
+This module does NOT search nested repositories, or links to folders where git sees them.
 """
 
 import re
@@ -34,8 +37,9 @@ from coding_harness.workspace.secret_files import SECRET_FILE_EXCLUSIONS
 _TIMEOUT_SECONDS: Final = 60
 _MAXIMUM_LINE_CHARACTERS: Final = 300
 
-# Without quotePath=false git writes "\303\251" for an accented letter.
-_GIT: Final = ("git", "-c", "core.quotePath=false")
+# A user's own setting would make every text search fail.
+_GIT: Final = ("git", "-c", "submodule.recurse=false")
+_MATCHING_LINE: Final = re.compile(r"^([^\0\n]+)\0(\d+)[\0:](.*)$", re.MULTILINE)
 _LEAVES_THE_WORKSPACE: Final = re.compile(r"^(/|[a-zA-Z]:)|(^|/)\.\.(/|$)")
 
 _DESCRIPTION: Final = (
@@ -85,7 +89,7 @@ def search_files_definition(
         if result.exit_code is not None and result.exit_code > 1:
             raise ToolExecutionError(f"The search failed: {result.output.strip()[:500]}")
 
-        return _shown(result.output)
+        return _shown(_found(result.output, workspace, is_text=arguments.text_pattern is not None))
 
     return ToolDefinition(
         name=ToolName("search_files"),
@@ -113,17 +117,33 @@ async def _search_command(workspace: Workspace, text_pattern: str | None) -> lis
 
     # ---- 2. What to look for ----
     if text_pattern is not None:
-        return ["grep", *scope, "--no-color", "-n", "-I", "-P", "-e", text_pattern]
+        return ["grep", *scope, "--no-color", "-z", "-n", "-I", "-P", "-e", text_pattern]
 
     if ignored.exit_code == 1:
-        return ["ls-files", "--cached", "--others", "--exclude-standard", "--deduplicate"]
+        return ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"]
 
-    return ["grep", *scope, "--no-color", "-l", "-e", ""]
+    return ["grep", *scope, "--no-color", "-z", "-l", "-e", ""]
 
 
-def _shown(output: str) -> str:
+def _found(output: str, workspace: Workspace, *, is_text: bool) -> list[str]:
+    """Return the results in git's output that are inside the workspace, as lines."""
+    # A null character ends each path, so git's own warnings cannot pass for results.
+    if is_text:
+        matches = [match.groups() for match in _MATCHING_LINE.finditer(output)]
+        found = [(path, f"{path}:{number}:{text.rstrip()}") for path, number, text in matches]
+    else:
+        paths = [part.rpartition("\n")[2] for part in output.split("\0")[:-1]]
+        found = [(path, path) for path in paths]
+
+    folders = {path.rpartition("/")[0] for path, _ in found}
+    inside = {folder for folder in folders if workspace.resolve(folder or ".").is_inside}
+
+    return [line for path, line in found if path.rpartition("/")[0] in inside]
+
+
+def _shown(found: list[str]) -> str:
     """Return the lines that fit, and a note on the ones that do not."""
-    lines = [_cut(line.rstrip("\r")) for line in output.split("\n") if line]
+    lines = [_cut(line) for line in found]
 
     if not lines:
         return "Nothing found. `*` stops at a `/`; `**/` matches folders of any depth."

@@ -4,7 +4,8 @@ Contract
 --------
 - ``WriteFileArguments``: ``{path, content}``.
 - ``write_file_definition(workspace) -> ToolDefinition``. The tool writes ``content`` as UTF-8
-  and creates missing folders. A text file that is replaced keeps its kind of line ending.
+  and creates missing folders. A text file that is replaced keeps its kind of line ending and
+  its byte-order mark; a new file gets the content exactly as given.
 
 Errors the model can act on: a file that cannot be written.
 
@@ -19,7 +20,7 @@ from base_harness.config import HarnessDataModel
 from base_harness.errors import ToolExecutionError
 from base_harness.tools import NoConfiguration, ToolDefinition
 from base_harness.types import ToolName
-from coding_harness.tools.file_text import read_text, with_line_endings_of
+from coding_harness.tools.file_text import BYTE_ORDER_MARK, read_text, with_line_endings_of
 from coding_harness.workspace import Workspace
 
 _DESCRIPTION: Final = (
@@ -45,9 +46,13 @@ def write_file_definition(
         try:
             existing = await read_text(workspace, arguments.path)
         except ToolExecutionError:
-            existing = ""  # A new file, or one whose line endings do not matter.
+            existing = ""  # A new file, or one that is not text.
 
         content = with_line_endings_of(arguments.content, existing)
+
+        if existing.startswith(BYTE_ORDER_MARK):
+            content = BYTE_ORDER_MARK + content.removeprefix(BYTE_ORDER_MARK)
+
         await workspace.write_file(arguments.path, content.encode("utf-8"))
 
         return f"Wrote {arguments.path}."

@@ -23,7 +23,7 @@ from base_harness.config import HarnessDataModel
 from base_harness.errors import ToolExecutionError
 from base_harness.tools import NoConfiguration, ToolDefinition
 from base_harness.types import ToolName
-from coding_harness.tools.file_text import read_text
+from coding_harness.tools.file_text import BYTE_ORDER_MARK, read_text
 from coding_harness.tools.output_limits import MAXIMUM_OUTPUT_CHARACTERS, whole_lines_that_fit
 from coding_harness.workspace import Workspace
 
@@ -48,7 +48,7 @@ def read_file_definition(
 
     async def read(arguments: ReadFileArguments, _: NoConfiguration) -> str:
         """Return the page the model asked for."""
-        text = (await read_text(workspace, arguments.path)).removeprefix("\ufeff")
+        text = (await read_text(workspace, arguments.path)).removeprefix(BYTE_ORDER_MARK)
         lines = text.replace("\r\n", "\n").removesuffix("\n").split("\n")
 
         if not text:

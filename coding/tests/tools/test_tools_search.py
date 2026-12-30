@@ -9,6 +9,7 @@ Contract under test (``search_files_tool.py``):
 """
 
 import subprocess
+import sys
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
@@ -79,6 +80,24 @@ async def test_a_pattern_cannot_leave_the_workspace(tmp_path: Path) -> None:
         outcome = await search.invoke({"file_pattern": pattern, "text_pattern": "needle"}, {})
         assert outcome.is_error
         assert "must stay inside" in outcome.content
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="git follows folder links on Windows only")
+@pytest.mark.parametrize("is_repository", [True, False])
+async def test_a_folder_link_does_not_lead_out(
+    tmp_path: Path, link_folder: Callable[[Path, Path], None], is_repository: bool
+) -> None:
+    root, outside = tmp_path / "root", tmp_path / "outside"
+    fill(root)
+    fill(outside)
+    if is_repository:
+        make_repository(root)
+    link_folder(root / "link", outside)
+    workspace = LocalWorkspace(root, hidden_variables=())
+    search = BoundTool(reading_tool_definitions(workspace)[1], NoConfiguration())
+
+    for arguments in ({}, {"text_pattern": "needle"}, {"file_pattern": "link/**"}):
+        assert "link" not in (await search.invoke(arguments, {})).content
 
 
 async def test_bad_patterns_and_long_results_are_explained(

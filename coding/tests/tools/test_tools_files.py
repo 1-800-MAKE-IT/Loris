@@ -69,6 +69,10 @@ async def test_an_edit_replaces_only_text_that_occurs_once(
     file = tmp_path / "code.py"
     file.write_bytes(b"a = 1\nb = 1\n")
 
+    (tmp_path / "overlap").write_bytes(b"aaa")
+    overlap = await call_tool("edit_file", path="overlap", old_text="aa", new_text="b")
+    assert "occurs 2 times" in overlap.content
+
     twice = await call_tool("edit_file", path="code.py", old_text="= 1", new_text="= 2")
     missing = await call_tool("edit_file", path="code.py", old_text="c = 1", new_text="")
     same = await call_tool("edit_file", path="code.py", old_text="a = 1", new_text="a = 1")
@@ -98,7 +102,7 @@ async def test_a_windows_file_stays_one(call_tool: ToolCaller, tmp_path: Path) -
     assert file.read_bytes() == b"\xef\xbb\xbf1\r\n2\r\n2.5\r\nthree\r\n"
 
     await call_tool("write_file", path="windows.txt", content="new\nfile\n")
-    assert file.read_bytes() == b"new\r\nfile\r\n"
+    assert file.read_bytes() == b"\xef\xbb\xbfnew\r\nfile\r\n"
 
 
 # ---- write_file ----

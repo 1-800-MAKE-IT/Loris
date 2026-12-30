@@ -16,6 +16,7 @@ Public names (frozen, slotted dataclasses):
     free-form reply; a JSON schema asks for structured output (the gate);
   - ``on_text: Callable[[str], None] | None`` (default ``None``): called with each piece of
     the reply's text as it arrives, to show it early. The reply holds the whole text either way.
+    It must not raise: an error of its own would look like one of the reply.
 - ``ModelResponse``: one completed call.
   - ``message: AssistantMessage``: the model's reply;
   - ``usage: TokenUsage``: the call's token usage.
