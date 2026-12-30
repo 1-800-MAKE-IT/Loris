@@ -138,9 +138,6 @@ def provider_settings_for(surface: ClaudeSurface, base_url: str) -> ProviderSett
     )
 
 
-# ---- Reading what was sent ------------------------------------------------------------------
-
-
 def described(requests: tuple[RecordedRequest, ...]) -> object:
     """The requests as plain data, with the random tool call ids renamed."""
     text = json.dumps(
@@ -191,9 +188,6 @@ async def requests_of_one_run(surface: ClaudeSurface, prompt_directory: Path) ->
     assert result.output == Total(total=3)
 
     return described(server.journal.requests)
-
-
-# ---- The comparison -------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("surface", list(ClaudeSurface))
