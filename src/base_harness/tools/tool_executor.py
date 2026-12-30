@@ -4,7 +4,7 @@ Contract
 --------
 Public name:
 - ``execute_tool_calls(calls, tools, *, config, events, scope) ->
-  list[ToolResultBlockParam]``: runs the calls sequentially, in call order (no
+  list[ToolResultBlock]``: runs the calls sequentially, in call order (no
   timeouts). For each call:
   1. it emits ``ToolCallStarted`` with ``arguments_preview=events.preview(arguments)``;
   2. an unknown tool name gives the outcome ``"Unknown tool '<name>'. Call one of the
@@ -14,7 +14,7 @@ Public name:
      ``output_preview=events.preview(outcome.content)``;
   4. it appends ``tool_result_block(call identifier, outcome content, is_error=...)``.
   It returns the blocks in call order; the caller puts all of them into ONE user
-  message (``types.user_tool_results_message`` takes ``ToolResultBlockParam`` blocks).
+  message (``types.user_tool_results_message`` takes ``ToolResultBlock`` blocks).
 
 Timing: every ``occurred_at`` is ``time.time()``; ``duration_seconds`` is measured with
 ``time.perf_counter()`` around step 2.
@@ -29,7 +29,6 @@ does NOT build the user message.
 import time
 from collections.abc import Mapping, Sequence
 
-from anthropic.types import ToolResultBlockParam
 from langchain_core.runnables import RunnableConfig
 
 from base_harness.observability import (
@@ -39,7 +38,7 @@ from base_harness.observability import (
     ToolCallStarted,
 )
 from base_harness.tools.agent_tool import AgentTool, ToolOutcome
-from base_harness.types import ToolCall, ToolName, tool_result_block
+from base_harness.types import ToolCall, ToolName, ToolResultBlock, tool_result_block
 
 # ---- Execution ----
 
@@ -51,9 +50,9 @@ async def execute_tool_calls(
     config: RunnableConfig,
     events: EventDispatcher,
     scope: EventScope,
-) -> list[ToolResultBlockParam]:
+) -> list[ToolResultBlock]:
     """Run ``calls`` one after another and return their ``tool_result`` blocks in order."""
-    blocks: list[ToolResultBlockParam] = []
+    blocks: list[ToolResultBlock] = []
 
     for call in calls:
         # ---- 1. Started ----

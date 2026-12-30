@@ -13,11 +13,11 @@ package imports it.
 | 6 | [`composition`](composition/README.md) | `open_harness`: turns settings into opened collaborators and closes them |
 | 5 | [`agents`](agents/README.md) | The agent classes, their shared loop, the gate, delegation |
 | 4 | [`skills`](skills/README.md) | `SKILL.md` files and the `load_skill` tool |
-| 3 | [`models`](models/README.md) | `ClaudeModelClient`: the one place a model is called |
+| 3 | [`models`](models/README.md) | `ModelClient`: the one place a model is called |
 | 3 | [`prompts`](prompts/README.md) | Jinja templates and prompt versioning |
 | 3 | [`tools`](tools/README.md) | Defining, registering, binding and running tools |
 | 3 | [`tool_library`](tool_library/README.md) | The tools the library ships (`sqlite_query`) |
-| 2 | [`providers`](providers/README.md) | The Anthropic API and Bedrock clients, prices |
+| 2 | [`providers`](providers/README.md) | Translate the library's messages for Claude, OpenAI, DeepSeek and local models; prices |
 | 2 | [`observability`](observability/README.md) | Events, the trace, metrics, JSONL, logging |
 | 2 | [`runtime`](runtime/README.md) | The run context, overrides and budget carried in `RunnableConfig` |
 | 2 | [`checkpointing`](checkpointing/README.md) | Opens the LangGraph saver: none, memory or SQLite |
@@ -25,27 +25,28 @@ package imports it.
 | 0 | [`types`](types/README.md) | Custom types: identifiers, messages, token usage |
 | 0 | [`errors`](errors/README.md) | The error catalogue |
 | - | [`prompt_templates`](prompt_templates/README.md) | The library's own templates (data) |
-| - | [`testing`](testing/README.md) | The fake Claude server; never imported by the library |
+| - | [`testing`](testing/README.md) | The fake model server; never imported by the library |
 
 Each package's `__init__.py` docstring lists what it exports. `docs/contracts/` has the exact
 API, and changes in the same commit as the code.
 
 ## The shortest complete agent
 
-This calls the real model and costs money. A real project loads its settings from YAML, as
-`graphs/src/harness_graphs/cli.py` does.
+This calls the real model and costs money. Run it from the root of this repository. A real project
+loads its agent settings from YAML too, as `graphs/src/harness_graphs/cli.py` does.
 
 ```python
 """One agent, start to finish."""
 
 import asyncio
+from pathlib import Path
 
 from base_harness.agents import AgentSettings, ReactAgent
 from base_harness.checkpointing import CheckpointerKind, CheckpointerSettings
 from base_harness.composition import RuntimeSettings, open_harness
-from base_harness.config import HarnessDataModel
+from base_harness.config import HarnessDataModel, load_settings
 from base_harness.models import ModelSettings
-from base_harness.providers import AnthropicProviderSettings
+from base_harness.providers import ProviderSettings, ProviderSettingsDocument
 from base_harness.runtime import RunBudgetSettings, RunSettings
 from base_harness.types import PromptName, ThreadId
 
@@ -66,7 +67,11 @@ RUNTIME = RuntimeSettings(
 )
 
 
-async def count(provider: AnthropicProviderSettings) -> Answer:
+PROVIDER_FILE = Path("graphs/configs/providers/anthropic.yaml")  # it lists this agent's model
+PROVIDER = load_settings(PROVIDER_FILE, ProviderSettingsDocument).provider
+
+
+async def count(provider: ProviderSettings) -> Answer:
     async with open_harness(
         RUNTIME,
         provider,
@@ -84,26 +89,26 @@ async def count(provider: AnthropicProviderSettings) -> Answer:
 
 
 if __name__ == "__main__":
-    print(asyncio.run(count(AnthropicProviderSettings(kind="anthropic"))))
+    print(asyncio.run(count(PROVIDER)))
 ```
 
 The same agent without a real model, which is how to test one:
 
 ```python
 from base_harness.testing import (
-    ClaudeSurface,
-    FakeClaudeServer,
+    FakeModelServer,
     ScriptedPolicy,
+    WireSurface,
     applied_fake_credentials,
     emit_output_reply,
 )
 
 with (
     applied_fake_credentials(),
-    FakeClaudeServer(ScriptedPolicy([emit_output_reply({"total": 5})])) as server,
+    FakeModelServer(ScriptedPolicy([emit_output_reply({"total": 5})])) as server,
 ):
-    address = server.base_url_for(ClaudeSurface.ANTHROPIC)
-    answer = asyncio.run(count(AnthropicProviderSettings(kind="anthropic", base_url=address)))
+    address = server.base_url_for(WireSurface.ANTHROPIC)
+    answer = asyncio.run(count(PROVIDER.model_copy(update={"base_url": address})))
 
 server.journal.assert_no_failures()
 assert answer == Answer(total=5)

@@ -7,7 +7,7 @@ Contract
 - ``run QUESTION --provider-config PATH --database PATH [--run-label TEXT]
   [--model MODEL_ID]``: runs the workflow once and prints the report's title,
   summary and key points, a blank line, then the usage summary per model.
-  - ``--provider-config`` names the YAML file that chooses the Anthropic API or Bedrock;
+  - ``--provider-config`` names the YAML file that chooses the provider and lists its models;
   - ``--model`` overrides the model of every agent and subagent for this run through the
     ``RunnableConfig`` cascade (the gate's verifier keeps its own model).
 

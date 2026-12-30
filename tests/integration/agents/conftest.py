@@ -5,10 +5,10 @@ Contract
 - ``recorded_events`` -> ``list[HarnessEvent]``: every event the test's dispatcher
   emitted, in order.
 - ``open_agent_dependencies`` -> ``(server, *, tool_definitions=(), skills={}) ->
-  AbstractAsyncContextManager[AgentDependencies]``: opens a real Anthropic provider on
-  the server's anthropic surface (``max_retries=0``, so a refused request fails at once)
-  and yields ``AgentDependencies`` with a real ``ClaudeModelClient``, the library's
-  default prompt directory, a ``ToolRegistry`` of ``tool_definitions``, no provided
+  AbstractAsyncContextManager[AgentDependencies]``: opens a real provider on the server's
+  anthropic surface, without cache markers (they move with the conversation, so requests
+  could not be compared), and yields ``AgentDependencies`` with a real ``ModelClient``, the
+  library's default prompt directory, a ``ToolRegistry`` of ``tool_definitions``, no provided
   tool configurations, ``skills``, the commit ``"abc123"``, and a dispatcher whose one
   sink appends to ``recorded_events``.
 - ``root_config`` -> ``RunnableConfig``: a fresh run on thread ``"thread-1"`` with the
@@ -29,13 +29,13 @@ import pytest
 from langchain_core.runnables import RunnableConfig
 
 from base_harness.agents import AgentDependencies, AgentSettings
-from base_harness.models import ClaudeModelClient, ModelSettings
+from base_harness.models import ModelClient, ModelSettings
 from base_harness.observability import EventDispatcher, HarnessEvent
 from base_harness.prompts import PromptLibrary, default_prompt_directory
-from base_harness.providers import AnthropicProviderSettings, build_model_provider
+from base_harness.providers import ProviderSettings, build_model_provider
 from base_harness.runtime import RunBudgetSettings, RunSettings, build_root_runnable_config
 from base_harness.skills import Skill
-from base_harness.testing import ClaudeSurface, FakeClaudeServer
+from base_harness.testing import FakeModelServer
 from base_harness.tools import ToolDefinition, ToolRegistry
 from base_harness.types import ImmutableMapping, PromptName, SkillName, ThreadId
 
@@ -58,25 +58,22 @@ def recorded_events() -> list[HarnessEvent]:
 @pytest.fixture
 def open_agent_dependencies(
     recorded_events: list[HarnessEvent],
+    provider_settings_for: Callable[..., ProviderSettings],
 ) -> Callable[..., AbstractAsyncContextManager[AgentDependencies]]:
     @asynccontextmanager
     async def open_dependencies(
-        server: FakeClaudeServer,
+        server: FakeModelServer,
         *,
         tool_definitions: Sequence[ToolDefinition[Any, Any]] = (),
         skills: Mapping[SkillName, Skill] = ImmutableMapping(),
     ) -> AsyncIterator[AgentDependencies]:
-        provider_settings = AnthropicProviderSettings(
-            kind="anthropic",
-            base_url=server.base_url_for(ClaudeSurface.ANTHROPIC),
-            max_retries=0,
-        )
+        provider_settings = provider_settings_for(server, cache_lifetime=None)
 
         async with build_model_provider(provider_settings) as provider:
             events = EventDispatcher([_ListSink(recorded_events)], max_preview_characters=200)
 
             yield AgentDependencies(
-                model_client=ClaudeModelClient(provider, events),
+                model_client=ModelClient(provider, events),
                 prompts=PromptLibrary([default_prompt_directory()]),
                 tool_registry=ToolRegistry(tool_definitions),
                 provided_tool_configurations={},

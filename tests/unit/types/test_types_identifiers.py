@@ -80,7 +80,7 @@ def test_invalid_model_identifiers_raise_with_a_hint(value: str) -> None:
     with pytest.raises(ConfigurationError, match="Invalid model identifier: ") as caught:
         validate_model_identifier(value)
 
-    assert "`model_identifier_overrides`" in str(caught.value.hint)
+    assert "`wire_name`" in str(caught.value.hint)
 
 
 def test_fields_keep_the_path_the_rule_and_the_hint() -> None:
@@ -94,7 +94,7 @@ def test_fields_keep_the_path_the_rule_and_the_hint() -> None:
     assert tool_error["msg"].endswith("and underscores, 64 characters at most.")
     assert model_error["loc"] == ("model",)
     assert "Invalid model identifier: it must be groups" in model_error["msg"]
-    assert "`model_identifier_overrides`" in model_error["msg"]
+    assert "`wire_name`" in model_error["msg"]
 
 
 def test_every_valid_agent_name_fits_the_delegation_tool() -> None:

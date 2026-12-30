@@ -19,7 +19,7 @@ from langchain_core.runnables import RunnableConfig
 from base_harness.agents import AgentDependencies, AgentSettings, ReactAgent
 from base_harness.config import HarnessDataModel
 from base_harness.observability import AgentRunFinished, HarnessEvent
-from base_harness.testing import FakeClaudeServer, RecordedRequest, SimulatedReply, text_reply
+from base_harness.testing import FakeModelServer, RecordedRequest, SimulatedReply, text_reply
 from base_harness.types import TokenUsage
 
 type DependenciesOpener = Callable[..., AbstractAsyncContextManager[AgentDependencies]]
@@ -49,7 +49,7 @@ async def test_a_cancelled_run_finishes_as_failed_with_the_usage_so_far(
                 event_loop.call_soon_threadsafe(run.cancel)
             return text_reply("One.")
 
-    with FakeClaudeServer(CancelOnSecondCall()) as server:
+    with FakeModelServer(CancelOnSecondCall()) as server:
         async with open_agent_dependencies(server) as dependencies:
             agent = ReactAgent(
                 agent_settings("counter"), output_model=Answer, dependencies=dependencies

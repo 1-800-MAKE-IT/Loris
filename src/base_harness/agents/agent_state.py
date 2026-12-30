@@ -5,7 +5,8 @@ Contract
 Public names:
 - ``AgentState(TypedDict)``: six fields, plain JSON values only, so checkpoints hold no
   custom classes:
-  - ``messages``: the conversation, append-only (``operator.add`` reducer);
+  - ``messages``: the conversation in the library's own format, append-only
+    (``operator.add`` reducer);
   - ``model_call_count``: the model calls of this invocation (the gate's call excluded);
   - ``usage``: the ``TokenUsageDict`` of this invocation's own model calls (the gate's
     call included);

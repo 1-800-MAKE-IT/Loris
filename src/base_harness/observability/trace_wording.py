@@ -147,7 +147,7 @@ def _describe_model_call(event: _ModelCallEvent) -> tuple[TraceLine, ...]:
             model_line = (
                 f"Model: {event.model_identifier} via {provider} | in "
                 f"{usage.total_input_tokens} (cache read {usage.cache_read_input_tokens}, "
-                f"write {usage.cache_creation_input_tokens}) | out {usage.output_tokens} | "
+                f"write {usage.cache_write_input_tokens}) | out {usage.output_tokens} | "
                 f"{event.latency_seconds:.2f} s | stop {event.stop_reason}"
             )
             return (

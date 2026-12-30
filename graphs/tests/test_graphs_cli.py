@@ -1,4 +1,4 @@
-"""End to end: the ``harness-graphs run`` command against ``FakeClaudeServer``.
+"""End to end: the ``harness-graphs run`` command against ``FakeModelServer``.
 
 Contract under test (``cli.py`` and everything it composes)
 ----------------------------------------------------------
@@ -18,12 +18,12 @@ from pathlib import Path
 from click.testing import CliRunner, Result
 
 from base_harness.testing import (
-    ClaudeSurface,
-    FakeClaudeServer,
+    FakeModelServer,
     RequestJournal,
     RoutedPolicy,
     ScriptedPolicy,
     SimulatedModelPolicy,
+    WireSurface,
     emit_output_reply,
     refusal_reply,
     text_reply,
@@ -31,6 +31,8 @@ from base_harness.testing import (
 )
 from harness_graphs.cli import main
 
+# The shipped config, so the test also proves that it loads.
+PROVIDER_CONFIG = Path(__file__).parents[1] / "configs/providers/anthropic.yaml"
 QUESTION = "Which region sold the most units?"
 SQL = "SELECT region, sum(quantity) AS units FROM sales GROUP BY region ORDER BY units DESC LIMIT 1"
 VERIFIER_MARKER = "strict reviewer"
@@ -78,10 +80,13 @@ def run_command(
     created = runner.invoke(main, ["create-sample-database", str(database_path)])
     assert created.stdout.strip() == str(database_path)
 
-    with FakeClaudeServer(model or scripted_model()) as server:
-        base_url = server.base_url_for(ClaudeSurface.ANTHROPIC)
+    with FakeModelServer(model or scripted_model()) as server:
+        base_url = server.base_url_for(WireSurface.ANTHROPIC)
         provider_config.write_text(
-            f"provider: {{kind: anthropic, base_url: '{base_url}'}}\n", encoding="utf-8"
+            PROVIDER_CONFIG.read_text(encoding="utf-8").replace(
+                "https://api.anthropic.com", base_url
+            ),
+            encoding="utf-8",
         )
         paths = ["--provider-config", str(provider_config), "--database", str(database_path)]
         result = runner.invoke(
@@ -122,14 +127,14 @@ def test_run_prints_the_report_and_delegates_real_sql(tmp_path: Path) -> None:
 
 
 def test_the_model_option_reaches_every_agent_but_not_the_verifier(tmp_path: Path) -> None:
-    result, journal = run_command(tmp_path, "--model", "claude-opus-5-6")
+    result, journal = run_command(tmp_path, "--model", "claude-haiku-5-5")
 
     assert result.exit_code == 0
     models = [
         (VERIFIER_MARKER in request.system_text, request.model_identifier)
         for request in journal.requests
     ]
-    assert models == [(False, "claude-opus-5-6")] * 6 + [(True, "claude-sonnet-5-6")]
+    assert models == [(False, "claude-haiku-5-5")] * 6 + [(True, "claude-sonnet-5-6")]
 
 
 def test_a_harness_error_is_readable_and_exits_with_code_1(tmp_path: Path) -> None:

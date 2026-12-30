@@ -30,7 +30,7 @@ Everything is closed in reverse order, also when a step or your own code raises.
 
 | You pass | Why it is an argument |
 |---|---|
-| `settings`, `provider_settings` | Two documents, so one workflow runs on either provider |
+| `settings`, `provider_settings` | Two documents, so one workflow runs on any provider |
 | `tool_definitions` | Your own tools, added to the library's |
 | `provided_tool_configurations` | Tool settings known only at run time, such as a database path |
 | `prompt_directories` | Your prompts, searched before the library's |

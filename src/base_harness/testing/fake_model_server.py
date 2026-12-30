@@ -1,21 +1,21 @@
-"""``FakeClaudeServer``: a local HTTP server that the real SDK clients talk to as if to Claude.
+"""``FakeModelServer``: a local HTTP server that the real SDK clients talk to as if to a provider.
 
 Contract
 --------
-``FakeClaudeServer(policy)`` replaces only the unreachable
-model service, on all three surfaces at once (``ClaudeSurface``): the Anthropic API,
-Bedrock Mantle and bedrock-runtime. The real SDK clients, real HTTP, real SSE and real
-AWS eventstream decoding all run against it.
+``FakeModelServer(policy)`` replaces only the unreachable
+model service, on all four surfaces at once (``WireSurface``): the Anthropic API, Bedrock
+Mantle, bedrock-runtime and the OpenAI Responses API. The real SDK clients, real
+HTTP, real SSE and real AWS eventstream decoding all run against it.
 
 - ``__init__`` creates the ``RequestJournal`` and stores the policy.
-- ``__enter__`` builds a ``FakeClaudeHttpServer`` (``request_handler``) on
+- ``__enter__`` builds a ``FakeModelHttpServer`` (``request_handler``) on
   ``127.0.0.1`` and a free port, then runs its ``serve_forever(poll_interval=0.05)`` on
   a daemon thread, so an exit waits about 50 ms instead of the default 0.5 s.
 - ``__exit__`` calls ``shutdown()``, then ``server_close()``, then joins the thread.
 - ``journal``: every request that reached the server, and every failure it flagged.
 - ``port``: the bound port (``server_address[1]``).
 - ``base_url_for(surface)``: the base URL to give that surface's client
-  (``claude_surfaces.base_url_for``).
+  (``wire_surfaces.base_url_for``).
 
 Errors
 ------
@@ -33,20 +33,20 @@ Invariants
 import threading
 from typing import Self
 
-from base_harness.testing import claude_surfaces
-from base_harness.testing.claude_surfaces import ClaudeSurface
-from base_harness.testing.request_handler import FakeClaudeHttpServer
+from base_harness.testing import wire_surfaces
+from base_harness.testing.request_handler import FakeModelHttpServer
 from base_harness.testing.request_journal import RequestJournal
 from base_harness.testing.simulated_policies import SimulatedModelPolicy
+from base_harness.testing.wire_surfaces import WireSurface
 
 SHUTDOWN_POLL_INTERVAL_SECONDS = 0.05
 
 
-class FakeClaudeServer:
-    """A local Claude service look-alike, driven by a ``SimulatedModelPolicy``."""
+class FakeModelServer:
+    """A local model provider look-alike, driven by a ``SimulatedModelPolicy``."""
 
     # Set by ``__enter__``; reading them earlier raises ``AttributeError``.
-    _http_server: FakeClaudeHttpServer
+    _http_server: FakeModelHttpServer
     _serving_thread: threading.Thread
 
     def __init__(self, policy: SimulatedModelPolicy) -> None:
@@ -56,7 +56,7 @@ class FakeClaudeServer:
     # ---- Lifecycle ----------------------------------------------------------------------
 
     def __enter__(self) -> Self:
-        self._http_server = FakeClaudeHttpServer(self._policy, self._journal)
+        self._http_server = FakeModelHttpServer(self._policy, self._journal)
         self._serving_thread = threading.Thread(
             target=self._http_server.serve_forever,
             kwargs={"poll_interval": SHUTDOWN_POLL_INTERVAL_SECONDS},
@@ -83,6 +83,6 @@ class FakeClaudeServer:
         """The loopback port the server listens on."""
         return self._http_server.server_address[1]
 
-    def base_url_for(self, surface: ClaudeSurface) -> str:
+    def base_url_for(self, surface: WireSurface) -> str:
         """The base URL to give the SDK client of ``surface``."""
-        return claude_surfaces.base_url_for(surface, self.port)
+        return wire_surfaces.base_url_for(surface, self.port)

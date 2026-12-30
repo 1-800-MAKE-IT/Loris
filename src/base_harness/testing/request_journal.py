@@ -1,4 +1,4 @@
-"""A thread-safe journal of what crossed the fake Claude wire, and of what went wrong.
+"""A thread-safe journal of what crossed the fake model wire, and of what went wrong.
 
 Contract
 --------
@@ -68,5 +68,5 @@ class RequestJournal:
         listed_failures = "\n".join(f"- {failure}" for failure in failures)
 
         raise AssertionError(
-            f"The fake Claude server flagged {len(failures)} request(s):\n{listed_failures}"
+            f"The fake model server flagged {len(failures)} request(s):\n{listed_failures}"
         )

@@ -3,7 +3,7 @@
 Contract under test (``model_node.py``, ``loop_parts.py``): the run's overrides for an
 agent's name change its model, its effort and its call cap. Two ``ReactAgent``s run one
 after the other under one root config (one run context and one budget, as in a workflow)
-whose ``RunSettings`` override ``reporter`` only. Against ``FakeClaudeServer`` (anthropic
+whose ``RunSettings`` override ``reporter`` only. Against ``FakeModelServer`` (anthropic
 surface, so the wire id is the neutral id) each agent first replies with text:
 ``planner`` keeps its configured model and cap and goes on to emit, while ``reporter``
 sends the overriding model and effort and stops at its cap of one call. An override can also
@@ -25,7 +25,7 @@ from base_harness.runtime import (
     RunSettings,
     build_root_runnable_config,
 )
-from base_harness.testing import FakeClaudeServer, ScriptedPolicy, emit_output_reply, text_reply
+from base_harness.testing import FakeModelServer, ScriptedPolicy, emit_output_reply, text_reply
 from base_harness.types import EffortLevel, ThreadId
 
 type DependenciesOpener = Callable[..., AbstractAsyncContextManager[AgentDependencies]]
@@ -51,7 +51,7 @@ async def test_run_overrides_change_one_agent_only(
     )
     replies = [text_reply("Three."), emit_output_reply({"total": 3}), text_reply("Three.")]
 
-    with FakeClaudeServer(ScriptedPolicy(replies)) as server:
+    with FakeModelServer(ScriptedPolicy(replies)) as server:
         async with open_agent_dependencies(server) as dependencies:
             planner, reporter = (
                 ReactAgent(agent_settings(name), output_model=Answer, dependencies=dependencies)
@@ -83,7 +83,7 @@ async def test_an_override_can_raise_the_cap_and_change_only_the_effort(
     )
     replies = [text_reply("Counting.")] * 9 + [emit_output_reply({"total": 3})]
 
-    with FakeClaudeServer(ScriptedPolicy(replies)) as server:
+    with FakeModelServer(ScriptedPolicy(replies)) as server:
         async with open_agent_dependencies(server) as dependencies:
             settings = agent_settings("counter", max_model_calls=1)
             agent = ReactAgent(settings, output_model=Answer, dependencies=dependencies)

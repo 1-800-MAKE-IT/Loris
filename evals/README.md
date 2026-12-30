@@ -45,7 +45,8 @@ uv run harness-evals run --suite evals/suites/sales_analysis.yaml --provider-con
 
 Skip the first command if you already have the database. The second calls the real model and costs
 money: about $0.10 for the three shipped cases on the Anthropic
-API (2026-12-29). All four options are required.
+API (2026-12-29). All four options are required. To judge on another provider, change the judge's model
+in the suite and the workflow's models too (see [`graphs/`](../graphs/README.md)).
 
 ```
 region_most_units  score 5/5  PASS
@@ -85,7 +86,7 @@ check, not a measurement.
 | `src/harness_evals/prompts/` | The judge's prompt, with the scoring rules above, and its version |
 | `src/harness_evals/report.py` | The screen and JSON reports |
 | `src/harness_evals/cli.py` | The `harness-evals` command; the only file that knows the sales workflow |
-| `tests/` | The whole command against the fake Claude server |
+| `tests/` | The whole command against the fake model server |
 
 ## Judge another workflow
 

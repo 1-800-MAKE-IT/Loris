@@ -1,4 +1,4 @@
-"""Integration: ``SupervisorAgent`` over a ``GatedReactAgent``, against ``FakeClaudeServer``.
+"""Integration: ``SupervisorAgent`` over a ``GatedReactAgent``, against ``FakeModelServer``.
 
 Contract under test
 -------------------
@@ -29,7 +29,7 @@ from base_harness.observability import (
 )
 from base_harness.runtime import RunBudgetSettings, RunSettings, build_root_runnable_config
 from base_harness.testing import (
-    FakeClaudeServer,
+    FakeModelServer,
     RoutedPolicy,
     ScriptedPolicy,
     emit_output_reply,
@@ -94,7 +94,7 @@ async def test_a_gated_subagent_runs_inside_the_supervisor_with_ordered_events(
         }
     )
 
-    with FakeClaudeServer(policy) as server:
+    with FakeModelServer(policy) as server:
         async with open_agent_dependencies(server) as dependencies:
             researcher = GatedReactAgent(
                 agent_settings("researcher"),

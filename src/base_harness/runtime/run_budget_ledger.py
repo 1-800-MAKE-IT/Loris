@@ -11,9 +11,7 @@ Public names:
     ``ConfigurationError``, so no unpriced call is ever paid for. It then raises
     ``ModelBudgetExceededError`` when any cap is already reached, checked in this order:
     1. ``model_call_count >= max_model_calls``;
-    2. total input tokens ``>= max_input_tokens``, where the total is
-       ``input_tokens + cache_creation_five_minutes_input_tokens +
-       cache_creation_one_hour_input_tokens + cache_read_input_tokens``;
+    2. ``usage.total_input_tokens >= max_input_tokens``, cached tokens included;
     3. ``usage.output_tokens >= max_output_tokens``;
     4. ``estimated_cost >= max_estimated_cost``.
     A cap of ``None`` is never reached. Otherwise it increments the call count.
@@ -58,7 +56,7 @@ class RunBudgetLedger:
         if not is_priced and self._settings.max_estimated_cost is not None:
             raise ConfigurationError(
                 f"There is no price for {model_identifier}, so the cost cap cannot be enforced.",
-                hint="Add the price of every model of the run to provider.model_prices.",
+                hint="Give every model of the run a `price` in the provider config's `models`.",
             )
 
         caps_in_check_order: tuple[tuple[str, float, float | None], ...] = (

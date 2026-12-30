@@ -5,37 +5,35 @@ Contract
 Public names (frozen, slotted dataclasses):
 - ``ModelRequest``: everything one model call needs.
   - ``scope: EventScope``: the thread, run and agent path every event of the call carries;
-  - ``settings: ModelSettings``: the model and the request shape;
+  - ``settings: ModelSettings``: the model and its limits;
   - ``system_prompt: str``: the rendered system prompt;
   - ``messages: tuple[ConversationMessage, ...]``: the conversation so far (graph state;
     the client never changes it);
-  - ``tools: tuple[ToolParam, ...]``: the tool definitions, already in their final order;
+  - ``tools: tuple[ToolDescription, ...]``: what the model is told about
+    each tool, already in final order;
   - ``budget: RunBudgetLedger``: the run's ledger, which the call reserves and records in;
   - ``output_schema: Mapping[str, object] | None`` (default ``None``): ``None`` asks for a
     free-form reply; a JSON schema asks for structured output (the gate).
 - ``ModelResponse``: one completed call.
-  - ``message: ConversationMessage``: ``{"role": "assistant", "content": [block dicts]}``;
-  - ``usage: TokenUsage``: the call's token usage;
-  - ``stop_reason: str``: the API's stop reason.
+  - ``message: AssistantMessage``: the model's reply;
+  - ``usage: TokenUsage``: the call's token usage.
 
-Inputs and outputs: agents build a ``ModelRequest``; ``ClaudeModelClient.call`` returns a
+Inputs and outputs: agents build a ``ModelRequest``; ``ModelClient.call`` returns a
 ``ModelResponse``.
 
 Invariants: both are plain values with no behaviour; the ledger is the only mutable
 object a request holds.
 
-This module does NOT validate requests, build API parameters or call models.
+This module does NOT validate requests, translate messages or call models.
 """
 
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from anthropic.types import ToolParam
-
 from base_harness.models.model_settings import ModelSettings
 from base_harness.observability import EventScope
 from base_harness.runtime import RunBudgetLedger
-from base_harness.types import ConversationMessage, TokenUsage
+from base_harness.types import AssistantMessage, ConversationMessage, TokenUsage, ToolDescription
 
 # ---- Request ----
 
@@ -48,7 +46,7 @@ class ModelRequest:
     settings: ModelSettings
     system_prompt: str
     messages: tuple[ConversationMessage, ...]
-    tools: tuple[ToolParam, ...]  # already in final order
+    tools: tuple[ToolDescription, ...]  # already in final order
     budget: RunBudgetLedger
     output_schema: Mapping[str, object] | None = None  # None: free-form reply; set: the gate
 
@@ -58,8 +56,7 @@ class ModelRequest:
 
 @dataclass(frozen=True, slots=True)
 class ModelResponse:
-    """One completed model call: the assistant message, usage and stop reason."""
+    """One completed model call: the assistant message and its usage."""
 
-    message: ConversationMessage  # {"role": "assistant", "content": [block dicts]}
+    message: AssistantMessage
     usage: TokenUsage
-    stop_reason: str

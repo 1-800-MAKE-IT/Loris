@@ -14,11 +14,10 @@ Public names (all ``HarnessError`` subclasses; each sets only ``error_code``,
 - ``ModelOverloadedError``: HTTP 529 and every other status of 500 or more, and an
   ``error`` event inside a stream that began with HTTP 200 (status below 400).
 - ``ModelConnectionError``: network failures and timeouts, HTTP 408 included.
-- ``ModelRefusalError``: ``stop_reason == "refusal"``. Not recoverable by the model: a
-  refusal ends the call.
-- ``ModelOutputTruncatedError``: ``stop_reason == "max_tokens"``. Recoverable by the
-  model.
-- ``ModelContextWindowExceededError``: ``stop_reason == "model_context_window_exceeded"``.
+- ``ModelRefusalError``: the reply stopped as ``StopReason.REFUSED``. Not recoverable by
+  the model: a refusal ends the call.
+- ``ModelOutputTruncatedError``: ``StopReason.TRUNCATED``. Recoverable by the model.
+- ``ModelContextWindowExceededError``: ``StopReason.CONTEXT_WINDOW_EXCEEDED``.
   v1 has no automatic context management (no summarising or trimming of history).
 - ``ModelBudgetExceededError``: a cap of the run budget is reached (model calls, input or
   output tokens, or estimated cost), so the next call is refused.
@@ -26,11 +25,9 @@ Public names (all ``HarnessError`` subclasses; each sets only ``error_code``,
   example a reply cut off before its stop reason or a negative token count.
 
 Every class and default hint is provider-neutral: they hold for any model provider. The
-raisers are ``models/error_translation.py``, ``models/model_client.py``, the run budget
-ledger, the gate node, the providers and ``base_harness.types``. A provider passes its
-own ``hint`` at
-the raise site when it knows more (which credentials, which quota). Details never carry
-credentials or headers.
+raisers are the providers, ``models/model_client.py``, the run budget ledger, the gate node
+and ``base_harness.types``. A provider passes its own ``hint`` at the raise site when it
+knows more (which credentials, which quota). Details never carry credentials or headers.
 
 This module does NOT translate SDK or provider exceptions itself.
 """
@@ -106,14 +103,14 @@ class ModelConnectionError(ModelError):
 
 
 class ModelRefusalError(ModelError):
-    """The model refused the request (``stop_reason == "refusal"``)."""
+    """The model refused the request (``StopReason.REFUSED``)."""
 
     error_code = ErrorCode.MODEL_REFUSED
     default_hint = "Rephrase the task; the model declined it."
 
 
 class ModelOutputTruncatedError(ModelError):
-    """The model output was cut off at the output token limit (``stop_reason == "max_tokens"``)."""
+    """The model output was cut off at the output token limit (``StopReason.TRUNCATED``)."""
 
     error_code = ErrorCode.MODEL_OUTPUT_TRUNCATED
     default_hint = "Ask for a shorter answer, or raise `max_tokens` in the model settings."

@@ -1,71 +1,63 @@
-"""``ClaudeModelClient``: the one place where the library calls Claude.
+"""``ModelClient``: the one place where the library calls a model, whoever serves it.
 
 Contract
 --------
-``class ClaudeModelClient(provider: ModelProvider, events: EventDispatcher)``:
+``class ModelClient(provider: ModelProvider, events: EventDispatcher)``:
+- ``require_supported(settings: ModelSettings) -> ModelEntry``: the provider's entry for the
+  model. ``ConfigurationError`` when it is not listed or does not accept the effort level.
 - ``async call(request: ModelRequest) -> ModelResponse`` does these steps in order:
-  1. reserves the call in the budget, which may raise before anything is sent;
+  1. ``require_supported``, then reserves the call in the budget. Either may raise; nothing
+     has been sent and no event emitted then;
   2. emits ``ModelCallStarted``;
-  3. ``build_request_parameters`` for the provider's native id of the model;
-  4. ``async with provider.messages.stream(**parameters) as stream`` and
-     ``await stream.get_final_message()`` (always streaming). An exception is
-     translated: ``None`` re-raises it; otherwise ``ModelCallFailed`` is emitted and the
-     translated error raised ``from`` it, without the HTTP error beneath it;
-  5. ``TokenUsage``, with cache writes per lifetime; a reply without that split counts
-     them all under the configured ``prompt_caching.time_to_live``;
-  6-7. the cost, and the assistant message as plain block dicts;
-  8. emits ``ModelCallCompleted`` (preview, ``stream.request_id``),
-     then ``request.budget.record_usage(usage, cost)``;
-  9. raises ``ModelResponseInvalidError`` for a reply cut off before its stop reason, and
-     ``ModelOutputTruncatedError``, ``ModelRefusalError`` or
-     ``ModelContextWindowExceededError`` for the stop reasons that end the call;
-  10. returns ``ModelResponse(message, tool calls, usage, stop_reason)``.
+  3. ``provider.complete``. A ``ModelError`` emits ``ModelCallFailed`` and propagates; any
+     other exception propagates without an event;
+  4. the cost, ``None`` when the model is unpriced;
+  5. emits ``ModelCallCompleted``, then ``request.budget.record_usage(usage, cost)``;
+  6. raises for a reply that cannot be used: ``ModelResponseInvalidError`` when it was cut off
+     before its stop reason, else ``ModelOutputTruncatedError``, ``ModelRefusalError`` or
+     ``ModelContextWindowExceededError``;
+  7. returns ``ModelResponse(message, usage)``.
 
-Clocks: events use ``time.time()``; latency is ``time.perf_counter()`` around step 4.
-Invariants: events, prices and the ledger see the neutral model id; only the request
-carries the native one. ``request.messages`` is never changed.
+Clocks: events use ``time.time()``; latency is ``time.perf_counter()`` around step 3.
+Invariants: events and the ledger see the neutral model id. The request is never changed.
 
-This module does NOT construct SDK clients, retry (the SDK does) or decide what an
-agent does with a response.
+This module knows no vendor. It does NOT translate messages or errors (the providers do),
+retry (the SDKs do) or decide what an agent does with a response.
 """
 
 import time
-from typing import Any, cast
-
-from anthropic import APIConnectionError
 
 from base_harness.errors import (
     ModelContextWindowExceededError,
+    ModelError,
     ModelOutputTruncatedError,
     ModelRefusalError,
     ModelResponseInvalidError,
 )
-from base_harness.models.error_translation import translate_model_error
 from base_harness.models.model_request import ModelRequest, ModelResponse
-from base_harness.models.request_parameters import build_request_parameters
+from base_harness.models.model_settings import ModelSettings
 from base_harness.observability import (
     EventDispatcher,
     ModelCallCompleted,
     ModelCallFailed,
     ModelCallStarted,
 )
-from base_harness.providers import ModelProvider
-from base_harness.types import (
-    ConversationMessage,
-    ModelIdentifier,
-    TokenUsage,
-    text_of_message,
-)
+from base_harness.providers import CompletionRequest, ModelEntry, ModelProvider
+from base_harness.types import ModelIdentifier, StopReason, text_of_message
 
 # ---- Client ----
 
 
-class ClaudeModelClient:
-    """Calls Claude through the injected provider: budget, events, usage, cost and errors."""
+class ModelClient:
+    """Calls models through the injected provider: budget, events, usage and cost."""
 
     def __init__(self, provider: ModelProvider, events: EventDispatcher) -> None:
         self._provider = provider
         self._events = events
+
+    def require_supported(self, settings: ModelSettings) -> ModelEntry:
+        """Return the provider's entry for the model, once it accepts these settings."""
+        return self._provider.models.entry_for(settings.model_identifier, settings.effort)
 
     async def call(self, request: ModelRequest) -> ModelResponse:
         """Make one model call for ``request``; see the module docstring for the steps."""
@@ -73,9 +65,9 @@ class ClaudeModelClient:
         model_identifier = ModelIdentifier(settings.model_identifier)
         provider_name = self._provider.provider_name
 
-        # ---- 1. Reserve the call in the run budget ----
-        is_priced = self._provider.price_table.price_for(model_identifier) is not None
-        request.budget.reserve_model_call(model_identifier, is_priced=is_priced)
+        # ---- 1. The model, and the call's place in the run budget ----
+        model = self.require_supported(settings)
+        request.budget.reserve_model_call(model_identifier, is_priced=model.price is not None)
 
         # ---- 2. Started ----
         self._events.emit(
@@ -87,108 +79,76 @@ class ClaudeModelClient:
             )
         )
 
-        # ---- 3. Request parameters ----
-        parameters = build_request_parameters(
-            request,
-            native_model_identifier=self._provider.native_model_identifier(model_identifier),
-        )
-
-        # ---- 4. Stream through the provider's SDK client ----
+        # ---- 3. The call ----
         started_at = time.perf_counter()
 
         try:
-            async with self._provider.messages.stream(**cast(dict[str, Any], parameters)) as stream:
-                message = await stream.get_final_message()
-        except Exception as error:
-            translated = translate_model_error(error, self._provider)
-            if translated is None:
-                raise
-
+            reply = await self._provider.complete(
+                CompletionRequest(
+                    model=model,
+                    max_tokens=settings.max_tokens,
+                    effort=settings.effort,
+                    system_prompt=request.system_prompt,
+                    messages=request.messages,
+                    tools=request.tools,
+                    output_schema=request.output_schema,
+                )
+            )
+        except ModelError as error:
             self._events.emit(
                 ModelCallFailed(
                     scope=request.scope,
                     occurred_at=time.time(),
                     model_identifier=model_identifier,
                     provider_name=provider_name,
-                    error_code=translated.error_code,
+                    error_code=error.error_code,
                     latency_seconds=time.perf_counter() - started_at,
                 )
             )
-
-            # The HTTP error beneath it can quote the API key; the SDK's message is redacted.
-            if isinstance(error, APIConnectionError):
-                error.__cause__ = None
-
-            raise translated from error
+            raise
 
         latency_seconds = time.perf_counter() - started_at
 
-        # ---- 5. Token usage, with the per-lifetime cache-write split ----
-        reported_usage = message.usage
-        cache_creation = reported_usage.cache_creation
-        unsplit_cache_write_tokens = reported_usage.cache_creation_input_tokens or 0
+        # ---- 4. Cost ----
+        cost = None if model.price is None else model.price.cost_of(reply.usage)
 
-        if cache_creation is not None:
-            five_minutes_cache_write_tokens = cache_creation.ephemeral_5m_input_tokens
-            one_hour_cache_write_tokens = cache_creation.ephemeral_1h_input_tokens
-        elif settings.prompt_caching.time_to_live == "1h":
-            five_minutes_cache_write_tokens = 0
-            one_hour_cache_write_tokens = unsplit_cache_write_tokens
-        else:
-            five_minutes_cache_write_tokens = unsplit_cache_write_tokens
-            one_hour_cache_write_tokens = 0
-
-        usage = TokenUsage(
-            input_tokens=reported_usage.input_tokens,
-            output_tokens=reported_usage.output_tokens,
-            cache_creation_five_minutes_input_tokens=five_minutes_cache_write_tokens,
-            cache_creation_one_hour_input_tokens=one_hour_cache_write_tokens,
-            cache_read_input_tokens=reported_usage.cache_read_input_tokens or 0,
-        )
-
-        # ---- 6. Cost ----
-        cost = self._provider.price_table.cost_of(model_identifier, usage)
-
-        # ---- 7. The assistant message as plain block dicts ----
-        content = [block.model_dump(mode="json", exclude_none=True) for block in message.content]
-        assistant_message = cast(ConversationMessage, {"role": "assistant", "content": content})
-
-        # ---- 8. Completed ----
+        # ---- 5. Completed, and charged to the run ----
         self._events.emit(
             ModelCallCompleted(
                 scope=request.scope,
                 occurred_at=time.time(),
                 model_identifier=model_identifier,
                 provider_name=provider_name,
-                usage=usage,
+                usage=reply.usage,
                 estimated_cost=cost,
                 latency_seconds=latency_seconds,
-                stop_reason=message.stop_reason,
-                text_preview=self._events.preview(text_of_message(assistant_message)),
-                request_identifier=stream.request_id,
+                stop_reason=reply.stop_reason,
+                text_preview=self._events.preview(text_of_message(reply.message)),
+                request_identifier=reply.request_identifier,
             )
         )
 
-        request.budget.record_usage(usage, cost)
+        request.budget.record_usage(reply.usage, cost)
 
-        # ---- 9. Stop reasons that end the call ----
-        stop_reason = message.stop_reason
+        # ---- 6. Replies that cannot be used ----
+        match reply.stop_reason:
+            case None:
+                raise ModelResponseInvalidError(
+                    "The reply stream ended before the reply was complete."
+                )
 
-        if stop_reason is None:
-            raise ModelResponseInvalidError("The reply stream ended before the reply was complete.")
+            case StopReason.TRUNCATED:
+                raise ModelOutputTruncatedError(
+                    f"The reply hit max_tokens ({settings.max_tokens}) before it finished."
+                )
 
-        if stop_reason == "max_tokens":
-            raise ModelOutputTruncatedError(
-                f"The reply hit max_tokens ({settings.max_tokens}) before it finished."
-            )
+            case StopReason.REFUSED:
+                raise ModelRefusalError("The model declined the request.")
 
-        if stop_reason == "refusal":
-            raise ModelRefusalError("The model declined the request.")
+            case StopReason.CONTEXT_WINDOW_EXCEEDED:
+                raise ModelContextWindowExceededError(
+                    "The conversation exceeds the model's context window."
+                )
 
-        if stop_reason == "model_context_window_exceeded":
-            raise ModelContextWindowExceededError(
-                "The conversation exceeds the model's context window."
-            )
-
-        # ---- 10. Response ----
-        return ModelResponse(assistant_message, usage, stop_reason)
+        # ---- 7. Response ----
+        return ModelResponse(reply.message, reply.usage)

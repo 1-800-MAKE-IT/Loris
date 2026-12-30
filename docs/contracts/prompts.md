@@ -81,8 +81,8 @@ Re-exports exactly: `PromptLibrary`, `RenderedPrompt`, `default_prompt_directory
 | `integration/prompts/test_prompts_repository_manifests.py` | This repository's own versions are current. |
 
 ## `skills/`
-Layer 4. It imports `tools`, `config`, `errors`, `types`, `pydantic`, and `anthropic.types` and
-`langchain_core` for the `AgentTool` signatures.
+Layer 4. It imports `tools`, `config`, `errors`, `types`, `pydantic`, and `langchain_core` for
+the `AgentTool` signatures.
 
 A skill is `<skills directory>/<skill-name>/SKILL.md`: YAML frontmatter between two `---` lines,
 then a Markdown body.

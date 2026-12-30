@@ -6,7 +6,7 @@ Public names:
 - ``GateVerdict(HarnessDataModel)``: the verifier's structured output.
   - ``approved: bool``: true only if the output fully completes the task;
   - ``feedback: str``: concrete fixes when not approved; may be empty when approved.
-  Its ``model_json_schema()`` is the request's ``output_config.format`` schema.
+  Its ``model_json_schema()`` is the request's output schema.
 - ``Gate``: a frozen, slotted dataclass ``{settings: GateSettings, system_prompt:
   RenderedPrompt}``. ``GatedReactAgent`` builds it, rendering ``system_prompt`` once
   with the reviewed agent's ``agent_name`` and ``description``.

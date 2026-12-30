@@ -42,6 +42,8 @@ class GatedReactAgent[OutputT: BaseModel]:
         output_model: type[OutputT],
         dependencies: AgentDependencies,
     ) -> None:
+        dependencies.model_client.require_supported(gate_settings.model)
+
         verifier_system_prompt = dependencies.prompts.render(
             gate_settings.system_prompt,
             {"agent_name": settings.name, "description": settings.description},

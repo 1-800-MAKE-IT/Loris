@@ -5,6 +5,7 @@ Contract under test
 - Invalid arguments give ``ToolOutcome(<feedback>, is_error=True)``: the header, one
   ``- <loc>: <msg>`` line per error, then the footer. Nothing is coerced (``"3"`` is not
   an int).
+- Arguments that are not a JSON object arrive as text, and get feedback too.
 - A nested error is located with dots, and an error of the whole model as ``(root)``.
 - A plain function runs in a worker thread (``asyncio.to_thread``) and an ``async def``
   function is awaited on the event loop's thread; success gives
@@ -124,6 +125,14 @@ async def test_tool_execution_error_gives_an_error_outcome(hint: str, text: str)
     outcome = await bound(failing_probe).invoke({"name": "Ada"}, CONFIG)
 
     assert outcome == ToolOutcome(text, is_error=True)
+
+
+@pytest.mark.parametrize("arguments", ['{"name": "Ada",}', "[1]", ""])
+async def test_arguments_that_are_not_an_object_give_feedback(arguments: str) -> None:
+    outcome = await bound(sync_probe).invoke(arguments, CONFIG)
+
+    assert outcome.is_error
+    assert outcome.content.startswith("The arguments are invalid:\n- (root): ")
 
 
 async def test_a_result_that_is_not_text_raises() -> None:

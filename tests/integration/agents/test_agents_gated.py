@@ -1,4 +1,4 @@
-"""Integration: ``GatedReactAgent`` against ``FakeClaudeServer``, with the real SDK.
+"""Integration: ``GatedReactAgent`` against ``FakeModelServer``, with the real SDK.
 
 Contract under test (``gate_node.py``, ``tools_node.py``, ``graph_builder.py``). The
 verifier is routed by its system-prompt marker and answers ``text_reply(<verdict
@@ -31,7 +31,7 @@ from base_harness.agents import (
 )
 from base_harness.config import HarnessDataModel
 from base_harness.errors import ModelResponseInvalidError
-from base_harness.models import ModelSettings, PromptCachingSettings
+from base_harness.models import ModelSettings
 from base_harness.runtime import (
     AgentRuntimeOverrides,
     RunBudgetSettings,
@@ -39,7 +39,7 @@ from base_harness.runtime import (
     build_root_runnable_config,
 )
 from base_harness.testing import (
-    FakeClaudeServer,
+    FakeModelServer,
     RecordedRequest,
     RequestJournal,
     RoutedPolicy,
@@ -93,7 +93,7 @@ async def run_gated_agent(
         }
     )
 
-    with FakeClaudeServer(policy) as server:
+    with FakeModelServer(policy) as server:
         async with open_agent_dependencies(server) as dependencies:
             agent = GatedReactAgent(
                 settings, GATE_SETTINGS, output_model=Answer, dependencies=dependencies
@@ -152,14 +152,10 @@ async def test_a_rejection_is_fed_back_and_the_revised_emit_skips_the_gate(
     agent_settings: SettingsFactory,
 ) -> None:
     verdict = json.dumps({"approved": False, "feedback": "Recount."})
-    without_cache_markers = ModelSettings(
-        model_identifier="claude-opus-5-5",
-        prompt_caching=PromptCachingSettings(enabled=False),
-    )
     result, journal = await run_gated_agent(
         open_agent_dependencies,
         root_config,
-        agent_settings("counter").model_copy(update={"model": without_cache_markers}),
+        agent_settings("counter"),
         [
             text_reply("One. " * 300),
             emit_output_reply({"total": 4}),

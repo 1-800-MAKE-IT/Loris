@@ -41,7 +41,7 @@ from pydantic import JsonValue
 from base_harness.agents import AgentDependencies
 from base_harness.checkpointing import open_checkpointer
 from base_harness.composition.runtime_settings import RuntimeSettings
-from base_harness.models import ClaudeModelClient
+from base_harness.models import ModelClient
 from base_harness.observability import (
     EventDispatcher,
     EventSink,
@@ -130,7 +130,7 @@ async def open_harness(
 
         # ---- 4. What every agent is constructed with ----
         agent_dependencies = AgentDependencies(
-            model_client=ClaudeModelClient(provider, events),
+            model_client=ModelClient(provider, events),
             prompts=prompts,
             tool_registry=tool_registry,
             provided_tool_configurations=provided_tool_configurations,

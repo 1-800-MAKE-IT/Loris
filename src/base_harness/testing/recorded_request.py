@@ -1,26 +1,28 @@
-"""An immutable record of one request that reached the fake Claude server.
+"""An immutable record of one request that reached the fake model server.
 
 Contract
 --------
 ``RecordedRequest``: frozen dataclass with
-- ``surface``: the ``ClaudeSurface`` its path routed to;
+- ``surface``: the ``WireSurface`` its path routed to;
 - ``path``: the request path, as sent;
 - ``headers``: the request headers, names lower-cased;
 - ``body``: the parsed JSON object;
-- ``streaming``: ``body.get("stream") is True`` on ANTHROPIC and BEDROCK_MANTLE, and the
-  routed ``runtime_streaming`` on BEDROCK_RUNTIME.
+- ``streaming``: the routed ``runtime_streaming`` on BEDROCK_RUNTIME, and
+  ``body.get("stream") is True`` elsewhere.
 The server (``request_handler``) builds it; tests and policies only read it.
 
 Read-only properties, for writing assertions and policy rules:
 - ``model_identifier``: ``body["model"]``, or the path model id on BEDROCK_RUNTIME
   (whose body carries no ``model``);
-- ``messages``: the ``messages`` list as a tuple;
-- ``system_text``: the text of a string ``system``, or the text blocks of a block-list
-  ``system`` joined with newlines; ``""`` when absent;
+- ``messages``: the ``messages`` list as a tuple; on OPENAI_RESPONSES, the ``input`` items;
+- ``system_text``: ``instructions`` on OPENAI_RESPONSES; elsewhere the text of a string
+  ``system``, or the text blocks of a block-list ``system`` joined with
+  newlines; ``""`` when absent;
 - ``tool_names``: the ``name`` of every declared tool, in request order;
 - ``last_user_text``: the text of the last user message (a string content, or its text
   blocks joined with newlines); ``""`` when there is none;
-- ``last_tool_results``: the ``tool_result`` blocks of the last user message.
+- ``last_tool_results``: the ``tool_result`` blocks of the last user message; on
+  OPENAI_RESPONSES, the ``function_call_output`` items at the end of the input.
 
 Invariants
 ----------
@@ -32,9 +34,10 @@ This module does no HTTP and no validation.
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from itertools import takewhile
 from typing import cast
 
-from base_harness.testing.claude_surfaces import ClaudeSurface, RoutedRequest, route_request
+from base_harness.testing.wire_surfaces import RoutedRequest, WireSurface, route_request
 
 # ---- The record -------------------------------------------------------------------------
 
@@ -43,7 +46,7 @@ from base_harness.testing.claude_surfaces import ClaudeSurface, RoutedRequest, r
 class RecordedRequest:
     """One request as the fake server saw it."""
 
-    surface: ClaudeSurface
+    surface: WireSurface
     path: str
     headers: Mapping[str, str]
     body: Mapping[str, object]
@@ -54,7 +57,7 @@ class RecordedRequest:
     @property
     def model_identifier(self) -> str:
         """The model id: from the body, or from the path on bedrock-runtime."""
-        if self.surface is ClaudeSurface.BEDROCK_RUNTIME:
+        if self.surface is WireSurface.BEDROCK_RUNTIME:
             # A recorded request's path always routes, and a runtime route carries the id.
             routed_request = cast(RoutedRequest, route_request(self.path))
             return cast(str, routed_request.path_model_identifier)
@@ -65,12 +68,15 @@ class RecordedRequest:
     @property
     def messages(self) -> tuple[Mapping[str, object], ...]:
         """The conversation messages, in order."""
-        return tuple(cast(Sequence[Mapping[str, object]], self.body.get("messages", ())))
+        field = "input" if self.surface is WireSurface.OPENAI_RESPONSES else "messages"
+
+        return tuple(cast(Sequence[Mapping[str, object]], self.body.get(field, ())))
 
     @property
     def system_text(self) -> str:
         """The system prompt as plain text."""
-        system = self.body.get("system", "")
+        field = "instructions" if self.surface is WireSurface.OPENAI_RESPONSES else "system"
+        system = self.body.get(field, "")
         if isinstance(system, str):
             return system
 
@@ -92,7 +98,13 @@ class RecordedRequest:
 
     @property
     def last_tool_results(self) -> tuple[Mapping[str, object], ...]:
-        """The ``tool_result`` blocks of the most recent user message."""
+        """The tool results that the model has not seen yet."""
+        if self.surface is WireSurface.OPENAI_RESPONSES:
+            results = takewhile(
+                lambda item: item.get("type") == "function_call_output", reversed(self.messages)
+            )
+            return tuple(reversed(list(results)))
+
         return tuple(
             block for block in self._last_user_blocks() if block.get("type") == "tool_result"
         )

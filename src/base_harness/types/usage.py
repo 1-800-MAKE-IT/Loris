@@ -3,26 +3,20 @@
 Contract
 --------
 Public names:
-- ``TokenUsage``: frozen, slotted, keyword-only dataclass of five ``int`` counts
+- ``TokenUsage``: frozen, slotted, keyword-only dataclass of four ``int`` counts
   (default 0; a positional call raises ``TypeError``, so adding a count can never shift
-  another count's meaning):
-  ``input_tokens``, ``output_tokens``, ``cache_creation_five_minutes_input_tokens``,
-  ``cache_creation_one_hour_input_tokens`` and ``cache_read_input_tokens``. The two
-  cache-creation counts mirror the SDK's ``usage.cache_creation``
-  (``ephemeral_5m_input_tokens`` and ``ephemeral_1h_input_tokens``), because the API
-  prices a one-hour cache write higher than a five-minute one; cost is priced per count.
+  another count's meaning): ``input_tokens`` (read at the full price),
+  ``cache_read_input_tokens``, ``cache_write_input_tokens`` and ``output_tokens``. They
+  never overlap, because each has its own price.
   - ``usage + other`` adds field by field and returns a new ``TokenUsage``; adding
     anything that is not a ``TokenUsage`` raises ``TypeError`` (``NotImplemented``).
-  - ``cache_creation_input_tokens`` (property): both cache-creation counts, the SDK's
-    ``usage.cache_creation_input_tokens``.
-  - ``total_input_tokens`` (property): input + cache creation + cache read tokens, which
-    is how the API defines the total input.
+  - ``total_input_tokens`` (property): the three input counts together.
   - ``TokenUsage.ZERO``: the all-zero instance.
   - ``to_dict() -> TokenUsageDict`` and ``TokenUsage.from_dict(TokenUsageDict)``.
     ``from_dict`` reads our own serialised form, so every key is required and no other
     key is allowed: a missing or unknown key raises ``ModelResponseInvalidError``
     (corrupt state is never read as zero usage).
-- ``TokenUsageDict``: TypedDict with the same five ``int`` keys (plain data for
+- ``TokenUsageDict``: TypedDict with the same four ``int`` keys (plain data for
   LangGraph state and events).
 
 Invariants:
@@ -30,8 +24,8 @@ Invariants:
   ``str``). Anything else raises ``ModelResponseInvalidError``: usage comes from model
   responses and graph state, so a bad count means corrupt response or state data.
 
-This module does NOT convert the SDK's ``Usage`` (the model client does, including the
-per-TTL split) and does NOT aggregate usage per model or agent (``observability`` does).
+This module does NOT convert a vendor's usage (the providers do) or aggregate usage per
+model or agent (``observability`` does).
 """
 
 from dataclasses import dataclass, fields
@@ -46,10 +40,9 @@ class TokenUsageDict(TypedDict):
     """Token usage as plain data, for graph state, events and JSON."""
 
     input_tokens: int
-    output_tokens: int
-    cache_creation_five_minutes_input_tokens: int
-    cache_creation_one_hour_input_tokens: int
     cache_read_input_tokens: int
+    cache_write_input_tokens: int
+    output_tokens: int
 
 
 # ---- Value type ----
@@ -60,10 +53,9 @@ class TokenUsage:
     """Token counts of one or more model calls; immutable and never negative."""
 
     input_tokens: int = 0
-    output_tokens: int = 0
-    cache_creation_five_minutes_input_tokens: int = 0
-    cache_creation_one_hour_input_tokens: int = 0
     cache_read_input_tokens: int = 0
+    cache_write_input_tokens: int = 0
+    output_tokens: int = 0
 
     ZERO: ClassVar["TokenUsage"]
 
@@ -91,30 +83,15 @@ class TokenUsage:
 
         return TokenUsage(
             input_tokens=self.input_tokens + other.input_tokens,
-            output_tokens=self.output_tokens + other.output_tokens,
-            cache_creation_five_minutes_input_tokens=(
-                self.cache_creation_five_minutes_input_tokens
-                + other.cache_creation_five_minutes_input_tokens
-            ),
-            cache_creation_one_hour_input_tokens=(
-                self.cache_creation_one_hour_input_tokens
-                + other.cache_creation_one_hour_input_tokens
-            ),
             cache_read_input_tokens=self.cache_read_input_tokens + other.cache_read_input_tokens,
-        )
-
-    @property
-    def cache_creation_input_tokens(self) -> int:
-        """Cache-write tokens of both lifetimes (five minutes and one hour)."""
-        return (
-            self.cache_creation_five_minutes_input_tokens
-            + self.cache_creation_one_hour_input_tokens
+            cache_write_input_tokens=self.cache_write_input_tokens + other.cache_write_input_tokens,
+            output_tokens=self.output_tokens + other.output_tokens,
         )
 
     @property
     def total_input_tokens(self) -> int:
         """Input tokens including cache writes and cache reads."""
-        return self.input_tokens + self.cache_creation_input_tokens + self.cache_read_input_tokens
+        return self.input_tokens + self.cache_read_input_tokens + self.cache_write_input_tokens
 
     # ---- Dict conversions ----
 
@@ -122,10 +99,9 @@ class TokenUsage:
         """Return the counts as a ``TokenUsageDict``."""
         return TokenUsageDict(
             input_tokens=self.input_tokens,
-            output_tokens=self.output_tokens,
-            cache_creation_five_minutes_input_tokens=self.cache_creation_five_minutes_input_tokens,
-            cache_creation_one_hour_input_tokens=self.cache_creation_one_hour_input_tokens,
             cache_read_input_tokens=self.cache_read_input_tokens,
+            cache_write_input_tokens=self.cache_write_input_tokens,
+            output_tokens=self.output_tokens,
         )
 
     @classmethod
@@ -137,7 +113,7 @@ class TokenUsage:
 
         if missing_keys or unknown_keys:
             raise ModelResponseInvalidError(
-                "Token usage data must hold exactly the five counts "
+                "Token usage data must hold exactly the four counts "
                 f"(missing: {missing_keys or 'none'}; unknown: {unknown_keys or 'none'}).",
                 details={
                     "missing_keys": ", ".join(missing_keys),
@@ -147,12 +123,9 @@ class TokenUsage:
 
         return cls(
             input_tokens=data["input_tokens"],
-            output_tokens=data["output_tokens"],
-            cache_creation_five_minutes_input_tokens=data[
-                "cache_creation_five_minutes_input_tokens"
-            ],
-            cache_creation_one_hour_input_tokens=data["cache_creation_one_hour_input_tokens"],
             cache_read_input_tokens=data["cache_read_input_tokens"],
+            cache_write_input_tokens=data["cache_write_input_tokens"],
+            output_tokens=data["output_tokens"],
         )
 
 

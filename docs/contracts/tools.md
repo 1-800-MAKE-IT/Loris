@@ -4,7 +4,7 @@ Each module's docstring states its rules in full; this page is the public API an
 other packages rely on.
 
 - `tools/` is layer 3. It imports `errors`, `types`, `config`, `observability`, `langchain_core`
-  (`RunnableConfig`), `pydantic` and `anthropic.types`.
+  (`RunnableConfig`) and `pydantic`.
 - `tool_library/` imports `tools`, `config`, `errors`, `types`, `pydantic` and the standard
   library.
 
@@ -24,7 +24,7 @@ class ToolDefinition[ArgumentsT: HarnessDataModel, ConfigurationT: HarnessSettin
     configuration_model: type[ConfigurationT]
     function: Callable[[ArgumentsT, ConfigurationT], str | Awaitable[str]]
 
-def tool_parameter_for(name, description, arguments_model) -> ToolParam   # Pydantic writes the schema
+def tool_description_for(name, description, arguments_model) -> ToolDescription   # Pydantic writes the schema
 ```
 The function returns the text for the model. It raises `ToolExecutionError` for a failure the
 model can act on; any other exception ends the run.
@@ -44,8 +44,8 @@ class AgentTool(Protocol):
     @property
     def name(self) -> ToolName: ...
     @property
-    def tool_parameter(self) -> ToolParam: ...
-    async def invoke(self, arguments: Mapping[str, object], config: RunnableConfig) -> ToolOutcome: ...
+    def tool_description(self) -> ToolDescription: ...
+    async def invoke(self, arguments: Mapping[str, object] | str, config: RunnableConfig) -> ToolOutcome: ...
 
 class BoundTool:                                   # the AgentTool of a registered pure function
     def __init__(self, definition: ToolDefinition, configuration: HarnessSettings) -> None
@@ -79,13 +79,13 @@ tool differently.
   `provided_configurations` is a registered tool.
 
 ### `tool_executor.py`
-`execute_tool_calls(calls, tools, *, config, events, scope) -> list[ToolResultBlockParam]` runs the
+`execute_tool_calls(calls, tools, *, config, events, scope) -> list[ToolResultBlock]` runs the
 calls one after another and returns their blocks in call order; the caller puts all of them into
 **one** user message. Each call emits `ToolCallStarted` and `ToolCallCompleted`. An unknown tool
 name gives an error block that tells the model to use the tools it was given.
 
 ### `__init__.py`
-Re-exports exactly: `NoConfiguration`, `ToolDefinition`, `tool_parameter_for`, `ToolRegistry`,
+Re-exports exactly: `NoConfiguration`, `ToolDefinition`, `tool_description_for`, `ToolRegistry`,
 `ToolOutcome`, `AgentTool`, `BoundTool`, `outcome_for_recoverable_error`,
 `validate_tool_arguments`, `ToolBindingSettings`, `bind_tools` and `execute_tool_calls`.
 

@@ -1,143 +1,107 @@
-"""Provider settings: where Claude is served, how long to wait, and the provider's prices.
+"""Provider settings: where models are served, which models, and how to reach them.
 
 Contract
 --------
 Public names (all ``HarnessSettings``: strict, frozen, unknown keys rejected):
-- ``TimeoutSettings``: ``request_timeout_seconds`` and ``connect_timeout_seconds``
-  (both ``> 0``), the only definition of the SDK client timeouts;
-  ``client_timeout() -> anthropic.Timeout`` turns them into the SDK clients' ``timeout``.
-- ``AnthropicProviderSettings``: ``kind: Literal["anthropic"]`` (required),
-  ``base_url``, ``timeouts``, ``max_retries`` and ``model_prices``.
-- ``BedrockProviderSettings``: ``kind: Literal["bedrock"]``, ``aws_region`` (non-empty),
-  ``model_identifier_prefix`` and ``endpoint`` (all four required: none has a value that
-  is right for every account and model; no fallback to ``AWS_REGION``), plus
-  ``aws_profile``, ``base_url``, ``timeouts``, ``max_retries``
-  (the SDK's own retry count), ``model_identifier_overrides`` and ``model_prices``.
-- ``ProviderSettings``: the union of the two, discriminated by ``kind``.
+- ``AnthropicMessagesProviderSettings`` (``kind: anthropic_messages``): any server that speaks
+  the Anthropic Messages format: Claude, or a local one.
+- ``OpenAIResponsesProviderSettings`` (``kind: openai_responses``): OpenAI and DeepSeek.
+- ``BedrockProviderSettings`` (``kind: bedrock``): Claude on Amazon Bedrock.
+- ``ProviderSettings``: the union of the three, discriminated by ``kind``.
 - ``ProviderSettingsDocument``: ``{provider: ProviderSettings}``, the YAML document shape.
 
 Rules:
-- Each default is written once, here, as ``Field(default=...)`` or ``default_factory``.
-- No settings model has a credential field: credentials come only from SDK chains.
-- ``model_prices`` ids and ``model_identifier_overrides`` keys are neutral model ids
-  (``ModelIdentifierField``); price ids must be unique and override values non-empty.
-- ``base_url``, when set, must be an ``http`` or ``https`` URL with a host, a valid port
-  if any, no query or fragment and no whitespace or non-printable characters (checked
-  with ``urllib.parse``). ``None`` leaves the endpoint to the SDK's own resolution.
-- Validators raise ``ValueError`` stating the rule, never the value.
+- Each default is written once, on its field; a field without one has no value that is right
+  for everyone.
+- No field holds a credential. ``api_key_environment_variable`` names the one variable the
+  provider reads; it is always written, and ``None`` means the server needs no key. Bedrock
+  uses the AWS credential chain.
+- ``name`` appears in events and errors, and marks which provider wrote a stored reply.
+- ``models`` holds at least one entry and names each model once.
+- ``cache_lifetime`` is how long the prompt cache keeps what a request marks; ``None`` sends no
+  markers. The price of a cache write depends on it.
+- ``base_url`` is where the key is sent, so it is always written. Only Bedrock's may be
+  ``None``: its SDK then takes the address from the AWS region, or from its own variable.
 
 This module does NOT build SDK clients (the providers do) or read files.
 """
 
 from typing import Annotated, Literal
-from urllib.parse import urlsplit
 
-from anthropic import Timeout
 from pydantic import AfterValidator, Field
 
-from base_harness.config import FrozenMapping, HarnessSettings, ImmutableMapping
-from base_harness.providers.model_pricing import ModelPrice
-from base_harness.types import ModelIdentifierField
+from base_harness.config import HarnessSettings
+from base_harness.providers.connection_settings import EndpointAddress, TimeoutSettings
+from base_harness.providers.model_table import ModelEntry
 
-# ---- Shared field rules ----
+# ---- Shared fields (classic aliases, so Pydantic inlines them) ----
 
 
-def _require_unique_model_identifiers(prices: tuple[ModelPrice, ...]) -> tuple[ModelPrice, ...]:
-    """Reject a price list that names one model twice (the message states the rule only)."""
-    identifiers = [price.model_identifier for price in prices]
+def _require_unique_models(models: tuple[ModelEntry, ...]) -> tuple[ModelEntry, ...]:
+    """Reject a table that names one model twice (the message states the rule only)."""
+    identifiers = [model.model_identifier for model in models]
 
     if len(set(identifiers)) != len(identifiers):
-        raise ValueError("model_prices must list each model_identifier at most once.")
+        raise ValueError("models must list each model_identifier once.")
 
-    return prices
-
-
-_ENDPOINT_ADDRESS_SCHEMES = ("http", "https")
-_ENDPOINT_ADDRESS_RULE = (
-    "base_url must be an http or https URL with a host, a valid port if any, no query or "
-    "fragment, and no whitespace or non-printable characters, for example "
-    "https://host/path."
-)
+    return models
 
 
-def _require_endpoint_address(address: str) -> str:
-    """Require a well-formed http(s) endpoint address (the message never echoes it)."""
-    if not address.isprintable() or any(character.isspace() for character in address):
-        raise ValueError(_ENDPOINT_ADDRESS_RULE)
-
-    try:
-        parts = urlsplit(address)
-        host = parts.hostname
-        # Reading the port raises ValueError for a non-numeric or out-of-range port.
-        parts.port  # noqa: B018
-    except ValueError:
-        raise ValueError(_ENDPOINT_ADDRESS_RULE) from None
-
-    if parts.scheme not in _ENDPOINT_ADDRESS_SCHEMES or not host:
-        raise ValueError(_ENDPOINT_ADDRESS_RULE)
-
-    if "?" in address or "#" in address:
-        raise ValueError(_ENDPOINT_ADDRESS_RULE)
-
-    return address
-
-
-# Classic aliases (not PEP 695 ``type`` aliases), so Pydantic inlines them.
-_UniqueModelPrices = Annotated[
-    tuple[ModelPrice, ...], AfterValidator(_require_unique_model_identifiers)
+_ProviderName = Annotated[
+    str, Field(min_length=1, description="The provider's name in events, errors and history.")
 ]
-_EndpointAddress = Annotated[str, AfterValidator(_require_endpoint_address)]
-
-_MODEL_PRICES_DESCRIPTION = (
-    "Prices in USD per million tokens, copied from the provider's pricing page. Empty "
-    "means every model is unpriced."
-)
-_MAX_RETRIES_DESCRIPTION = "Retries the SDK makes for rate limits, overloads and connection errors."
-
-
-# ---- Timeouts ----
-
-
-class TimeoutSettings(HarnessSettings):
-    """SDK client timeouts, the same on every provider."""
-
-    request_timeout_seconds: float = Field(
-        default=600.0,
-        gt=0,
-        description=(
-            "Seconds each read, write or connection-pool wait may take, per operation; not "
-            "a cap on a whole request (a stream that keeps sending data never times out)."
-        ),
-    )
-    connect_timeout_seconds: float = Field(
-        default=10.0, gt=0, description="Seconds to wait for a connection to the endpoint."
-    )
-
-    def client_timeout(self) -> Timeout:
-        """Return these timeouts as the SDK clients' ``timeout`` argument."""
-        return Timeout(self.request_timeout_seconds, connect=self.connect_timeout_seconds)
+_KeyVariable = Annotated[
+    str | None,
+    Field(description="The environment variable that holds the API key; None: no key needed."),
+]
+_Models = Annotated[
+    tuple[ModelEntry, ...],
+    AfterValidator(_require_unique_models),
+    Field(min_length=1, description="Every model agents may use at this provider."),
+]
+_BaseUrl = Annotated[
+    EndpointAddress, Field(description="The endpoint address; the key is sent there.")
+]
+_CacheLifetime = Annotated[
+    Literal["5m", "1h"] | None,
+    Field(description="How long the prompt cache keeps a prefix; None: no cache markers."),
+]
+_Timeouts = Annotated[TimeoutSettings, Field(description="The SDK client timeouts.")]
+_MaxRetries = Annotated[
+    int,
+    Field(ge=0, le=10, description="The SDK's retries of rate limits, overloads and outages."),
+]
 
 
-# ---- Anthropic API ----
+# ---- The Anthropic Messages format ----
 
 
-class AnthropicProviderSettings(HarnessSettings):
-    """Claude through the Anthropic API (``AsyncAnthropic``)."""
+class AnthropicMessagesProviderSettings(HarnessSettings):
+    """A server that speaks the Anthropic Messages format, reached with an API key."""
 
-    kind: Literal["anthropic"] = Field(description="The provider kind; always written.")
-    base_url: _EndpointAddress | None = Field(
-        default=None,
-        description=(
-            "The endpoint address; None leaves it to the SDK's own resolution: "
-            "ANTHROPIC_BASE_URL, then an Anthropic profile's base URL, then the official "
-            "endpoint."
-        ),
-    )
-    timeouts: TimeoutSettings = Field(
-        default=TimeoutSettings(), description="The default SDK client timeouts."
-    )
-    max_retries: int = Field(default=2, ge=0, le=10, description=_MAX_RETRIES_DESCRIPTION)
-    model_prices: _UniqueModelPrices = Field(default=(), description=_MODEL_PRICES_DESCRIPTION)
+    kind: Literal["anthropic_messages"] = Field(description="The provider kind; always written.")
+    name: _ProviderName
+    api_key_environment_variable: _KeyVariable
+    models: _Models
+    base_url: _BaseUrl
+    cache_lifetime: _CacheLifetime = "5m"
+    timeouts: _Timeouts = TimeoutSettings()
+    max_retries: _MaxRetries = 2
+
+
+# ---- The OpenAI Responses format ----
+
+
+class OpenAIResponsesProviderSettings(HarnessSettings):
+    """A server that speaks the OpenAI Responses format, reached with an API key."""
+
+    kind: Literal["openai_responses"] = Field(description="The provider kind; always written.")
+    name: _ProviderName
+    api_key_environment_variable: _KeyVariable
+    models: _Models
+    base_url: _BaseUrl
+    timeouts: _Timeouts = TimeoutSettings()
+    max_retries: _MaxRetries = 2
 
 
 # ---- Amazon Bedrock ----
@@ -150,46 +114,26 @@ class BedrockProviderSettings(HarnessSettings):
     aws_region: str = Field(
         min_length=1, description="The AWS region; required, never read from AWS_REGION."
     )
-    model_identifier_prefix: str = Field(
-        description=(
-            "Prepended to a neutral id to form the Bedrock model id, for example "
-            "'anthropic.' (mantle) or 'global.anthropic.' (runtime)."
-        )
-    )
     endpoint: Literal["mantle", "runtime"] = Field(
         description="'mantle' (AsyncAnthropicBedrockMantle) or 'runtime' (AsyncAnthropicBedrock).",
     )
+    models: _Models
     aws_profile: str | None = Field(
         default=None, min_length=1, description="The AWS profile; None: the default AWS chain."
     )
-    base_url: _EndpointAddress | None = Field(
-        default=None,
-        description=(
-            "The endpoint address; None leaves it to the SDK's own resolution: "
-            "ANTHROPIC_BEDROCK_MANTLE_BASE_URL (Mantle) or ANTHROPIC_BEDROCK_BASE_URL "
-            "(runtime), then the official Bedrock endpoint for aws_region."
-        ),
+    base_url: EndpointAddress | None = Field(
+        default=None, description="The endpoint address; None: the SDK's, for the region."
     )
-    timeouts: TimeoutSettings = Field(
-        default=TimeoutSettings(), description="The default SDK client timeouts."
-    )
-    max_retries: int = Field(default=2, ge=0, le=10, description=_MAX_RETRIES_DESCRIPTION)
-    model_identifier_overrides: FrozenMapping[
-        ModelIdentifierField, Annotated[str, Field(min_length=1)]
-    ] = Field(
-        default_factory=ImmutableMapping,
-        description=(
-            "A neutral id mapped to a native id, an inference profile id or an ARN. A model "
-            "without an entry uses model_identifier_prefix."
-        ),
-    )
-    model_prices: _UniqueModelPrices = Field(default=(), description=_MODEL_PRICES_DESCRIPTION)
+    cache_lifetime: _CacheLifetime = "5m"
+    timeouts: _Timeouts = TimeoutSettings()
+    max_retries: _MaxRetries = 2
 
 
 # ---- The union and the document ----
 
 ProviderSettings = Annotated[
-    AnthropicProviderSettings | BedrockProviderSettings, Field(discriminator="kind")
+    AnthropicMessagesProviderSettings | OpenAIResponsesProviderSettings | BedrockProviderSettings,
+    Field(discriminator="kind"),
 ]
 
 

@@ -14,7 +14,8 @@ Contract under test
   ``TYPE_CHECKING`` blocks). Relative imports are rejected, so the check cannot be
   bypassed; ``from base_harness import x`` counts as importing package ``x``.
 - ``RESTRICTED_IMPORTS``: ``yaml`` only in ``config/settings_loading.py`` (all trees);
-  ``boto3``/``botocore`` only in ``providers/`` (library source); the library never
+  the vendors' SDKs (``anthropic``, ``openai``, ``boto3``, ``botocore``) only in ``providers/``
+  (library source); the library never
   imports ``harness_graphs``, ``harness_evals`` or ``base_harness.testing``; in evals source
   only ``cli.py`` imports ``harness_graphs``; nothing
   outside ``evals/`` imports ``harness_evals``; graphs and evals source
@@ -54,6 +55,8 @@ EVERY_TREE = ("",)
 # (imported module, path prefixes scanned, path prefixes allowed to import it)
 RESTRICTED_IMPORTS = [
     ("yaml", EVERY_TREE, ("src/base_harness/config/settings_loading.py",)),
+    ("anthropic", (LIBRARY_PREFIX,), ("src/base_harness/providers/",)),
+    ("openai", (LIBRARY_PREFIX,), ("src/base_harness/providers/",)),
     ("boto3", (LIBRARY_PREFIX,), ("src/base_harness/providers/",)),
     ("botocore", (LIBRARY_PREFIX,), ("src/base_harness/providers/",)),
     ("harness_graphs", (LIBRARY_PREFIX,), ()),

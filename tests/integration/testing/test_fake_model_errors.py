@@ -20,10 +20,10 @@ from anthropic import AsyncAnthropic, AsyncAnthropicBedrock, AsyncAnthropicBedro
 from anthropic.types import MessageParam
 
 from base_harness.testing import (
-    ClaudeSurface,
-    FakeClaudeServer,
+    FakeModelServer,
     ScriptedPolicy,
     SimulatedError,
+    WireSurface,
     authentication_failed,
     invalid_request,
     not_found,
@@ -32,7 +32,7 @@ from base_harness.testing import (
 )
 
 type ClaudeClient = AsyncAnthropic | AsyncAnthropicBedrockMantle | AsyncAnthropicBedrock
-type ClientFactory = Callable[[FakeClaudeServer, ClaudeSurface], ClaudeClient]
+type ClientFactory = Callable[[FakeModelServer, WireSurface], ClaudeClient]
 
 MODEL = "claude-opus-5-5"
 QUESTION: list[MessageParam] = [{"role": "user", "content": "Hello"}]
@@ -53,8 +53,8 @@ async def test_each_simulated_error_raises_the_matching_sdk_exception(
     expected_exception: type[anthropic.APIStatusError],
     client_for: ClientFactory,
 ) -> None:
-    with FakeClaudeServer(ScriptedPolicy([error])) as server:
-        client = client_for(server, ClaudeSurface.ANTHROPIC)
+    with FakeModelServer(ScriptedPolicy([error])) as server:
+        client = client_for(server, WireSurface.ANTHROPIC)
 
         with pytest.raises(expected_exception):
             await client.messages.create(model=MODEL, max_tokens=64, messages=QUESTION)
@@ -70,8 +70,8 @@ async def test_a_protocol_violation_is_refused_and_journaled(client_for: ClientF
         {"role": "user", "content": "Go on."},
     ]
 
-    with FakeClaudeServer(ScriptedPolicy([])) as server:
-        client = client_for(server, ClaudeSurface.ANTHROPIC)
+    with FakeModelServer(ScriptedPolicy([])) as server:
+        client = client_for(server, WireSurface.ANTHROPIC)
 
         with pytest.raises(anthropic.BadRequestError):
             await client.messages.create(

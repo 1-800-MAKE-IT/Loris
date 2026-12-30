@@ -3,19 +3,18 @@
 Contract
 --------
 ``AgentLoop[OutputT: BaseModel](*, settings, agent_kind, output_model, dependencies,
-extra_tools=(), gate=None)``. The constructor builds, once and in order: the bound tools
-(``bind_tools``); the selected skills in ``settings.skills`` order, plus
-``LoadSkillTool`` when any are selected (an unknown name raises ``SkillNotFoundError``);
-the ``extra_tools`` (a repeated name, or a tool named ``emit_output``, raises
-``DuplicateToolError``); the tool parameters sorted by name, ``emit_output`` last; the
-system prompt; the prompt version labels; and the compiled graph.
+extra_tools=(), gate=None)``. The constructor first checks that the provider serves the
+agent's model (``ConfigurationError``). It then builds, once and in order: the bound tools;
+the selected skills in ``settings.skills`` order, plus ``LoadSkillTool`` when any are selected
+(an unknown name raises ``SkillNotFoundError``); the ``extra_tools`` (a repeated name, or a tool
+named ``emit_output``, raises ``DuplicateToolError``); the tool descriptions sorted by name,
+``emit_output`` last; the system prompt; the prompt version labels; and the compiled graph.
 
 ``async run(task, config) -> AgentResult[OutputT]`` derives the child config, emits
 ``AgentRunStarted``, streams the graph's states from ``initial_agent_state(task)``, validates
 the last one's ``output`` strictly, emits ``AgentRunFinished`` with that state's calls and
 usage, and returns the result or re-raises the error unchanged. The call that ended a failed
 run, even a billed one such as a refusal, is counted only in its own model-call event.
-
 This module does NOT define nodes, routes or the public agent classes.
 """
 
@@ -31,7 +30,7 @@ from base_harness.agents.agent_dependencies import AgentDependencies
 from base_harness.agents.agent_result import AgentResult
 from base_harness.agents.agent_settings import AgentSettings
 from base_harness.agents.agent_state import AgentState, initial_agent_state
-from base_harness.agents.emit_output import EMIT_OUTPUT_TOOL_NAME, emit_output_tool_parameter
+from base_harness.agents.emit_output import EMIT_OUTPUT_TOOL_NAME, emit_output_tool_description
 from base_harness.agents.gate import Gate
 from base_harness.agents.graph_builder import build_agent_graph, recursion_limit_for
 from base_harness.agents.loop_parts import LoopParts, effective_max_model_calls, scope_of
@@ -58,6 +57,7 @@ class AgentLoop[OutputT: BaseModel]:
         extra_tools: Sequence[AgentTool] = (),
         gate: Gate | None = None,
     ) -> None:
+        dependencies.model_client.require_supported(settings.model)
         # ---- 1. The bound registered tools ----
         bound_tools = bind_tools(
             settings.tools,
@@ -95,10 +95,10 @@ class AgentLoop[OutputT: BaseModel]:
 
             tools_by_name[tool.name] = tool
 
-        # ---- 4. The API tools list: sorted by name, emit_output last ----
-        tool_parameters = (
-            *(tools_by_name[name].tool_parameter for name in sorted(tools_by_name)),
-            emit_output_tool_parameter(output_model),
+        # ---- 4. What the model is told about the tools: sorted by name, emit_output last ----
+        tool_descriptions = (
+            *(tools_by_name[name].tool_description for name in sorted(tools_by_name)),
+            emit_output_tool_description(output_model),
         )
 
         # ---- 5. The system prompt ----
@@ -123,7 +123,7 @@ class AgentLoop[OutputT: BaseModel]:
             output_model=output_model,
             system_prompt=system_prompt,
             tools=tools_by_name,
-            tool_parameters=tool_parameters,
+            tool_descriptions=tool_descriptions,
             gate=gate,
             dependencies=dependencies,
         )

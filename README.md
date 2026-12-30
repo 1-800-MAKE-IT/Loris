@@ -1,15 +1,15 @@
 # base-harness
 
-Reusable, production-ready agent building blocks in vanilla LangGraph, for Anthropic
-Claude models through the Anthropic API or Amazon Bedrock, chosen by the injected
-`ModelProvider`; never OpenAI. `anthropic[bedrock]` is a mandatory dependency, so there is
-one install path for both providers.
+Reusable, production-ready agent building blocks in vanilla LangGraph, for any model provider. The
+library has its own message format, and each provider translates it at the edge, so the same agents run
+on Claude (the Anthropic API or Amazon Bedrock), OpenAI, DeepSeek or a model on your own machine.
+One YAML file chooses the provider and lists its models.
 
 ## Run the example
 
 It answers a question about a small sales database, calls the real model and costs money.
-Give your provider's credentials first: a profile (`ant auth login`, or an AWS profile), or the
-variables of `.env.example` in your shell.
+Give your provider's credentials first, as the variables of `.env.example` in your shell (Bedrock can
+use an AWS profile instead).
 
 ```
 uv sync --locked
@@ -48,7 +48,7 @@ src/                the library; src/README.md explains the whole system, and
                     src/base_harness/README.md maps every package
 graphs/             an example three-stage workflow and its CLI, harness-graphs
 evals/              AI-as-a-judge evals of that workflow, harness-evals
-tests/              library tests: unit, integration (fake Claude server), architecture
+tests/              library tests: unit, integration (fake model server), architecture
 docs/               architecture.md (in brief, and the coding rules), contracts/ (exact API of each package),
                     blueprint.md (design decisions), plan.md (principles, checks)
 conftest.py         the safety net that keeps every test off the real providers

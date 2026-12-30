@@ -4,23 +4,26 @@ Contract
 --------
 ``applied_fake_credentials()`` is a context manager that, for its duration, makes ``os.environ``
 safe for the real SDK clients:
-- dummy credentials, so every client can authenticate against ``FakeClaudeServer``:
+- dummy credentials, so every client can authenticate against ``FakeModelServer``:
   ``AWS_ACCESS_KEY_ID``, ``AWS_SECRET_ACCESS_KEY`` (botocore signs SigV4 with them),
-  ``AWS_REGION=us-east-1`` and ``ANTHROPIC_API_KEY`` (sent as ``Authorization: Bearer``);
-- tripwire base URLs: ``ANTHROPIC_BASE_URL``, ``ANTHROPIC_BEDROCK_MANTLE_BASE_URL`` and
-  ``ANTHROPIC_BEDROCK_BASE_URL`` are ``http://127.0.0.1:9`` (the discard port, where
-  nothing listens), so a client built without ``base_url`` fails to connect instead of
-  reaching a real service;
+  ``AWS_REGION=us-east-1``, ``ANTHROPIC_API_KEY`` and ``OPENAI_API_KEY`` (sent as
+  ``Authorization: Bearer``);
+- tripwire base URLs: ``ANTHROPIC_BASE_URL``, ``ANTHROPIC_BEDROCK_MANTLE_BASE_URL``,
+  ``ANTHROPIC_BEDROCK_BASE_URL`` and ``OPENAI_BASE_URL`` are ``http://127.0.0.1:9`` (the
+  discard port, where nothing listens), so a client built without ``base_url``
+  fails to connect instead of reaching a real service;
 - no proxy: ``NO_PROXY=127.0.0.1`` keeps every request to the fake server on this machine
   (it also stops Python reading a proxy from the Windows registry);
 - no LangSmith tracing, which would upload every prompt and tool result: its four switches
   are removed;
+- no other provider's key: every other variable whose name ends in ``_API_KEY`` is removed, as a
+  provider file can name any variable and set its own ``base_url``, which no tripwire covers;
 - no other credential source, even when a test deletes the dummy keys: it removes
-  every variable from which the clients of the three surfaces, or botocore, would read a
+  every variable from which the clients of the four surfaces, or botocore, would read a
   real credential, token, profile or extra header (``REMOVED_VARIABLES``: ``ANTHROPIC_AUTH_TOKEN``,
   ``ANTHROPIC_PROFILE``, ``ANTHROPIC_CUSTOM_HEADERS``, the federation variables,
-  ``ANTHROPIC_AWS_API_KEY``, the AWS session token and its expiration, the account id,
-  both profile variables, the web
+  ``ANTHROPIC_AWS_API_KEY``, the other ``OPENAI_*`` variables its SDK reads, the AWS
+  session token and its expiration, the account id, both profile variables, the web
   identity, role and container variables and the legacy ``AWS_CREDENTIAL_FILE``, which
   botocore would fail to open rather than skip), and every per-service bearer token
   ``AWS_BEARER_TOKEN_*`` (``AWS_BEARER_TOKEN_BEDROCK`` included); it points
@@ -34,8 +37,8 @@ Invariants
 ----------
 - Keeps the previous (possibly real) values only to restore them; never logs or
   returns them.
-- Every variable name was checked against the ``anthropic`` 2.20.0, ``botocore`` and
-  ``langsmith`` sources.
+- Every variable name was checked against the ``anthropic`` 2.20.0, ``openai`` 3.76.1,
+  ``botocore`` and ``langsmith`` sources.
 - ``os.environ`` is process-global: do not use this concurrently from several threads
   that each expect their own environment.
 
@@ -52,6 +55,7 @@ from pathlib import Path
 FAKE_ACCESS_KEY_IDENTIFIER = "fake-access-key"
 FAKE_SECRET_ACCESS_KEY = "fake-secret-key"
 FAKE_ANTHROPIC_API_KEY = "fake-anthropic-api-key"
+FAKE_OPENAI_API_KEY = "fake-openai-api-key"
 FAKE_REGION = "us-east-1"
 TRIPWIRE_BASE_URL = "http://127.0.0.1:9"
 
@@ -60,12 +64,14 @@ FAKE_CREDENTIAL_VARIABLES = (
     ("AWS_SECRET_ACCESS_KEY", FAKE_SECRET_ACCESS_KEY),
     ("AWS_REGION", FAKE_REGION),
     ("ANTHROPIC_API_KEY", FAKE_ANTHROPIC_API_KEY),
+    ("OPENAI_API_KEY", FAKE_OPENAI_API_KEY),
 )
 
 TRIPWIRE_VARIABLES = (
     ("ANTHROPIC_BASE_URL", TRIPWIRE_BASE_URL),
     ("ANTHROPIC_BEDROCK_MANTLE_BASE_URL", TRIPWIRE_BASE_URL),
     ("ANTHROPIC_BEDROCK_BASE_URL", TRIPWIRE_BASE_URL),
+    ("OPENAI_BASE_URL", TRIPWIRE_BASE_URL),
     ("AWS_EC2_METADATA_DISABLED", "true"),
     ("NO_PROXY", "127.0.0.1"),
     ("no_proxy", "127.0.0.1"),  # Linux and macOS read this one first
@@ -85,6 +91,12 @@ REMOVED_VARIABLES = (
     "ANTHROPIC_SCOPE",
     # ---- Bedrock API keys (anthropic/lib/bedrock/_mantle.py; see also the prefix) ----
     "ANTHROPIC_AWS_API_KEY",
+    # ---- OpenAI client (openai/_client.py) ----
+    "OPENAI_ADMIN_KEY",
+    "OPENAI_ORG_ID",
+    "OPENAI_PROJECT_ID",
+    "OPENAI_WEBHOOK_SECRET",
+    "OPENAI_CUSTOM_HEADERS",
     # ---- botocore credential chain (credentials.py, configprovider.py) ----
     "AWS_SESSION_TOKEN",
     "AWS_SECURITY_TOKEN",
@@ -108,6 +120,7 @@ REMOVED_VARIABLES = (
 )
 
 REMOVED_VARIABLE_PREFIX = "AWS_BEARER_TOKEN_"
+REMOVED_VARIABLE_SUFFIX = "_API_KEY"
 
 
 # ---- Context manager -------------------------------------------------------------------
@@ -123,7 +136,8 @@ def applied_fake_credentials() -> Iterator[None]:
     applied_values = {**dict(FAKE_CREDENTIAL_VARIABLES), **dict(TRIPWIRE_VARIABLES)}
     applied_values.update(_nonexistent_configuration_paths())
 
-    removed_names = (*REMOVED_VARIABLES, *_bearer_token_variables())
+    other_secrets = [name for name in _secret_variables() if name not in applied_values]
+    removed_names = (*REMOVED_VARIABLES, *other_secrets)
     touched_names = (*applied_values, *removed_names)
     previous_values = {name: os.environ.get(name) for name in touched_names}
 
@@ -158,6 +172,11 @@ def _nonexistent_configuration_paths() -> dict[str, str]:
     }
 
 
-def _bearer_token_variables() -> tuple[str, ...]:
-    """Every ``AWS_BEARER_TOKEN_*`` variable currently set (botocore reads one per service)."""
-    return tuple(name for name in os.environ if name.upper().startswith(REMOVED_VARIABLE_PREFIX))
+def _secret_variables() -> tuple[str, ...]:
+    """Every ``AWS_BEARER_TOKEN_*`` (botocore reads one per service) and ``*_API_KEY`` now set."""
+    return tuple(
+        name
+        for name in os.environ
+        if name.upper().startswith(REMOVED_VARIABLE_PREFIX)
+        or name.upper().endswith(REMOVED_VARIABLE_SUFFIX)
+    )

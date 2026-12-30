@@ -1,52 +1,59 @@
-"""Model providers: where Claude is served, how to reach it, and what it costs there.
+"""Providers: where models are served, and the translation to and from each wire format.
 
 Contract
 --------
-The library reaches Claude through exactly one injected ``ModelProvider``: the Anthropic
-API (``AnthropicProvider``, ``AsyncAnthropic``) or Amazon Bedrock (``BedrockProvider``,
-``AsyncAnthropicBedrockMantle`` or ``AsyncAnthropicBedrock``). The caller builds one
-with ``build_model_provider`` and uses it with ``async with``. The SDK client is built
-in the provider's constructor, with the settings' timeouts and ``max_retries`` (the SDK
-does the retries), and is closed when the block ends.
+A provider takes one neutral request and returns one neutral reply. It is the only package of
+the library that imports a vendor's SDK, and no SDK type or exception leaves it.
 
-This package re-exports, from its modules:
-- ``provider_settings.py``: ``TimeoutSettings``, ``AnthropicProviderSettings``,
-  ``BedrockProviderSettings``, ``ProviderSettings`` and ``ProviderSettingsDocument``;
-- ``model_pricing.py``: ``ModelPrice`` and ``PriceTable``;
-- ``model_provider.py``: ``ModelProvider``;
-- ``anthropic_provider.py``: ``AnthropicProvider``;
-- ``bedrock_provider.py``: ``BedrockProvider``;
+This package re-exports exactly, from its modules:
+- ``model_provider.py``: ``ModelProvider``, the protocol; ``completion.py``:
+  ``CompletionRequest`` and ``CompletionReply``, what crosses it;
+- ``model_table.py``: ``ModelEntry``, ``ModelPrice`` and ``ModelTable``;
+- ``connection_settings.py``: ``TimeoutSettings``;
+- ``provider_settings.py``: ``AnthropicMessagesProviderSettings``,
+  ``OpenAIResponsesProviderSettings``, ``BedrockProviderSettings``, ``ProviderSettings`` and
+  ``ProviderSettingsDocument``;
+- ``anthropic_messages_provider.py``, ``openai_responses_provider.py``, ``bedrock_provider.py``:
+  ``AnthropicMessagesProvider``, ``OpenAIResponsesProvider`` and ``BedrockProvider``;
 - ``provider_factory.py``: ``build_model_provider``.
-The internal module ``bedrock_errors.py`` is not re-exported.
 
-Layer 2: this package imports only ``errors``, ``types`` and ``config`` from the
-library, plus ``anthropic``, ``botocore`` and ``pydantic``. It is the only package that
-constructs SDK clients or imports ``boto3``/``botocore``. Credentials come only from the
-SDK and AWS credential chains; no settings field holds one. It holds no request logic:
-``models`` builds requests, converts responses and enforces the run budget.
+Internal: ``anthropic_requests.py``, ``anthropic_replies.py`` and ``anthropic_call.py`` (the
+Anthropic Messages format), ``openai_requests.py`` and ``openai_replies.py`` (the OpenAI
+Responses format), ``sdk_errors.py`` and ``bedrock_errors.py``.
+
+Layer 2: it imports ``errors``, ``types``, ``config``, ``pydantic``, ``anthropic``, ``openai``
+and ``botocore``.
 """
 
-from base_harness.providers.anthropic_provider import AnthropicProvider
+from base_harness.providers.anthropic_messages_provider import AnthropicMessagesProvider
 from base_harness.providers.bedrock_provider import BedrockProvider
-from base_harness.providers.model_pricing import ModelPrice, PriceTable
+from base_harness.providers.completion import CompletionReply, CompletionRequest
+from base_harness.providers.connection_settings import TimeoutSettings
 from base_harness.providers.model_provider import ModelProvider
+from base_harness.providers.model_table import ModelEntry, ModelPrice, ModelTable
+from base_harness.providers.openai_responses_provider import OpenAIResponsesProvider
 from base_harness.providers.provider_factory import build_model_provider
 from base_harness.providers.provider_settings import (
-    AnthropicProviderSettings,
+    AnthropicMessagesProviderSettings,
     BedrockProviderSettings,
+    OpenAIResponsesProviderSettings,
     ProviderSettings,
     ProviderSettingsDocument,
-    TimeoutSettings,
 )
 
 __all__ = [
-    "AnthropicProvider",
-    "AnthropicProviderSettings",
+    "AnthropicMessagesProvider",
+    "AnthropicMessagesProviderSettings",
     "BedrockProvider",
     "BedrockProviderSettings",
+    "CompletionReply",
+    "CompletionRequest",
+    "ModelEntry",
     "ModelPrice",
     "ModelProvider",
-    "PriceTable",
+    "ModelTable",
+    "OpenAIResponsesProvider",
+    "OpenAIResponsesProviderSettings",
     "ProviderSettings",
     "ProviderSettingsDocument",
     "TimeoutSettings",

@@ -13,10 +13,10 @@ These tests are pure: requests are built directly, with no server and no HTTP.
 import pytest
 
 from base_harness.testing import (
-    ClaudeSurface,
     RecordedRequest,
     RoutedPolicy,
     ScriptedPolicy,
+    WireSurface,
     rate_limited,
     text_reply,
 )
@@ -31,7 +31,7 @@ def recorded_request(*, system: str = "", user_text: str = "Hello") -> RecordedR
     }
 
     return RecordedRequest(
-        surface=ClaudeSurface.ANTHROPIC,
+        surface=WireSurface.ANTHROPIC,
         path="/v1/messages",
         headers={},
         body=body,

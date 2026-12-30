@@ -6,7 +6,8 @@ Public name:
 - ``build_model_provider(settings: ProviderSettings) -> ModelProvider``: a ``match`` on
   the settings' ``kind`` (through its settings class, so the type checker proves every
   kind is handled):
-  - ``AnthropicProviderSettings`` gives ``AnthropicProvider``;
+  - ``AnthropicMessagesProviderSettings`` gives ``AnthropicMessagesProvider``;
+  - ``OpenAIResponsesProviderSettings`` gives ``OpenAIResponsesProvider``;
   - ``BedrockProviderSettings`` gives ``BedrockProvider``.
   The provider builds its SDK client in its constructor. The caller uses it with
   ``async with``, which closes the client at the end of the block (typically a
@@ -21,28 +22,26 @@ This module does NOT load settings (the config loaders do).
 
 from typing import assert_never
 
-from base_harness.providers.anthropic_provider import AnthropicProvider
+from base_harness.providers.anthropic_messages_provider import AnthropicMessagesProvider
 from base_harness.providers.bedrock_provider import BedrockProvider
 from base_harness.providers.model_provider import ModelProvider
+from base_harness.providers.openai_responses_provider import OpenAIResponsesProvider
 from base_harness.providers.provider_settings import (
-    AnthropicProviderSettings,
+    AnthropicMessagesProviderSettings,
     BedrockProviderSettings,
+    OpenAIResponsesProviderSettings,
     ProviderSettings,
 )
 
 
 def build_model_provider(settings: ProviderSettings) -> ModelProvider:
-    """Return the provider for ``settings``; use it with ``async with``.
-
-    Args:
-        settings: Validated provider settings (Anthropic API or Amazon Bedrock).
-
-    Returns:
-        An ``AnthropicProvider`` or ``BedrockProvider``.
-    """
+    """Return the provider for ``settings``; use it with ``async with``."""
     match settings:
-        case AnthropicProviderSettings():
-            return AnthropicProvider(settings)
+        case AnthropicMessagesProviderSettings():
+            return AnthropicMessagesProvider(settings)
+
+        case OpenAIResponsesProviderSettings():
+            return OpenAIResponsesProvider(settings)
 
         case BedrockProviderSettings():
             return BedrockProvider(settings)

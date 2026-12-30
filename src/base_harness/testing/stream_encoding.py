@@ -12,8 +12,9 @@ Contract
      ``thinking_delta`` then ``signature_delta`` for thinking;
   3. ``message_delta`` (the stop reason and the output usage) and ``message_stop``.
 - ``compact_json(value) -> str``: compact JSON with raw characters, as the API sends it.
-- ``server_sent_events(message) -> bytes``: each event framed as an
-  ``event: <type>`` line, a ``data: <compact json>`` line and a blank line, as the
+- ``framed_events(events) -> bytes``: each event as an ``event: <type>`` line, a
+  ``data: <compact json>`` line and a blank line. Both formats stream this way.
+- ``server_sent_events(message) -> bytes``: the framed stream events of ``message``, as the
   ANTHROPIC and BEDROCK_MANTLE surfaces stream. ``aws_event_stream`` frames the same
   events for BEDROCK_RUNTIME.
 
@@ -30,7 +31,7 @@ Invariants
 """
 
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import cast
 
 from base_harness.testing.testing_errors import InvalidSimulationError
@@ -73,10 +74,12 @@ def compact_json(value: object) -> str:
 
 def server_sent_events(message: Mapping[str, object]) -> bytes:
     """The stream events of ``message`` as one Server-Sent Events byte stream."""
-    frames = [
-        f"event: {event['type']}\ndata: {compact_json(event)}\n\n"
-        for event in stream_events(message)
-    ]
+    return framed_events(stream_events(message))
+
+
+def framed_events(events: Sequence[Mapping[str, object]]) -> bytes:
+    """``events`` as Server-Sent Events; each one's ``type`` is its event name."""
+    frames = [f"event: {event['type']}\ndata: {compact_json(event)}\n\n" for event in events]
 
     return "".join(frames).encode("utf-8")
 

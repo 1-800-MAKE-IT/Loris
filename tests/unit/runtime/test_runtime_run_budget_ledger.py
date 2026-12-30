@@ -29,8 +29,7 @@ MODEL = ModelIdentifier("claude-opus-5-5")
             RunBudgetSettings(max_input_tokens=10),
             TokenUsage(
                 input_tokens=1,
-                cache_creation_five_minutes_input_tokens=2,
-                cache_creation_one_hour_input_tokens=3,
+                cache_write_input_tokens=5,
                 cache_read_input_tokens=4,
             ),
             None,

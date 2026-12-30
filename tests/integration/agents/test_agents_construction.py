@@ -24,7 +24,7 @@ from base_harness.errors import (
     HarnessError,
     SkillNotFoundError,
 )
-from base_harness.testing import FakeClaudeServer, ScriptedPolicy
+from base_harness.testing import FakeModelServer, ScriptedPolicy
 from base_harness.tools import NoConfiguration, ToolBindingSettings, ToolDefinition
 from base_harness.types import ToolName
 
@@ -64,7 +64,7 @@ async def test_a_wrong_agent_configuration_fails_when_the_agent_is_built(
 ) -> None:
     tools = [echo_tool("echo"), echo_tool("emit_output")]
 
-    with FakeClaudeServer(ScriptedPolicy([])) as server:
+    with FakeModelServer(ScriptedPolicy([])) as server:
         async with open_agent_dependencies(server, tool_definitions=tools) as dependencies:
             with pytest.raises(error_type):
                 ReactAgent(
@@ -77,7 +77,7 @@ async def test_a_wrong_agent_configuration_fails_when_the_agent_is_built(
 async def test_a_supervisor_needs_a_subagent(
     open_agent_dependencies: DependenciesOpener, agent_settings: SettingsFactory
 ) -> None:
-    with FakeClaudeServer(ScriptedPolicy([])) as server:
+    with FakeModelServer(ScriptedPolicy([])) as server:
         async with open_agent_dependencies(server) as dependencies:
             with pytest.raises(ConfigurationError, match="at least one subagent"):
                 SupervisorAgent(

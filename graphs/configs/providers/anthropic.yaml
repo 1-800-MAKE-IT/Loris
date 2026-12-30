@@ -1,23 +1,32 @@
-# Provider config: Claude through the Anthropic API (AsyncAnthropic).
-# Credentials come from the SDK's own chain (ANTHROPIC_API_KEY or an `ant auth login`
-# profile), never from this file. To change the endpoint, the timeouts or the prices, edit
-# this file. Pass this file with `--provider-config`. The keys are documented in
-# src/base_harness/providers/provider_settings.py.
+# Provider config: Claude through the Anthropic API.
+# The key is read from the environment variable named below, never from this file. Pass this
+# file with `--provider-config`. The keys are documented in
+# src/base_harness/providers/provider_settings.py and model_table.py.
 #
 # Prices: USD per million tokens, from platform.claude.com/docs/en/about-claude/pricing on
-# 2026-12-25. Haiku's are for prompts up to 100,000 tokens; longer ones cost five times more.
+# 2026-12-25. The cache write price is that of the default cache lifetime, 5 minutes. Haiku's
+# prices are for prompts up to 100,000 tokens; longer ones cost five times more.
 provider:
-  kind: anthropic
-  model_prices:
+  kind: anthropic_messages
+  name: anthropic
+  base_url: https://api.anthropic.com
+  api_key_environment_variable: ANTHROPIC_API_KEY
+  models:
     - model_identifier: claude-sonnet-5-6
-      input_per_million: 2.0
-      output_per_million: 10.0
-      cache_write_five_minutes_per_million: 2.5
-      cache_write_one_hour_per_million: 4.0
-      cache_read_per_million: 0.1
+      wire_name: claude-sonnet-5-6
+      reasoning: true
+      effort_levels: [low, medium, high, xhigh, max]
+      price:
+        input_per_million: 2.0
+        output_per_million: 10.0
+        cache_read_per_million: 0.1
+        cache_write_per_million: 2.5
     - model_identifier: claude-haiku-5-5
-      input_per_million: 0.1
-      output_per_million: 0.5
-      cache_write_five_minutes_per_million: 0.125
-      cache_write_one_hour_per_million: 0.2
-      cache_read_per_million: 0.01
+      wire_name: claude-haiku-5-5
+      reasoning: true
+      effort_levels: [low, medium, high, xhigh, max]
+      price:
+        input_per_million: 0.1
+        output_per_million: 0.5
+        cache_read_per_million: 0.01
+        cache_write_per_million: 0.125

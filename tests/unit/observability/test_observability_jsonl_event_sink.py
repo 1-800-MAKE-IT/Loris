@@ -25,12 +25,19 @@ from base_harness.observability import (
     StructuredOutputAccepted,
     event_name,
 )
-from base_harness.types import AgentName, ModelIdentifier, RunIdentifier, ThreadId, TokenUsage
+from base_harness.types import (
+    AgentName,
+    ModelIdentifier,
+    RunIdentifier,
+    StopReason,
+    ThreadId,
+    TokenUsage,
+)
 
 SCOPE = EventScope(ThreadId("thread-1"), RunIdentifier("run-1"), (AgentName("analyst"),))
 COMPLETED = ModelCallCompleted(
     SCOPE, 12.5, ModelIdentifier("claude-opus-5-5"), "bedrock",
-    TokenUsage(input_tokens=1, output_tokens=2), None, 0.75, "end_turn", "Café.", None,
+    TokenUsage(input_tokens=1, output_tokens=2), None, 0.75, StopReason.COMPLETED, "Café.", None,
 )  # fmt: skip
 ACCEPTED = StructuredOutputAccepted(SCOPE, 13.0, "AnalysisReport")
 

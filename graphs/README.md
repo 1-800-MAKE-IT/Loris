@@ -25,8 +25,8 @@ cheaper Claude Haiku 5.5. What SQL it may run is described in
 
 ## Run it
 
-Give your provider's credentials first: a profile (`ant auth login`, or an AWS profile), or
-`ANTHROPIC_API_KEY` (or the AWS variables) in your shell.
+Give your provider's credentials first: the variable its config file names, such as
+`ANTHROPIC_API_KEY`, in your shell (or AWS credentials for Bedrock).
 
 ```
 uv sync --locked
@@ -40,18 +40,27 @@ model.
 
 | Option | Meaning |
 |---|---|
-| `--provider-config` | Required. `anthropic.yaml`, or `bedrock.yaml` for Amazon Bedrock |
+| `--provider-config` | Required. `anthropic.yaml` or `bedrock.yaml`; the others need a change first, see below |
 | `--database` | Required. The SQLite file to question |
 | `--model` | Use this model for every agent and subagent in this run; the reviewer keeps its own |
 | `--run-label` | A name for the run, shown in the trace |
 
 A failure the library recognises is printed with a hint, and the command exits with 1.
 
+### On OpenAI, DeepSeek or a local model
+
+1. Change the five `model_identifier` lines of `src/harness_graphs/configs/sales_analysis.yaml` to
+   models that the provider file lists, such as `gpt-6-2-sol` in `openai.yaml`.
+2. Pass that file with `--provider-config`.
+
+`--model` alone is not enough: the reviewer keeps the model of the YAML. For a local model, first put
+the name of one you have pulled in `local.yaml`.
+
 ## What is in here
 
 | Path | What it holds |
 |---|---|
-| `configs/providers/` | One YAML per provider: the connection, and prices for the Anthropic API (add your own for Bedrock). Copy one for your project |
+| `configs/providers/` | One YAML per provider: `anthropic`, `bedrock`, `openai`, `deepseek` and `local`. Each holds the connection, the models and their prices (add your own for Bedrock). Copy one for your project |
 | `src/harness_graphs/composition.py` | Builds the agents and opens everything. **Start reading here** |
 | `src/harness_graphs/configs/sales_analysis.yaml` | The settings of every agent, the budget and the checkpointer |
 | `src/harness_graphs/workflow_settings.py` | The model that YAML must fit |
@@ -61,7 +70,7 @@ A failure the library recognises is printed with a hint, and the command exits w
 | `src/harness_graphs/skills/sql-style/` | One skill: how to write SQL here |
 | `src/harness_graphs/sample_database.py` | Creates the database, always with the same rows |
 | `src/harness_graphs/cli.py` | The `harness-graphs` command |
-| `tests/` | The whole workflow against the fake Claude server |
+| `tests/` | The whole workflow against the fake model server |
 
 ## Who decides what
 
@@ -69,7 +78,7 @@ A failure the library recognises is printed with a hint, and the command exits w
 |---|---|
 | Code (`composition.py`) | Which class each agent is, who supervises whom, what each one outputs |
 | Workflow YAML | Models, prompts, tools, skills, limits, budget |
-| Provider YAML | Where Claude is served, and the prices |
+| Provider YAML | Where the models are served, which ones, and the prices |
 | The command line | What differs per run: the question, the database, the model override |
 
 ## Build your own

@@ -15,7 +15,8 @@ Public name (generic over a PEP 695 type parameter ``ModelT`` bound to ``BaseMod
     error's location joined with dots (``rows.0.name``), or ``(root)`` when the location
     is empty.
 
-Inputs: ``arguments`` is the tool call's input mapping, as the model sent it.
+Inputs: ``arguments`` is the tool call's input mapping, as the model sent it, or its text when it
+is not a JSON object: Pydantic then says what is wrong with the JSON.
 ``dict()`` is needed because ``ToolCall.arguments`` is a shallow ``ImmutableMapping``,
 which ``json.dumps`` rejects; its nested values are plain JSON.
 
@@ -36,12 +37,14 @@ from pydantic import BaseModel, ValidationError
 
 
 def validate_tool_arguments[ModelT: BaseModel](
-    arguments: Mapping[str, object],
+    arguments: Mapping[str, object] | str,
     model: type[ModelT],
 ) -> ModelT | str:
     """Return ``arguments`` validated into ``model``, or the feedback text when invalid."""
+    arguments_json = arguments if isinstance(arguments, str) else json.dumps(dict(arguments))
+
     try:
-        return model.model_validate_json(json.dumps(dict(arguments)), strict=True)
+        return model.model_validate_json(arguments_json, strict=True)
     except ValidationError as error:
         return _feedback_text(error)
 

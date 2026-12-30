@@ -10,12 +10,11 @@ Public names:
   random identifiers (uuid4 hex, 32 lowercase hex characters).
 - ``validate_tool_name(value) -> ToolName``: the value must fully match
   ``[a-z][a-z0-9_]{0,63}`` (a lowercase letter, then up to 63 lowercase letters, digits
-  or underscores). That suits Anthropic tool names and log keys.
+  or underscores). That suits every provider's tool names and log keys.
 - ``validate_model_identifier(value) -> ModelIdentifier``: the value must fully match
   ``[a-z0-9]+(-[a-z0-9]+)*``, the provider-neutral model id (``claude-opus-5-5``,
-  ``claude-haiku-4-5-20251001``). Provider-native ids (Bedrock model ids, inference
-  profiles, ARNs) are rejected with a hint: they belong in the Bedrock provider's
-  ``model_identifier_overrides``, which maps neutral ids to native ones.
+  ``gpt-6-2-sol``). A provider's own name (``gpt-6.2-sol``, ``qwen3:32b``, a Bedrock id or
+  ARN) is rejected with a hint: it is the ``wire_name`` of the model in the provider config.
 - The ``validate_*`` functions raise ``ConfigurationError`` stating the rule.
 - ``AgentNameField`` (the tool-name rule, but 52 characters at most, so that
   ``delegate_to_<agent name>`` is a valid tool name), ``ToolNameField`` and
@@ -108,8 +107,8 @@ _MODEL_IDENTIFIER = _IdentifierRule(
     "it must be groups of lowercase letters and digits joined by single hyphens, the "
     "provider-neutral model id (for example claude-opus-5-5)",
     hint=(
-        "Provider-native ids (Bedrock model ids, inference profiles, ARNs) belong in the "
-        "Bedrock provider's `model_identifier_overrides`, keyed by the neutral id."
+        "A provider's own model name (gpt-6.2-sol, qwen3:32b, a Bedrock id or ARN) is the "
+        "`wire_name` of the model in the provider config, beside its neutral id."
     ),
 )
 

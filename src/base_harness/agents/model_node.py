@@ -14,7 +14,7 @@ Public name:
      ``model_identifier`` and ``effort`` applied, each only when it is not ``None``;
   4. ``response = await model_client.call(ModelRequest(scope_of(context),
      model_settings, system prompt text, tuple(state["messages"]),
-     parts.tool_parameters, context.budget))``;
+     parts.tool_descriptions, context.budget))``;
   5. returns ``{"model_call_count": +1, "usage": <state usage + response usage>}``, plus
      ``"messages": [response.message]`` only when its content is not empty: an empty
      assistant message is never appended.
@@ -75,7 +75,7 @@ def build_model_node(
                 model_settings,
                 parts.system_prompt.text,
                 tuple(state["messages"]),
-                parts.tool_parameters,
+                parts.tool_descriptions,
                 context.budget,
             )
         )

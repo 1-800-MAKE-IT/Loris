@@ -106,7 +106,7 @@ async def test_a_good_and_a_bad_call_give_two_blocks_in_order_with_their_events(
         scope=SCOPE,
     )
 
-    assert [(block["tool_use_id"], block.get("is_error")) for block in blocks] == [
+    assert [(block["tool_call_identifier"], block.get("is_error")) for block in blocks] == [
         (FIRST, False),
         (SECOND, True),
     ]
@@ -133,7 +133,7 @@ async def test_unknown_tool_gives_an_error_block() -> None:
     assert blocks == [
         {
             "type": "tool_result",
-            "tool_use_id": FIRST,
+            "tool_call_identifier": FIRST,
             "content": "Unknown tool 'missing'. Call one of the tools you were given, by "
             "its exact name.",
             "is_error": True,

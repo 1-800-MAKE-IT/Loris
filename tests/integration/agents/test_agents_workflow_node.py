@@ -35,7 +35,7 @@ from base_harness.config import HarnessDataModel
 from base_harness.errors import ModelRequestInvalidError
 from base_harness.runtime import RunBudgetSettings, RunSettings, build_root_runnable_config
 from base_harness.testing import (
-    FakeClaudeServer,
+    FakeModelServer,
     ScriptedPolicy,
     SimulatedReply,
     emit_output_reply,
@@ -123,7 +123,7 @@ async def test_a_failed_workflow_resumes_from_its_checkpoint(
         emit_output_reply({"text": "There are 3 apples."}),
     ]
 
-    with FakeClaudeServer(ScriptedPolicy(replies)) as server:
+    with FakeModelServer(ScriptedPolicy(replies)) as server:
         async with open_agent_dependencies(server) as dependencies:
             # ---- The first run fails inside the second agent ----
             async with open_workflow(dependencies, agent_settings, sqlite_path) as workflow:
