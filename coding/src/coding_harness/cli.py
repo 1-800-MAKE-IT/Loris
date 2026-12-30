@@ -3,6 +3,8 @@
 Contract
 --------
 - ``main``: the click group.
+  - ``chat --provider NAME [--settings FILE] [--mode ask|edits|auto]``: an interactive chat about
+    the current folder. It needs a real terminal; scripts use ``run``.
   - ``run TASK --provider NAME [--settings FILE] [--mode ask|edits|auto] [--json]``: does one
     task in the current folder. The answer goes to standard output, progress to standard error.
     ``--json`` prints a ``OneShotResult``.
@@ -26,6 +28,7 @@ from pathlib import Path
 from typing import cast
 
 import click
+from rich.console import Console
 
 from base_harness.errors import HarnessError
 from coding_harness.application import (
@@ -35,7 +38,11 @@ from coding_harness.application import (
     secret_variables,
 )
 from coding_harness.conversation import ApprovalMode
+from coding_harness.terminal.interactive_chat import chat_in_terminal
 from coding_harness.terminal.one_shot import run_once
+from coding_harness.terminal.screen import Screen
+from coding_harness.terminal.slash_commands import COMMANDS
+from coding_harness.terminal.user_input import UserInput
 from coding_harness.workspace import LocalWorkspace
 
 _provider_option = click.option(
@@ -86,7 +93,38 @@ def run(task: str, provider: str, settings_path: Path | None, mode: str, as_json
         asyncio.run(do_task())
 
 
+@main.command()
+@_provider_option
+@_settings_option
+@_mode_option
+def chat(provider: str, settings_path: Path | None, mode: str) -> None:
+    """Chat about the current folder."""
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        raise click.UsageError("chat needs a terminal; use run in scripts.")
+
+    async def do_chat() -> None:
+        async with _opened_harness(provider, settings_path) as harness:
+            await chat_in_terminal(
+                harness,
+                screen=Screen(Console()),
+                user_input=UserInput(
+                    history_file=_data_folder() / "input_history", command_names=list(COMMANDS)
+                ),
+                approval_mode=cast(ApprovalMode, mode),
+            )
+
+    with _readable_errors():
+        asyncio.run(do_chat())
+
+
 # ---- Shared by the commands ----
+
+
+def _data_folder() -> Path:
+    """Return the folder that keeps the chats."""
+    home = os.environ.get("CODING_HARNESS_HOME")
+
+    return Path(home) if home else Path.home() / ".coding-harness"
 
 
 @asynccontextmanager
@@ -97,13 +135,12 @@ async def _opened_harness(
     provider_settings, settings = load_configuration(provider, settings_path)
     folder = Path.cwd()
     project_skills = folder / ".coding-harness" / "skills"
-    home = os.environ.get("CODING_HARNESS_HOME")
 
     async with open_coding_harness(
         settings,
         provider_settings,
         workspace=LocalWorkspace(folder, hidden_variables=secret_variables(provider_settings)),
-        data_folder=Path(home) if home else Path.home() / ".coding-harness",
+        data_folder=_data_folder(),
         skill_folders=[project_skills] if project_skills.is_dir() else [],
     ) as harness:
         yield harness
