@@ -1,0 +1,137 @@
+"""The state of a chat: everything that was said, and where the turn stands.
+
+Contract
+--------
+- ``ChatEntry``: ``{origin, message}``: one message and who wrote it. The harness writes user
+  messages of its own (``"harness"``), so the role alone does not say what the user typed.
+- ``ApprovalDecision``: ``{approved, feedback}``: the user's answer about one tool call.
+- ``ChatState``: the graph's state.
+  - ``entries``: complete and append-only. Nothing is ever changed or removed;
+  - ``system_prompt``: rendered once, when the chat began, so that the model's cache and its
+    preserved reasoning stay valid;
+  - ``context_start``: the first entry the model still sees;
+  - ``context_tokens``: the size of the last request and its reply;
+  - ``approvals``: the decisions about the current reply, by tool call identifier;
+  - ``allowed_commands``: the commands the user always allows in this chat;
+  - ``estimated_cost``: of the whole chat, 0 for a model without prices.
+- ``new_chat_state(system_prompt)``; ``user_entry(text)``, ``harness_entry(text)`` and
+  ``tool_result_entry(call, content, *, is_error)``: constructors.
+- ``unanswered_calls(entries) -> tuple[ToolCall, ...]``: the calls of the last reply that have
+  no result yet, in order.
+
+Storage: ``DeltaChannel`` saves only what a step adds. A plain field is saved whole at every
+step, so the two long fields use it. Wrapping each message in an entry also keeps LangGraph from
+turning it into a LangChain message.
+
+This module does NOT decide what the model sees (``model_view.py``) or run steps.
+"""
+
+from collections.abc import Sequence
+from typing import Annotated, Literal, TypedDict
+
+from langgraph.channels import DeltaChannel
+
+from base_harness.types import (
+    ConversationMessage,
+    ToolCall,
+    tool_calls_in_message,
+    tool_result_block,
+    user_text_message,
+    user_tool_results_message,
+)
+
+# ---- Entries ----
+
+
+class ChatEntry(TypedDict):
+    """One message of a chat, and who wrote it."""
+
+    origin: Literal["user", "model", "tool", "harness"]
+    message: ConversationMessage
+
+
+class ApprovalDecision(TypedDict):
+    """The user's answer about one tool call."""
+
+    approved: bool
+    feedback: str
+
+
+# ---- Reducers: LangGraph calls them with the current value and the new writes ----
+
+
+def _append(entries: list[ChatEntry], writes: Sequence[list[ChatEntry]]) -> list[ChatEntry]:
+    """Return the entries with every write added."""
+    return [*entries, *(entry for write in writes for entry in write)]
+
+
+def _keep_last(_: str, writes: Sequence[str]) -> str:
+    """Return the newest value."""
+    return writes[-1]
+
+
+# ---- State ----
+
+
+class ChatState(TypedDict):
+    """Everything one chat remembers."""
+
+    entries: Annotated[list[ChatEntry], DeltaChannel(_append)]
+    system_prompt: Annotated[str, DeltaChannel(_keep_last)]
+    context_start: int
+    context_tokens: int
+    approvals: dict[str, ApprovalDecision]
+    allowed_commands: list[str]
+    estimated_cost: float
+
+
+def new_chat_state(system_prompt: str) -> ChatState:
+    """Return the state of a chat in which nothing was said."""
+    return ChatState(
+        entries=[],
+        system_prompt=system_prompt,
+        context_start=0,
+        context_tokens=0,
+        approvals={},
+        allowed_commands=[],
+        estimated_cost=0.0,
+    )
+
+
+# ---- Constructors of entries ----
+
+
+def user_entry(text: str) -> ChatEntry:
+    """Return what the user typed."""
+    return ChatEntry(origin="user", message=user_text_message(text))
+
+
+def harness_entry(text: str) -> ChatEntry:
+    """Return a note to the model from the harness itself."""
+    return ChatEntry(origin="harness", message=user_text_message(text))
+
+
+def tool_result_entry(call: ToolCall, content: str, *, is_error: bool) -> ChatEntry:
+    """Return the result of ``call``."""
+    block = tool_result_block(call.tool_call_identifier, content, is_error=is_error)
+
+    return ChatEntry(origin="tool", message=user_tool_results_message([block]))
+
+
+# ---- Reader ----
+
+
+def unanswered_calls(entries: Sequence[ChatEntry]) -> tuple[ToolCall, ...]:
+    """Return the calls of the last reply that have no result yet."""
+    answered: set[str] = set()
+
+    for entry in reversed(entries):
+        if entry["origin"] == "model":
+            calls = tool_calls_in_message(entry["message"])
+            return tuple(call for call in calls if call.tool_call_identifier not in answered)
+
+        for block in entry["message"]["content"]:
+            if block["type"] == "tool_result":
+                answered.add(block["tool_call_identifier"])
+
+    return ()

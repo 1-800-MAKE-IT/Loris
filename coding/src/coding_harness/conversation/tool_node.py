@@ -1,0 +1,93 @@
+"""The ``run_tool`` step: runs one tool call.
+
+Contract
+--------
+``build_tool_node(dependencies) -> async node(state, config) -> dict``. The step takes the first
+call of the last reply that has no result.
+- A call the user refused does not run; its result says so, with the user's words.
+- Any other call runs through the library's ``execute_tool_calls``, which answers bad arguments,
+  an unknown tool and an expected failure with an error the model can act on.
+
+The update is the result's entry, and ``estimated_cost`` grown by what the call cost: a subagent
+calls models. ``ToolStarted`` and ``ToolFinished`` go to the custom stream.
+
+One call per step, so each result is saved before the next call starts and a crash can lose only
+the call that was running.
+
+Errors: an unexpected exception of a tool propagates and ends the turn. The call then has no
+result, which ``chats`` repairs before the next message.
+
+This module does NOT ask for approval: the graph comes here only when nothing is undecided.
+"""
+
+import time
+from collections.abc import Awaitable, Callable
+
+from langchain_core.runnables import RunnableConfig
+from langgraph.config import get_stream_writer
+
+from base_harness.observability import EventScope
+from base_harness.runtime import read_run_context
+from base_harness.tools import execute_tool_calls
+from coding_harness.conversation.chat_dependencies import ChatDependencies
+from coding_harness.conversation.chat_state import (
+    ApprovalDecision,
+    ChatState,
+    tool_result_entry,
+    unanswered_calls,
+)
+from coding_harness.conversation.progress import ToolFinished, ToolStarted
+
+
+def build_tool_node(
+    dependencies: ChatDependencies,
+) -> Callable[..., Awaitable[dict[str, object]]]:
+    """Return the step that runs one tool call."""
+
+    async def run_tool(state: ChatState, config: RunnableConfig) -> dict[str, object]:
+        """Run the next call and return its result."""
+        call = unanswered_calls(state["entries"])[0]
+        decision = state["approvals"].get(call.tool_call_identifier)
+        write = get_stream_writer()
+
+        # ---- 1. Refused: the call does not run ----
+        if decision is not None and not decision["approved"]:
+            refusal = _refusal(decision)
+            write(ToolFinished(call, refusal, is_error=True, duration_seconds=0.0))
+
+            return {"entries": [tool_result_entry(call, refusal, is_error=True)]}
+
+        # ---- 2. The call ----
+        context = read_run_context(config)
+        cost_before = context.budget.estimated_cost
+        started_at = time.perf_counter()
+        write(ToolStarted(call))
+
+        [result] = await execute_tool_calls(
+            [call],
+            dependencies.tools,
+            config=config,
+            events=dependencies.events,
+            scope=EventScope(context.thread_id, context.run_identifier, context.agent_path),
+        )
+
+        # ---- 3. Its result ----
+        content, is_error = result["content"], result["is_error"]
+        duration_seconds = time.perf_counter() - started_at
+        write(ToolFinished(call, content, is_error, duration_seconds))
+
+        cost = context.budget.estimated_cost - cost_before
+
+        return {
+            "entries": [tool_result_entry(call, content, is_error=is_error)],
+            "estimated_cost": state["estimated_cost"] + cost,
+        }
+
+    return run_tool
+
+
+def _refusal(decision: ApprovalDecision) -> str:
+    """Return what the model is told about a refused call."""
+    feedback = f" They said: {decision['feedback']}" if decision["feedback"] else ""
+
+    return f"The user refused this call, so it did not run.{feedback}"

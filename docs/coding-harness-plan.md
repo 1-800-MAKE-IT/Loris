@@ -98,19 +98,21 @@ START ─→ (route) ─→ call_model ─┬─ no tool call ──────
 
 ```python
 class ChatEntry(TypedDict):
-    origin: Literal["user", "model", "tool", "harness"]   # who wrote it
+    origin: Literal["user", "model", "tool", "harness", "summary"]   # who wrote it
     message: ConversationMessage
 
 class ChatState(TypedDict):
     entries: Annotated[list[ChatEntry], DeltaChannel(append_entries)]  # complete, append-only
-    system_prompt: str                  # rendered when the chat began; never rendered again
-    summary: str | None                 # what the model is told about entries before context_start
-    context_start: int                  # the first entry the model still sees
+    system_prompt: Annotated[str, DeltaChannel(keep_last)]  # rendered when the chat began; never again
+    context_start: int                  # the first entry the model still sees; after compaction, a summary
     context_tokens: int                 # size of the last request plus its reply
     approvals: dict[str, ApprovalDecision]   # by tool call identifier, for the current reply
     allowed_commands: list[str]         # commands the user always allows in this chat
     estimated_cost: float               # the whole chat
 ```
+
+A plain field is written again at every step, 6 MB for 300 steps of a 20,000-character prompt; `DeltaChannel`
+writes only what changed (measured). So nothing long is kept in a plain field.
 
 `origin` separates what the user typed from the harness's own notes ("your reply was cut off"), which are user
 messages to a model. A turn starts at each `user` entry; history, branching and compaction rely on that.
@@ -121,9 +123,8 @@ messages to a model. A turn starts at each `user` entry; history, branching and 
 ### What the model sees: `conversation/model_view.py`
 
 `messages_for_model(state) -> tuple[ConversationMessage, ...]`, pure:
-1. the summary as a user message, when there is one;
-2. the messages of `entries[context_start:]`;
-3. neighbouring user messages joined into one. So all the results of one reply share one message, although
+1. the messages of `entries[context_start:]`;
+2. neighbouring user messages joined into one. So all the results of one reply share one message, although
    each was stored by its own step, and a new user message can follow an interrupted turn.
 
 ### Nodes
@@ -159,9 +160,12 @@ messages to a model. A turn starts at each `user` entry; history, branching and 
 - Outside the workspace, or for a `.env` file (not `.env.example`), `ask` and `edits` always ask.
 - "Always" allows one exact command, not a prefix: allowing `git status` must not allow `git push`.
 - A path is resolved, links included, before it is judged.
+- **The answer is written to the state** (`Command(resume=True, update={"approvals": ...})`), not returned through
+  the interrupt. A refusal therefore counts even if the mode became `auto` in between.
 - **Decisions are matched by tool call identifier, never by position.** A call that needs approval and has no
   decision is asked about again, never run. So changing the mode while a question waits is safe.
-- Arguments that are not a JSON object, or an unknown tool, need no approval: the base answers them with an error.
+- Arguments that are not a JSON object, or a tool that does not exist, need no approval: the base answers them with
+  an error. A tool that exists but has no rule asks, so a new one cannot slip through.
 - `ApprovalDecision` is `{approved: bool, feedback: str}`. A refusal reaches the model with the feedback.
 
 ## 5. Stored chats: `chats/`
@@ -207,7 +211,8 @@ check, hence the margin.
 1. The model gets the same prompt, tools and messages plus a request for a summary, so the cache is reused.
 2. The new view is one user message: **the user's own messages, word for word, added by code**, then
    the model's summary: the goal, decisions, files changed, what was tried, what is left.
-3. `context_start` moves to the end. `entries` keeps everything, so history and branching still work.
+3. That message is stored as a `summary` entry and `context_start` points at it. `entries` keeps everything,
+   so history and branching still work.
 
 - The size is the last call's own token count plus a quarter of the characters added since.
 - The user's messages share one limit of 80,000 characters. The first and the newest are kept whole; then the
