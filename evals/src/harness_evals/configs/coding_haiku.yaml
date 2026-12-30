@@ -1,0 +1,17 @@
+# How the coding harness is set up for the benchmark, with configs/providers/anthropic.yaml.
+# Every key is documented in coding_harness/application/coding_settings.py.
+main_model:
+  model_identifier: claude-haiku-5-5
+  max_tokens: 32000
+  effort: high
+explorer_model:
+  model_identifier: claude-haiku-5-5
+  max_tokens: 8000
+  effort: low
+compact_at_tokens: 75000
+turn_budget:
+  max_model_calls: 200
+  max_input_tokens: null
+  max_output_tokens: null
+  max_estimated_cost: 0.25
+web_search: false

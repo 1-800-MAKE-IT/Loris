@@ -16,7 +16,8 @@ Contract under test
 - ``RESTRICTED_IMPORTS``: ``yaml`` only in ``config/settings_loading.py`` (all trees);
   the vendors' SDKs (``anthropic``, ``openai``, ``boto3``, ``botocore``) only in ``providers/``
   (library source); the library never
-  imports ``coding_harness`` or ``base_harness.testing``; the coding harness's source never
+  imports ``coding_harness`` or ``base_harness.testing``; only ``evals/`` imports
+  ``harness_evals``; the coding harness's source never
   imports ``base_harness.testing``, though its tests may.
 - ``CODING_PACKAGES``, lowest layer first: a package of the coding harness imports only the
   packages before it.
@@ -62,6 +63,7 @@ RESTRICTED_IMPORTS = [
     ("boto3", (LIBRARY_PREFIX,), ("src/base_harness/providers/",)),
     ("botocore", (LIBRARY_PREFIX,), ("src/base_harness/providers/",)),
     ("coding_harness", (LIBRARY_PREFIX,), ()),
+    ("harness_evals", (LIBRARY_PREFIX, "coding/"), ()),
     ("base_harness.testing", (LIBRARY_PREFIX,), ("src/base_harness/testing/",)),
     ("base_harness.testing", ("coding/src/",), ()),
 ]

@@ -337,9 +337,9 @@ break every grading script) and checked against its `SHA256SUMS`. Each task is o
 that writes 0 or 1, so the wrapper needs only the Docker command line.
 
 ```
-harness-evals run      --suite development --provider FILE --label NAME   # solve and grade
-harness-evals diagnose --run FOLDER                                        # explain the failures
-harness-evals report   --run FOLDER [--against FOLDER]                     # compare two runs, free
+harness-evals run      --suite development --benchmark V2 --label NAME   # solve and grade; --check calls no model
+harness-evals diagnose --label NAME --benchmark V2                       # explain the failures
+harness-evals report   --label NAME [--against NAME]                      # compare two runs, free
 ```
 
 **`run`**, for each task, one at a time:
@@ -348,7 +348,7 @@ harness-evals report   --run FOLDER [--against FOLDER]                     # com
 3. Save the patch: `git add -A`, then `git diff --cached --binary` against the commit noted at the start, so new files
    and the agent's own commits count. Then remove the container. The repository is at `/app` or `/testbed`.
 4. Grade in a **fresh** container, with network as the benchmark specifies: apply the patch, run the task's own `tests/test.sh`, read the score.
-5. Write `result.json`, the full conversation, the event log and the grader's log. Remove the image.
+5. Write `result.json`, the full conversation, the patch and what the grader and the tests printed. Remove the image.
 
 It stops before a task that could pass the $5 suite cap, and a stopped run continues where it left off.
 
@@ -361,7 +361,7 @@ class FailureDiagnosis(HarnessDataModel):
     category: Literal["misread_task", "did_not_find_code", "wrong_change", "incomplete_change",
                       "did_not_verify", "tool_problem", "harness_bug", "limit_reached", "bad_task"]
     severity: Literal["low", "medium", "high"]     # how much of the harness it touches, not of this task
-    evidence: tuple[str, ...]                      # quotes from the logs
+    evidence: list[str]                            # quotes from the logs
     general_fix: str | None                        # None when no fix would help other tasks
 ```
 

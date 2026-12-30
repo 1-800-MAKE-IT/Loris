@@ -4,7 +4,7 @@ Contract
 --------
 - ``python_source_texts`` (session-scoped fixture) -> ``dict[str, str]``: every ``.py``
   file under the repository's source and test trees (``src``, ``tests``,
-  ``coding/src``, ``coding/tests``) plus the root
+  ``coding/src``, ``coding/tests``, ``evals/src``, ``evals/tests``) plus the root
   ``conftest.py``, keyed by its POSIX path relative to the repository root (for example
   ``src/base_harness/config/settings_base.py``), in path order. A missing tree fails, so
   a renamed folder cannot escape the rules. ``__pycache__`` holds no ``.py`` files, so
@@ -21,7 +21,7 @@ from pathlib import Path
 import pytest
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
-SOURCE_TREES = ("src", "tests", "coding/src", "coding/tests")
+SOURCE_TREES = ("src", "tests", "coding/src", "coding/tests", "evals/src", "evals/tests")
 
 
 @pytest.fixture(scope="session")

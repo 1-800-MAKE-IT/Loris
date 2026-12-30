@@ -1,0 +1,37 @@
+# The benchmark: SWE-bench Pro V2 at commit 66f92766bba642462d4bbe5479e83f91f9211862.
+# Every key is documented in evaluation_settings.py; docs/coding-harness-plan.md, section 11,
+# says how the tasks were chosen. No repository is both in a scored suite and tuned on.
+suites:
+  development:
+    - instance_flipt-io__flipt-2ca5dfb3513e4e786d2b037075617cccc286d5c3
+    - instance_flipt-io__flipt-3d5a345f94c2adc8a0eaa102c189c08ad4c0f8e8
+    - instance_navidrome__navidrome-69e0a266f48bae24a11312e9efbe495a337e4c84
+    - instance_navidrome__navidrome-874b17b8f614056df0ef021b5d4f977341084185
+    - instance_future-architect__vuls-5af1a227339e46c7abf3f2815e4c636a0c01098e
+    - instance_NodeBB__NodeBB-8168c6c40707478f71b8af60300830fe554c778c-vf2cf3cbd463b7ad942381f1c6d077626485a1e9e
+  practice:
+    - instance_future-architect__vuls-ca3f6b1dbf2cd24d1537bfda43e788443ce03a0c
+  scored:
+    - instance_ansible__ansible-b748edea457a4576847a10275678127895d2f02f-v1055803c3a812189a1133297f7f5468579283f86
+    - instance_ansible__ansible-d33bedc48fdd933b5abd65a77c081876298e2f07-v0f01c69f1e2528b935359cfe578530722bca2c59
+    - instance_ansible__ansible-d72025be751c894673ba85caa063d835a0ad3a8c-v390e508d27db7a51eece36bb6d9698b63a5b638a
+    - instance_ansible__ansible-de5858f48dc9e1ce9117034e0d7e76806f420ca8-v1055803c3a812189a1133297f7f5468579283f86
+    - instance_internetarchive__openlibrary-53d376b148897466bb86d5accb51912bbbe9a8ed-v08d8e8889ec945ab821fb156c04c7d2e2810debb
+    - instance_internetarchive__openlibrary-630221ab686c64e75a2ce253c893c033e4814b2e-v93c53c13d5f9b383ebb411ee7750b49dcd1a34c6
+    - instance_internetarchive__openlibrary-6e889f4a733c9f8ce9a9bd2ec6a934413adcedb9-ve8c8d62a2b60610a3c4631f5f23ed866bada9818
+    - instance_internetarchive__openlibrary-7cbfb812ef0e1f9716e2d6e85d538a96fcb79d13-vfa6ff903cb27f336e17654595dd900fa943dcd91
+    - instance_internetarchive__openlibrary-b67138b316b1e9c11df8a4a8391fe5cc8e75ff9f-ve8c8d62a2b60610a3c4631f5f23ed866bada9818
+    - instance_qutebrowser__qutebrowser-c09e1439f145c66ee3af574386e277dd2388d094-v2ef375ac784985212b1805e1d0431dc8f1b3c171
+scored_suites: [scored]
+solve_minutes: 50
+grade_minutes: 50
+suite_cost_limit: 5.0
+diagnosis_model:
+  model_identifier: claude-sonnet-5-6
+  max_tokens: 8000
+  effort: low
+diagnosis_budget:
+  max_model_calls: 20
+  max_input_tokens: null
+  max_output_tokens: null
+  max_estimated_cost: 0.1

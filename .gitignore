@@ -35,3 +35,6 @@ logs/
 *.jsonl
 reports/
 eval_report.json
+
+# Benchmark runs: conversations, patches and stored chats
+evals/runs/
