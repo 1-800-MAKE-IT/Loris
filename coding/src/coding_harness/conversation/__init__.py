@@ -8,6 +8,7 @@ Re-exports, from its modules:
 - ``model_view.py``: ``entries_size``;
 - ``compaction_node.py``: ``build_compaction_node``, for shortening between turns;
 - ``permissions.py``: ``ApprovalMode``, ``ApprovalRequest`` and ``APPROVAL_MODE_KEY``;
+- ``tool_node.py``: ``refusal_text``;
 - ``progress.py``: ``TextPiece``, ``ToolStarted`` and ``ToolFinished``;
 - ``chat_dependencies.py``: ``ChatDependencies``;
 - ``chat_graph.py``: ``ChatGraph`` and ``build_chat_graph``.
@@ -37,6 +38,7 @@ from coding_harness.conversation.permissions import (
     ApprovalRequest,
 )
 from coding_harness.conversation.progress import TextPiece, ToolFinished, ToolStarted
+from coding_harness.conversation.tool_node import refusal_text
 
 __all__ = [
     "APPROVAL_MODE_KEY",
@@ -55,6 +57,7 @@ __all__ = [
     "entries_size",
     "is_turn_over",
     "new_chat_state",
+    "refusal_text",
     "tool_result_entry",
     "unanswered_calls",
     "user_entry",

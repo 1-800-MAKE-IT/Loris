@@ -14,7 +14,8 @@ Contract
   - ``context_tokens``: the size of the last request and its reply;
   - ``approvals``: the decisions about the current reply, by tool call identifier;
   - ``allowed_commands``: the commands the user always allows in this chat;
-  - ``estimated_cost``: of the whole chat, 0 for a model without prices.
+  - ``estimated_cost``: of every step of the chat that finished; 0 for a model without prices.
+    What a failed step cost counts towards the turn's caps, but not here.
 - ``new_chat_state(system_prompt)``; ``user_entry(text)``, ``harness_entry(text)``,
   ``summary_entry(text)`` and ``tool_result_entry(call, content, *, is_error)``: constructors.
 - ``unanswered_calls(entries) -> tuple[ToolCall, ...]``: the calls of the last reply that have

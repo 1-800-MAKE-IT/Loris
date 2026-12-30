@@ -20,11 +20,12 @@ from base_harness.errors import ConfigurationError
 from coding_harness.chats import ChatRecord, new_chat_record, open_chat_storage
 
 HOLD_THE_LOCK = """
-import sys
+import os, sys
 from filelock import FileLock
 with FileLock(sys.argv[1]):
     print("held", flush=True)
     sys.stdin.read()
+    os._exit(1)
 """
 OPEN_THE_STORAGE = """
 import asyncio, pathlib, sys
@@ -76,7 +77,8 @@ async def test_a_chat_is_open_in_one_process_only(tmp_path: Path) -> None:
                 pass
             with storage.lock("chat-2"):
                 pass
-            other.kill()
+            assert other.stdin is not None
+            other.stdin.close()  # It ends without releasing the lock.
 
         with storage.lock("chat-1"):
             pass

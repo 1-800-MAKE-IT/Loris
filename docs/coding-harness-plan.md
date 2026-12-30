@@ -313,6 +313,8 @@ Edits show a coloured diff. A spinner shows the time while the model works. A la
 | Ctrl+C at the prompt | Clears the line; twice in a row, or Ctrl+D, exits |
 | Terminal closed at an approval | The same question comes back when the chat is opened |
 | Terminal closed during a command | Repaired as in section 5 |
+| Stopped while a step is being saved | LangGraph has the result but not the state; the repair saves it first. Tested at every single write |
+| A repository, or an edit, whose `.git` files name a command | Changing them asks in both asking modes; searches switch such settings off |
 | New message while a call has no result | The result is filled in first |
 | Provider down, rate limit, bad key | One readable error; the message is kept; `/exit` or typing again works |
 | Budget or call cap reached | The turn stops, says which cap, and the next message starts a new one |

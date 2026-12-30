@@ -5,8 +5,9 @@ Contract
 - ``Turn``: a frozen, slotted dataclass ``{number, text, entries}``: what the user typed and
   everything up to their next message. Numbers start at 1.
 - ``turns_of(entries) -> tuple[Turn, ...]``.
-- ``results_for_interrupted_calls(entries) -> list[ChatEntry]``: a result for each call that has
-  none, so that the model can be called again. The first may have been running, and says so. The
+- ``results_for_interrupted_calls(state, *, was_waiting) -> list[ChatEntry]``: a result for each
+  call that has none, so that the model can be called again. A refused call says so. Otherwise
+  the first may have been running, and says that, unless the turn was waiting for approval. The
   others had not started, because calls run one at a time. No call is ever run a second time by
   the harness.
 - ``state_before_turn(state, number) -> ChatState``: the start of a branch: every entry before
@@ -28,6 +29,7 @@ from coding_harness.conversation import (
     ChatState,
     entries_size,
     new_chat_state,
+    refusal_text,
     tool_result_entry,
     unanswered_calls,
 )
@@ -57,12 +59,21 @@ def turns_of(entries: Sequence[ChatEntry]) -> tuple[Turn, ...]:
     )
 
 
-def results_for_interrupted_calls(entries: Sequence[ChatEntry]) -> list[ChatEntry]:
+def results_for_interrupted_calls(state: ChatState, *, was_waiting: bool) -> list[ChatEntry]:
     """Return the results that an interrupted turn is missing."""
-    return [
-        tool_result_entry(call, _DID_NOT_RUN if position else _MAY_HAVE_RUN, is_error=True)
-        for position, call in enumerate(unanswered_calls(entries))
-    ]
+    results: list[ChatEntry] = []
+
+    for position, call in enumerate(unanswered_calls(state["entries"])):
+        decision = state["approvals"].get(call.tool_call_identifier)
+
+        if decision is not None and not decision["approved"]:
+            content = refusal_text(decision)
+        else:
+            content = _DID_NOT_RUN if position or was_waiting else _MAY_HAVE_RUN
+
+        results.append(tool_result_entry(call, content, is_error=True))
+
+    return results
 
 
 def state_before_turn(state: ChatState, number: int) -> ChatState:

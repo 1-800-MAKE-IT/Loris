@@ -16,7 +16,8 @@ keeps its own.
 A turn may be cancelled, or fail, at any moment: what was finished is stored. The next call first
 gives every interrupted tool call a result (``chat_thread.py``), so the chat is always usable.
 
-Errors: a failed model call, a reached cap and any other library error propagate from the turn.
+Errors: ``ConfigurationError`` for an empty message, or an answer when nothing was asked. A failed
+model call, a reached cap and any other library error propagate from the turn.
 
 This module does NOT run steps (``conversation`` does) or build the dependencies.
 """
@@ -28,6 +29,7 @@ from langchain_core.runnables import RunnableConfig
 from langchain_core.runnables.config import patch_config
 from langgraph.types import Command
 
+from base_harness.errors import ConfigurationError
 from base_harness.runtime import read_run_context
 from coding_harness.chats.chat_history import Turn, turns_of
 from coding_harness.chats.chat_record import ChatRecord, new_chat_record, title_from
@@ -82,6 +84,9 @@ class ChatSession:
 
     async def send(self, text: str) -> AsyncIterator[ChatUpdate]:
         """Start a turn with the user's message."""
+        if not text.strip():
+            raise ConfigurationError("The message is empty.")
+
         state = await self._thread.repaired_state()
         graph_input: dict[str, object] = {"entries": [user_entry(text)]}
 
@@ -107,6 +112,9 @@ class ChatSession:
         self, decisions: Mapping[str, ApprovalDecision], *, allowed_commands: Sequence[str] = ()
     ) -> AsyncIterator[ChatUpdate]:
         """Go on with a turn that waits for approval, under the same caps."""
+        if (await self.status()).phase is not ChatPhase.AWAITING_APPROVAL:
+            raise ConfigurationError("No call waits for approval.")
+
         state = await self._thread.state()
         update = {
             "approvals": {**state["approvals"], **decisions},

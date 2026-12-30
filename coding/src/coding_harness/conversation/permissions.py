@@ -11,6 +11,7 @@ Contract
   - A command always does, unless this exact command was allowed. Not its beginning: allowing
     ``git status`` must not allow ``git status; rm -r .``.
   - A path outside the workspace, or a ``.env`` file, always does, in both asking modes.
+  - So does changing anything in a ``.git`` folder: git runs commands that its files name.
   - Arguments of the wrong form do not: the tool answers them with an error and does nothing.
   - A tool without a rule does, so that a new tool cannot slip through.
 - ``ApprovalRequest``: what the user is shown about one call.
@@ -22,6 +23,7 @@ It reads the file system to follow links, and changes nothing.
 This module does NOT ask the user (``approval_node.py``) or run tools (``tool_node.py``).
 """
 
+import re
 from collections.abc import Collection, Sequence
 from typing import Final, Literal, TypedDict, cast
 
@@ -85,15 +87,15 @@ def approval_reason(
             if not isinstance(path, str):
                 return None
 
-            asks_for_change = call.tool_name != "read_file" and mode == "ask"
-
-            return _file_reason(workspace.resolve(path), asks_for_change=asks_for_change)
+            return _file_reason(
+                workspace.resolve(path), changes_file=call.tool_name != "read_file", mode=mode
+            )
 
         case _:
             return "has no approval rule"
 
 
-def _file_reason(file: ResolvedPath, *, asks_for_change: bool) -> str | None:
+def _file_reason(file: ResolvedPath, *, changes_file: bool, mode: ApprovalMode) -> str | None:
     """Return why a call about ``file`` needs approval, or ``None``."""
     if not file.is_inside:
         return f"is about a file outside the workspace, {file.path}"
@@ -101,7 +103,10 @@ def _file_reason(file: ResolvedPath, *, asks_for_change: bool) -> str | None:
     if file.is_secret:
         return "is about a file that may hold secrets"
 
-    return "changes a file" if asks_for_change else None
+    if changes_file and ".git" in re.split(r"[/\\]", file.path.lower()):
+        return "changes git's own files, which can make git run commands"
+
+    return "changes a file" if changes_file and mode == "ask" else None
 
 
 # ---- All the calls of a reply ----

@@ -24,6 +24,7 @@ from coding_harness.workspace import LocalWorkspace
 
 FREE = None
 RUNS, CHANGES, OUTSIDE, SECRET = "runs a command", "changes a file", "outside", "secrets"
+GIT = "git's own files"
 
 
 def call(tool_name: str, arguments: dict[str, object] | str) -> ToolCall:
@@ -51,6 +52,10 @@ def workspace(tmp_path: Path) -> LocalWorkspace:
         ("write_file", {"path": "main.py"}, CHANGES, FREE),
         ("write_file", {"path": "../main.py"}, OUTSIDE, OUTSIDE),
         ("write_file", {"path": "folder/.env"}, SECRET, SECRET),
+        ("write_file", {"path": ".GIT/config"}, GIT, GIT),
+        ("edit_file", {"path": "folder/.git/hooks/x"}, GIT, GIT),
+        ("read_file", {"path": ".git/config"}, FREE, FREE),
+        ("write_file", {"path": ".gitignore"}, CHANGES, FREE),
         ("write_file", {}, FREE, FREE),
         ("search_files", {"text_pattern": "x"}, FREE, FREE),
         ("load_skill", {"skill_name": "x"}, FREE, FREE),

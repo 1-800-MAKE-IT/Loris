@@ -5,6 +5,7 @@ Contract under test (``search_files_tool.py``):
 - ``.env`` files never do, and ignored files only when the workspace itself is ignored;
 - a pattern cannot leave the workspace, even from a folder inside a repository;
 - a bad regular expression is an error with git's reason; nothing found is not an error;
+- a command named in the repository's own settings is not run;
 - a long line is cut, and too many lines end with a count of the rest.
 """
 
@@ -58,6 +59,19 @@ async def test_names_and_lines_are_found(
     assert set(python_names.content.splitlines()) == {"source/é.py", "top.py"}
     assert set(lines.content.splitlines()) == {"source/é.py:2:needle 2", "top.py:1:needle 1"}
     assert in_folder.content == "source/é.py:2:needle 2"
+
+
+async def test_the_repository_cannot_make_a_search_run_a_command(
+    call_tool: ToolCaller, tmp_path: Path
+) -> None:
+    fill(tmp_path)
+    make_repository(tmp_path)
+    with (tmp_path / ".git" / "config").open("a", encoding="utf-8") as config:
+        config.write('[core]\n\tfsmonitor = "echo ran > ran.txt; false"\n')
+
+    assert "top.py" in (await call_tool("search_files")).content
+    assert "top.py" in (await call_tool("search_files", text_pattern="needle")).content
+    assert not (tmp_path / "ran.txt").exists()
 
 
 async def test_a_workspace_that_git_ignores_is_still_searched(tmp_path: Path) -> None:

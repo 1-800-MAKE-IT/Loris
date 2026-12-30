@@ -5,6 +5,7 @@ Contract
 ``build_tool_node(dependencies) -> async node(state, config) -> dict``. The step takes the first
 call of the last reply that has no result.
 - A call the user refused does not run; its result says so, with the user's words.
+  ``refusal_text(decision)`` is that text.
 - Any other call runs through the library's ``execute_tool_calls``, which answers bad arguments,
   an unknown tool and an expected failure with an error the model can act on.
 
@@ -51,7 +52,7 @@ def build_tool_node(
 
         # ---- 1. Refused: the call does not run ----
         if decision is not None and not decision["approved"]:
-            refusal = _refusal(decision)
+            refusal = refusal_text(decision)
             write(ToolFinished(call, refusal, is_error=True, duration_seconds=0.0))
 
             return {"entries": [tool_result_entry(call, refusal, is_error=True)]}
@@ -85,7 +86,7 @@ def build_tool_node(
     return run_tool
 
 
-def _refusal(decision: ApprovalDecision) -> str:
+def refusal_text(decision: ApprovalDecision) -> str:
     """Return what the model is told about a refused call."""
     feedback = f" They said: {decision['feedback']}" if decision["feedback"] else ""
 

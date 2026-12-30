@@ -38,7 +38,13 @@ _TIMEOUT_SECONDS: Final = 60
 _MAXIMUM_LINE_CHARACTERS: Final = 300
 
 # A user's own setting would make every text search fail.
-_GIT: Final = ("git", "-c", "submodule.recurse=false")
+# A repository's own settings must not run commands or change what is searched.
+_GIT: Final = (
+    "git",
+    *("-c", "submodule.recurse=false"),
+    *("-c", "core.fsmonitor=false"),
+    *("-c", "safe.bareRepository=explicit"),
+)
 _MATCHING_LINE: Final = re.compile(r"^([^\0\n]+)\0(\d+)[\0:](.*)$", re.MULTILINE)
 _LEAVES_THE_WORKSPACE: Final = re.compile(r"^(/|[a-zA-Z]:)|(^|/)\.\.(/|$)")
 
