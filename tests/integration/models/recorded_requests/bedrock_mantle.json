@@ -1,0 +1,765 @@
+[
+  {
+    "path": "/anthropic/v1/messages",
+    "headers": {
+      "anthropic-version": "2026-10-21",
+      "content-type": "application/json"
+    },
+    "body": {
+      "max_tokens": 16000,
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "Count the apples.",
+              "cache_control": {
+                "type": "ephemeral",
+                "ttl": "5m"
+              }
+            }
+          ]
+        }
+      ],
+      "model": "global.anthropic.claude-opus-5-5",
+      "output_config": {
+        "effort": "high"
+      },
+      "system": [
+        {
+          "type": "text",
+          "text": "You are a counter.",
+          "cache_control": {
+            "type": "ephemeral",
+            "ttl": "5m"
+          }
+        }
+      ],
+      "tools": [
+        {
+          "name": "count_basket",
+          "description": "Count a basket.",
+          "input_schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "basket": {
+                "title": "Basket",
+                "type": "string"
+              }
+            },
+            "required": [
+              "basket"
+            ],
+            "title": "BasketArguments"
+          }
+        },
+        {
+          "name": "emit_output",
+          "description": "Submit your final answer. Call this alone, when the task is complete. The arguments must match the schema exactly.",
+          "input_schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "total": {
+                "title": "Total",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "total"
+            ],
+            "title": "Total"
+          }
+        }
+      ],
+      "thinking": {
+        "type": "adaptive"
+      },
+      "tool_choice": {
+        "type": "auto"
+      },
+      "stream": true
+    }
+  },
+  {
+    "path": "/anthropic/v1/messages",
+    "headers": {
+      "anthropic-version": "2026-10-21",
+      "content-type": "application/json"
+    },
+    "body": {
+      "max_tokens": 16000,
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "Count the apples."
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "signature": "signed-by-the-model",
+              "thinking": "",
+              "type": "thinking"
+            },
+            {
+              "text": "Counting.",
+              "type": "text"
+            },
+            {
+              "id": "call-1",
+              "input": {
+                "basket": "left"
+              },
+              "name": "count_basket",
+              "type": "tool_use"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "tool_result",
+              "tool_use_id": "call-1",
+              "content": "3 apples — all red",
+              "is_error": false,
+              "cache_control": {
+                "type": "ephemeral",
+                "ttl": "5m"
+              }
+            }
+          ]
+        }
+      ],
+      "model": "global.anthropic.claude-opus-5-5",
+      "output_config": {
+        "effort": "high"
+      },
+      "system": [
+        {
+          "type": "text",
+          "text": "You are a counter.",
+          "cache_control": {
+            "type": "ephemeral",
+            "ttl": "5m"
+          }
+        }
+      ],
+      "tools": [
+        {
+          "name": "count_basket",
+          "description": "Count a basket.",
+          "input_schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "basket": {
+                "title": "Basket",
+                "type": "string"
+              }
+            },
+            "required": [
+              "basket"
+            ],
+            "title": "BasketArguments"
+          }
+        },
+        {
+          "name": "emit_output",
+          "description": "Submit your final answer. Call this alone, when the task is complete. The arguments must match the schema exactly.",
+          "input_schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "total": {
+                "title": "Total",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "total"
+            ],
+            "title": "Total"
+          }
+        }
+      ],
+      "thinking": {
+        "type": "adaptive"
+      },
+      "tool_choice": {
+        "type": "auto"
+      },
+      "stream": true
+    }
+  },
+  {
+    "path": "/anthropic/v1/messages",
+    "headers": {
+      "anthropic-version": "2026-10-21",
+      "content-type": "application/json"
+    },
+    "body": {
+      "max_tokens": 16000,
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "Count the apples."
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "signature": "signed-by-the-model",
+              "thinking": "",
+              "type": "thinking"
+            },
+            {
+              "text": "Counting.",
+              "type": "text"
+            },
+            {
+              "id": "call-1",
+              "input": {
+                "basket": "left"
+              },
+              "name": "count_basket",
+              "type": "tool_use"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "tool_result",
+              "tool_use_id": "call-1",
+              "content": "3 apples — all red",
+              "is_error": false
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "id": "call-2",
+              "input": {
+                "basket": "missing"
+              },
+              "name": "count_basket",
+              "type": "tool_use"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "tool_result",
+              "tool_use_id": "call-2",
+              "content": "There is no such basket. Hint: Fix the arguments or try another approach, then call the tool again.",
+              "is_error": true,
+              "cache_control": {
+                "type": "ephemeral",
+                "ttl": "5m"
+              }
+            }
+          ]
+        }
+      ],
+      "model": "global.anthropic.claude-opus-5-5",
+      "output_config": {
+        "effort": "high"
+      },
+      "system": [
+        {
+          "type": "text",
+          "text": "You are a counter.",
+          "cache_control": {
+            "type": "ephemeral",
+            "ttl": "5m"
+          }
+        }
+      ],
+      "tools": [
+        {
+          "name": "count_basket",
+          "description": "Count a basket.",
+          "input_schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "basket": {
+                "title": "Basket",
+                "type": "string"
+              }
+            },
+            "required": [
+              "basket"
+            ],
+            "title": "BasketArguments"
+          }
+        },
+        {
+          "name": "emit_output",
+          "description": "Submit your final answer. Call this alone, when the task is complete. The arguments must match the schema exactly.",
+          "input_schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "total": {
+                "title": "Total",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "total"
+            ],
+            "title": "Total"
+          }
+        }
+      ],
+      "thinking": {
+        "type": "adaptive"
+      },
+      "tool_choice": {
+        "type": "auto"
+      },
+      "stream": true
+    }
+  },
+  {
+    "path": "/anthropic/v1/messages",
+    "headers": {
+      "anthropic-version": "2026-10-21",
+      "content-type": "application/json"
+    },
+    "body": {
+      "max_tokens": 16000,
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "Count the apples."
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "signature": "signed-by-the-model",
+              "thinking": "",
+              "type": "thinking"
+            },
+            {
+              "text": "Counting.",
+              "type": "text"
+            },
+            {
+              "id": "call-1",
+              "input": {
+                "basket": "left"
+              },
+              "name": "count_basket",
+              "type": "tool_use"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "tool_result",
+              "tool_use_id": "call-1",
+              "content": "3 apples — all red",
+              "is_error": false
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "id": "call-2",
+              "input": {
+                "basket": "missing"
+              },
+              "name": "count_basket",
+              "type": "tool_use"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "tool_result",
+              "tool_use_id": "call-2",
+              "content": "There is no such basket. Hint: Fix the arguments or try another approach, then call the tool again.",
+              "is_error": true
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "id": "call-3",
+              "input": {
+                "total": "three"
+              },
+              "name": "emit_output",
+              "type": "tool_use"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "tool_result",
+              "tool_use_id": "call-3",
+              "content": "The arguments are invalid:\n- total: Input should be a valid integer\nFix them and call the tool again.",
+              "is_error": true,
+              "cache_control": {
+                "type": "ephemeral",
+                "ttl": "5m"
+              }
+            }
+          ]
+        }
+      ],
+      "model": "global.anthropic.claude-opus-5-5",
+      "output_config": {
+        "effort": "high"
+      },
+      "system": [
+        {
+          "type": "text",
+          "text": "You are a counter.",
+          "cache_control": {
+            "type": "ephemeral",
+            "ttl": "5m"
+          }
+        }
+      ],
+      "tools": [
+        {
+          "name": "count_basket",
+          "description": "Count a basket.",
+          "input_schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "basket": {
+                "title": "Basket",
+                "type": "string"
+              }
+            },
+            "required": [
+              "basket"
+            ],
+            "title": "BasketArguments"
+          }
+        },
+        {
+          "name": "emit_output",
+          "description": "Submit your final answer. Call this alone, when the task is complete. The arguments must match the schema exactly.",
+          "input_schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "total": {
+                "title": "Total",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "total"
+            ],
+            "title": "Total"
+          }
+        }
+      ],
+      "thinking": {
+        "type": "adaptive"
+      },
+      "tool_choice": {
+        "type": "auto"
+      },
+      "stream": true
+    }
+  },
+  {
+    "path": "/anthropic/v1/messages",
+    "headers": {
+      "anthropic-version": "2026-10-21",
+      "content-type": "application/json"
+    },
+    "body": {
+      "max_tokens": 2000,
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "Count the apples.\nUSER: Count the apples.\nASSISTANT: Counting.\nTOOL CALL count_basket {\"basket\": \"left\"}\nTOOL RESULT: 3 apples — all red\nTOOL CALL count_basket {\"basket\": \"missing\"}\nTOOL RESULT (error): There is no such basket. Hint: Fix the arguments or try another approach, then call the tool again.\nTOOL CALL emit_output {\"total\": \"three\"}\nTOOL RESULT (error): The arguments are invalid:\n    - total: Input should be a valid integer\n    Fix them and call the tool again.\nTOOL CALL emit_output {\"total\": 2}\n{\n  \"total\": 2\n}",
+              "cache_control": {
+                "type": "ephemeral",
+                "ttl": "5m"
+              }
+            }
+          ]
+        }
+      ],
+      "model": "global.anthropic.claude-sonnet-5-5",
+      "output_config": {
+        "format": {
+          "type": "json_schema",
+          "schema": {
+            "additionalProperties": false,
+            "description": "The verifier's verdict on a candidate output.",
+            "properties": {
+              "approved": {
+                "description": "True only if the output fully completes the task.",
+                "title": "Approved",
+                "type": "boolean"
+              },
+              "feedback": {
+                "description": "Concrete fixes when not approved; may be empty when approved.",
+                "title": "Feedback",
+                "type": "string"
+              }
+            },
+            "required": [
+              "approved",
+              "feedback"
+            ],
+            "title": "GateVerdict",
+            "type": "object"
+          }
+        }
+      },
+      "system": [
+        {
+          "type": "text",
+          "text": "You are a reviewer.",
+          "cache_control": {
+            "type": "ephemeral",
+            "ttl": "5m"
+          }
+        }
+      ],
+      "thinking": {
+        "type": "adaptive"
+      },
+      "stream": true
+    }
+  },
+  {
+    "path": "/anthropic/v1/messages",
+    "headers": {
+      "anthropic-version": "2026-10-21",
+      "content-type": "application/json"
+    },
+    "body": {
+      "max_tokens": 16000,
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "Count the apples."
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "signature": "signed-by-the-model",
+              "thinking": "",
+              "type": "thinking"
+            },
+            {
+              "text": "Counting.",
+              "type": "text"
+            },
+            {
+              "id": "call-1",
+              "input": {
+                "basket": "left"
+              },
+              "name": "count_basket",
+              "type": "tool_use"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "tool_result",
+              "tool_use_id": "call-1",
+              "content": "3 apples — all red",
+              "is_error": false
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "id": "call-2",
+              "input": {
+                "basket": "missing"
+              },
+              "name": "count_basket",
+              "type": "tool_use"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "tool_result",
+              "tool_use_id": "call-2",
+              "content": "There is no such basket. Hint: Fix the arguments or try another approach, then call the tool again.",
+              "is_error": true
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "id": "call-3",
+              "input": {
+                "total": "three"
+              },
+              "name": "emit_output",
+              "type": "tool_use"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "tool_result",
+              "tool_use_id": "call-3",
+              "content": "The arguments are invalid:\n- total: Input should be a valid integer\nFix them and call the tool again.",
+              "is_error": true
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "id": "call-4",
+              "input": {
+                "total": 2
+              },
+              "name": "emit_output",
+              "type": "tool_use"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "tool_result",
+              "tool_use_id": "call-4",
+              "content": "A reviewer rejected this output. Feedback: Count again.\nRevise your work and call emit_output again.",
+              "is_error": true,
+              "cache_control": {
+                "type": "ephemeral",
+                "ttl": "5m"
+              }
+            }
+          ]
+        }
+      ],
+      "model": "global.anthropic.claude-opus-5-5",
+      "output_config": {
+        "effort": "high"
+      },
+      "system": [
+        {
+          "type": "text",
+          "text": "You are a counter.",
+          "cache_control": {
+            "type": "ephemeral",
+            "ttl": "5m"
+          }
+        }
+      ],
+      "tools": [
+        {
+          "name": "count_basket",
+          "description": "Count a basket.",
+          "input_schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "basket": {
+                "title": "Basket",
+                "type": "string"
+              }
+            },
+            "required": [
+              "basket"
+            ],
+            "title": "BasketArguments"
+          }
+        },
+        {
+          "name": "emit_output",
+          "description": "Submit your final answer. Call this alone, when the task is complete. The arguments must match the schema exactly.",
+          "input_schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "total": {
+                "title": "Total",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "total"
+            ],
+            "title": "Total"
+          }
+        }
+      ],
+      "thinking": {
+        "type": "adaptive"
+      },
+      "tool_choice": {
+        "type": "auto"
+      },
+      "stream": true
+    }
+  }
+]
