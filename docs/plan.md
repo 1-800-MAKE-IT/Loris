@@ -55,8 +55,8 @@ change is checked. The build is finished; its work packages and dated decision l
 
 ## Requirements
 
-**Three packages in one uv workspace.** The library `base_harness`; `graphs/`, an example
-three-stage workflow with a Click CLI; and `evals/`, a configurable AI-as-a-judge CLI. The library
+**Two packages in one uv workspace.** The library `base_harness`; and `coding/`, the
+coding harness. (`base_harness` itself has an example workflow and evals instead.) The library
 imports neither, and ships without them.
 
 **Agents** are building blocks for LangGraph workflows, not only chatbots. Every one, supervisors

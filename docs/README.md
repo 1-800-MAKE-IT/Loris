@@ -31,8 +31,6 @@ the specification: it changes in the same commit as the code.
 | [`tools.md`](contracts/tools.md) | `tools`, `tool_library` |
 | [`observability.md`](contracts/observability.md) | `observability` |
 | [`testing.md`](contracts/testing.md) | `testing` and the safety net |
-| [`graphs.md`](contracts/graphs.md) | The example workflow |
-| [`evals.md`](contracts/evals.md) | The eval command |
 
 ## Which page do I change?
 

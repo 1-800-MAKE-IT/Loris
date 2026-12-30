@@ -89,7 +89,7 @@ final and is not reviewed again.
      skills: [sql-style]
    ```
 
-   This example is from `graphs/`, whose composition root gives `open_harness` its database path,
+   This example is from [`graphs/`](https://github.com/1-800-MAKE-IT/base_harness/tree/main/graphs) in `base_harness`, whose composition root gives `open_harness` its database path,
    prompt folder and skills folder.
 
 3. Construct it in the composition root:

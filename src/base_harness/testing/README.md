@@ -60,6 +60,6 @@ therefore fails; it cannot cost money. LangSmith tracing is off too. Never weake
 ## What it cannot tell you
 
 It checks the rules our code could break, not every rule of the API, and it does not think: how well
-a prompt works needs a real model. That is the job of the [evals](../../../evals/README.md).
+a prompt works needs a real model. That is the job of the [evals](https://github.com/1-800-MAKE-IT/base_harness/tree/main/evals).
 
 Exact API: [`docs/contracts/testing.md`](../../../docs/contracts/testing.md).

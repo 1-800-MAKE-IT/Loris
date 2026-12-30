@@ -1,6 +1,6 @@
 """Integration: every shipped provider config runs a gated tool loop, on its first model.
 
-Contract under test (``graphs/configs/providers/*.yaml``):
+Contract under test (``coding_harness/configs/providers/*.yaml``):
 - each file loads, and a new file must be added to ``SURFACES`` here;
 - with only its address changed, to the fake server's, an agent on its first model makes a tool
   call, has its output reviewed and finishes. The fake server enforces the rules of the
@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+import coding_harness
 from base_harness.agents import AgentSettings, GatedReactAgent, GateSettings
 from base_harness.checkpointing import CheckpointerKind, CheckpointerSettings
 from base_harness.composition import RuntimeSettings, open_harness
@@ -34,7 +35,7 @@ from base_harness.testing import (
 from base_harness.tools import NoConfiguration, ToolBindingSettings, ToolDefinition
 from base_harness.types import PromptName, ThreadId, ToolName
 
-CONFIG_DIRECTORY = Path(__file__).parents[1] / "configs" / "providers"
+CONFIG_DIRECTORY = Path(coding_harness.__file__).parent / "configs" / "providers"
 
 ENCRYPTED = {"type": "thinking", "thinking": "", "signature": "signed-by-the-model"}
 PLAIN = {"type": "thinking", "thinking": "I should add them.", "signature": ""}

@@ -8,9 +8,8 @@ resolution-markers = [
 
 [manifest]
 members = [
+    "base-coding-harness",
     "base-harness",
-    "base-harness-evals",
-    "base-harness-graphs",
 ]
 
 [[package]]
@@ -134,6 +133,21 @@ wheels = [
 ]
 
 [[package]]
+name = "base-coding-harness"
+version = "0.1.0"
+source = { editable = "coding" }
+dependencies = [
+    { name = "base-harness" },
+    { name = "click" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "base-harness", editable = "." },
+    { name = "click", specifier = ">=8.3" },
+]
+
+[[package]]
 name = "base-harness"
 version = "0.1.0"
 source = { editable = "." }
@@ -150,8 +164,7 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "base-harness-evals" },
-    { name = "base-harness-graphs" },
+    { name = "base-coding-harness" },
     { name = "mypy" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
@@ -173,45 +186,12 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "base-harness-evals", editable = "evals" },
-    { name = "base-harness-graphs", editable = "graphs" },
+    { name = "base-coding-harness", editable = "coding" },
     { name = "mypy", specifier = ">=2.4.1" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "pytest-asyncio", specifier = ">=1.5.0" },
     { name = "ruff", specifier = ">=0.17.7" },
     { name = "types-pyyaml", specifier = ">=6.0.12.20261206" },
-]
-
-[[package]]
-name = "base-harness-evals"
-version = "0.1.0"
-source = { editable = "evals" }
-dependencies = [
-    { name = "base-harness" },
-    { name = "base-harness-graphs" },
-    { name = "click" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "base-harness", editable = "." },
-    { name = "base-harness-graphs", editable = "graphs" },
-    { name = "click", specifier = ">=8.3" },
-]
-
-[[package]]
-name = "base-harness-graphs"
-version = "0.1.0"
-source = { editable = "graphs" }
-dependencies = [
-    { name = "base-harness" },
-    { name = "click" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "base-harness", editable = "." },
-    { name = "click", specifier = ">=8.3" },
 ]
 
 [[package]]

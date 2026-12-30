@@ -21,6 +21,7 @@ does NOT contain versioning logic (``versioning`` does).
 """
 
 import argparse
+import sys
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -88,3 +89,7 @@ def _check(directories: Sequence[str]) -> int:
     print("prompt versions are current")
 
     return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

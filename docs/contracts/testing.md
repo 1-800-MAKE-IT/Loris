@@ -271,7 +271,7 @@ Bedrock or OpenAI client can reach a real provider or use a real credential:
 The previous environment is restored exactly at the end.
 
 ### The root `conftest.py`
-It applies the safety net to every offline test session, for the library, the graphs and the evals.
+It applies the safety net to every offline test session, for the library and the coding harness.
 Its docstring is the contract. Never weaken it.
 
 ### `__init__.py`

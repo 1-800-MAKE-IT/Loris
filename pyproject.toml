@@ -24,21 +24,18 @@ requires = ["uv_build>=0.13.15,<0.14.0"]
 build-backend = "uv_build"
 
 # ---------------------------------------------------------------------------
-# Workspace: the library is the root project. The example graphs and the evals
-# CLI are separate packages that depend on the library; the library never
-# depends on them, so it ships alone.
+# Workspace: the library is the root project. The coding harness is a separate
+# package that depends on the library, never the other way round.
 # ---------------------------------------------------------------------------
 [tool.uv.workspace]
-members = ["graphs", "evals"]
+members = ["coding"]
 
 [tool.uv.sources]
-base-harness-graphs = { workspace = true }
-base-harness-evals = { workspace = true }
+base-coding-harness = { workspace = true }
 
 [dependency-groups]
 dev = [
-    "base-harness-evals",
-    "base-harness-graphs",
+    "base-coding-harness",
     "mypy>=2.4.1",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
@@ -54,7 +51,7 @@ line-length = 100
 target-version = "py313"
 # Ruff formats Markdown too, and the contracts' code blocks are pseudo-code.
 extend-exclude = ["docs"]
-src = ["src", "graphs/src", "evals/src", "tests", "graphs/tests", "evals/tests"]
+src = ["src", "coding/src", "tests", "coding/tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "N", "UP", "B", "A", "C4", "SIM", "RUF", "D", "PT", "RET", "ARG", "PL"]
@@ -77,8 +74,8 @@ convention = "google"
 python_version = "3.13"
 strict = true
 plugins = ["pydantic.mypy"]
-mypy_path = ["src", "graphs/src", "evals/src"]
-files = ["src", "graphs/src", "evals/src", "tests", "graphs/tests", "evals/tests", "conftest.py"]
+mypy_path = ["src", "coding/src"]
+files = ["src", "coding/src", "tests", "coding/tests", "conftest.py"]
 explicit_package_bases = true
 warn_unreachable = true
 
@@ -91,7 +88,7 @@ warn_required_dynamic_aliases = true
 # Pytest
 # ---------------------------------------------------------------------------
 [tool.pytest.ini_options]
-testpaths = ["tests", "graphs/tests", "evals/tests"]
+testpaths = ["tests", "coding/tests"]
 addopts = ["--import-mode=importlib", "--strict-markers", "-ra"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"

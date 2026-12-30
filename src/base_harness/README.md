@@ -33,7 +33,7 @@ API, and changes in the same commit as the code.
 ## The shortest complete agent
 
 This calls the real model and costs money. Run it from the root of this repository. A real project
-loads its agent settings from YAML too, as `graphs/src/harness_graphs/cli.py` does.
+loads its agent settings from YAML too, as [the example](https://github.com/1-800-MAKE-IT/base_harness/tree/main/graphs) of `base_harness` does.
 
 ```python
 """One agent, start to finish."""
@@ -67,7 +67,9 @@ RUNTIME = RuntimeSettings(
 )
 
 
-PROVIDER_FILE = Path("graphs/configs/providers/anthropic.yaml")  # it lists this agent's model
+PROVIDER_FILE = Path(
+    "coding/src/coding_harness/configs/providers/anthropic.yaml"
+)  # it lists this agent's model
 PROVIDER = load_settings(PROVIDER_FILE, ProviderSettingsDocument).provider
 
 

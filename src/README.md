@@ -56,8 +56,8 @@ Three ideas shape all of it:
 3. **Few parts, each with one job.** There are three agent classes over one loop, one way to call a
    model, one way to load a file.
 
-The repository also has an example application in [`graphs/`](../graphs/README.md) and its evals in
-[`evals/`](../evals/README.md). The library does not depend on either.
+`base_harness`, the repository this one is forked from, has an example application in [`graphs/`](https://github.com/1-800-MAKE-IT/base_harness/tree/main/graphs) and its evals in
+[`evals/`](https://github.com/1-800-MAKE-IT/base_harness/tree/main/evals). The library does not depend on either.
 
 ---
 
@@ -493,7 +493,7 @@ On 2026-12-29 the shipped suite passed 3 of 3 on the Anthropic API, for about $0
 with two figures swapped, the judge scored it 2 out of 5, a fail. That shows the pipeline works. It is
 far too few cases to say how often the judge is right.
 
-How to run it, and how to judge your own workflow: [`evals/`](../evals/README.md).
+How to run it, and how to judge your own workflow: [`evals/`](https://github.com/1-800-MAKE-IT/base_harness/tree/main/evals).
 
 ---
 
@@ -536,8 +536,8 @@ What the system does not do, so that nobody has to find out:
 
 | You want to | Go to |
 |---|---|
-| Run the example | [`graphs/README.md`](../graphs/README.md) |
+| Run the example | [`graphs/README.md`](https://github.com/1-800-MAKE-IT/base_harness/tree/main/graphs) |
 | Write your first agent | [The shortest complete agent](base_harness/README.md#the-shortest-complete-agent) |
 | Add an agent, a tool, a skill or a prompt | [`agents`](base_harness/agents/README.md), [`tools`](base_harness/tools/README.md), [`skills`](base_harness/skills/README.md), [`prompts`](base_harness/prompts/README.md) |
-| Measure quality | [`evals/README.md`](../evals/README.md) |
+| Measure quality | [`evals/README.md`](https://github.com/1-800-MAKE-IT/base_harness/tree/main/evals) |
 | Change the library | [`docs/README.md`](../docs/README.md) |

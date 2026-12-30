@@ -72,6 +72,6 @@ limit.
 - Open one harness at a time in a process, because logging belongs to the process.
 
 This package does **not** construct agents or workflows. Your application does, in code:
-`graphs/src/harness_graphs/composition.py` is the example to copy.
+[`composition.py`](https://github.com/1-800-MAKE-IT/base_harness/tree/main/graphs/src/harness_graphs/composition.py) in `base_harness` is the example to copy.
 
 Exact API: [`docs/contracts/agents.md`](../../../docs/contracts/agents.md), section "composition/".

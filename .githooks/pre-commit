@@ -1,2 +1,3 @@
 #!/bin/sh
-exec uv run --no-sync base-harness-prompts check src/base_harness/prompt_templates graphs/src/harness_graphs/prompts evals/src/harness_evals/prompts
+# Through Python: Windows Application Control blocks newly built command files.
+exec uv run --no-sync python -m base_harness.prompts.versioning_cli check src/base_harness/prompt_templates

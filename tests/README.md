@@ -1,10 +1,10 @@
 # Tests
 
 **Job: prove that the library does what its contracts say, without calling a real model.** The
-example workflow and the evals have their own tests, in `graphs/tests` and `evals/tests`.
+coding harness has its own tests, in `coding/tests`.
 
 ```
-uv run python -m pytest                       # everything, the examples included
+uv run python -m pytest                       # everything, the coding harness included
 uv run python -m pytest tests/unit/tools      # one package
 ```
 
