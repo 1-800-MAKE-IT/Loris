@@ -4,7 +4,7 @@ Each module's docstring states its rules in full; this page is the public API an
 other packages rely on.
 
 - `tools/` is layer 3. It imports `errors`, `types`, `config`, `observability`, `langchain_core`
-  (`RunnableConfig`), `pydantic` and `anthropic.types`.
+  (`RunnableConfig`) and `pydantic`.
 - `tool_library/` imports `tools`, `config`, `errors`, `types`, `pydantic` and the standard
   library.
 

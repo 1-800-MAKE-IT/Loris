@@ -1,8 +1,8 @@
 # Architecture
 
 `base-harness` is a small set of reusable agent building blocks in vanilla LangGraph. It
-runs Claude through the **Anthropic API or Amazon Bedrock**, chosen by the injected
-`ModelProvider`, and never OpenAI.
+is **model-agnostic**: it has its own message format, and the injected `ModelProvider` translates it at
+the edge for Claude (the Anthropic API or Amazon Bedrock), OpenAI, DeepSeek or a local model.
 
 Documents:
 - `src/README.md`: the detailed guide to the whole system.
@@ -43,7 +43,7 @@ START → call_model → execute_tools ─┬─ output set ──────�
   - The one cap, `max_model_calls`, bounds every retry.
 - **The gate** runs once per invocation. The verifier is **one single model call**: no
   tools, no loop. It gets the task, the transcript and the candidate, and answers with a
-  `GateVerdict` through the API's structured outputs (`output_config.format`). A
+  `GateVerdict` through the provider's structured outputs. A
   rejection is sent back as feedback, and the next valid emit ends the run.
 - **Supervisors** get one `delegate_to_<name>` tool per subagent. A subagent is a
   separate compiled graph with its own state: only the task goes in, and only its output
@@ -58,9 +58,10 @@ START → call_model → execute_tools ─┬─ output set ──────�
   `ValidationError`, `YAMLError`, `TypeError` (a YAML date, for example) or
   `FileNotFoundError`. Only `config/settings_loading.py` imports `yaml`.
 - **Defaults** are written once, on the settings field. Values with no universally
-  correct choice are required: model ids, the Bedrock region, prompt names and the
+  correct choice are required: model ids, the models a provider serves, the Bedrock region, prompt names and the
   checkpointer kind.
-- **Credentials** never appear in settings. They come from the SDK and AWS chains.
+- **Credentials** never appear in settings. A key comes from the one environment variable the provider
+  settings name; Bedrock's come from the AWS chain.
 - **The cascade.** `build_root_runnable_config` puts `thread_id` and a frozen
   `RunContext` into `configurable`. The context holds the run id, the agent path, the
   `RunSettings` overrides and the run's `RunBudgetLedger`.
@@ -71,18 +72,27 @@ START → call_model → execute_tools ─┬─ output set ──────�
   - No code mutates a config.
 
 ## 4. Model calls
-`ModelClient.call` is the single wrapper. It:
-1. reserves the call in the run budget;
-2. emits events;
-3. streams through the provider's SDK client (`messages.stream(...).get_final_message()`);
-4. records usage and cost;
-5. translates SDK exceptions into catalogue errors.
+`ModelClient.call` is the single wrapper, and knows no vendor. It:
+1. checks that the provider serves the model at that effort (agents also check when they are built);
+2. reserves the call in the run budget;
+3. emits events;
+4. calls `ModelProvider.complete`;
+5. records usage and cost;
+6. raises the catalogue error of a stop reason that is not an answer.
 
-The SDK does the retries (`max_retries` in the provider settings). Prompt caching is on
-by default:
-- one breakpoint on the system prompt, covering the tools and the system prompt;
-- one breakpoint on the last message, which moves with the conversation.
-Model ids are neutral (`claude-opus-5-5`) everywhere outside `providers/`.
+`ModelProvider.complete` is the only boundary with a vendor. It writes the request in the provider's
+format, streams the reply through the vendor's SDK, reads it back into the library's format, and
+translates SDK exceptions into catalogue errors. The SDK does the retries (`max_retries` in the
+provider settings).
+- **Two formats**: Anthropic Messages (Claude, Bedrock, local servers) and OpenAI Responses (OpenAI,
+  DeepSeek).
+- **The exact reply is kept** in each assistant message (`native_reply`). The same provider gets it
+  back unchanged, reasoning included; another provider gets the message rebuilt from its blocks.
+- **Prompt caching** on Claude is on by default, with one breakpoint on the system prompt, covering the
+  tools and the system prompt, and one on the last message, which moves with the conversation. OpenAI
+  and DeepSeek cache by themselves.
+- Model ids are neutral (`claude-opus-5-5`) everywhere outside `providers/`. The provider file's model
+  table maps each to its wire name, its price and the effort levels it accepts.
 
 ## 5. Observability
 Emitters build frozen events, each carrying an `EventScope{thread_id, run_identifier,
@@ -121,11 +131,13 @@ message, a hint and details. `ERROR_CATALOGUE` maps every code to its class (26 
 ## 8. Testing
 - **Fake model server.** `base_harness.testing.FakeModelServer` is a stdlib HTTP
   server.
-  - It speaks the three wire surfaces: the Anthropic API, Bedrock Mantle and
-    bedrock-runtime with AWS eventstream.
-  - The real SDK runs against it, driven by scripted or routed policies.
+  - It speaks four wire surfaces: the Anthropic API, Bedrock Mantle, bedrock-runtime with AWS
+    eventstream, and OpenAI Responses.
+  - The real SDKs run against it, driven by scripted or routed policies.
   - It records a journal and rejects the protocol mistakes our loop could make (roles,
-    tool pairing, cache markers, forced tool choice, sampling parameters).
+    tool pairing, cache markers, forced tool choice, sampling parameters, reasoning sent back
+    without its content).
+  - One recorded run per surface pins every request, byte for byte.
 - **Safety net.** The root `conftest.py` applies `applied_fake_credentials()`. No normal
   test can reach a real host.
 - **Levels.**

@@ -94,11 +94,13 @@ All are `HarnessSettings`. A field without a default is required.
 - A `base_url` of `None` is the official endpoint of the format, as its SDK resolves it.
 
 ### Providers
-- `AnthropicMessagesProvider(settings)`: Claude, DeepSeek and local servers.
+- `AnthropicMessagesProvider(settings)`: Claude and local servers. (DeepSeek serves this format too, but
+  ignores the output schema in it.)
 - `BedrockProvider(settings)`: Claude on AWS, `provider_name` `"bedrock_mantle"` or
   `"bedrock_runtime"`. Credentials come from the AWS chain. `bedrock_errors.py` turns botocore errors
   into `ModelAuthenticationError` without quoting their text.
-- `OpenAIResponsesProvider(settings)`: OpenAI. Nothing is stored on OpenAI's side (`store: false`).
+- `OpenAIResponsesProvider(settings)`: OpenAI and DeepSeek. Nothing is stored on their side
+  (`store: false`).
 - `build_model_provider(settings) -> ModelProvider` matches on `kind`.
 
 ### The Anthropic Messages format
@@ -112,7 +114,7 @@ All are `HarnessSettings`. A field without a default is required.
 `openai_requests.py` builds the request and `openai_replies.py` reads the reply.
 - The system prompt is `instructions`. A failed tool result starts with `Error: `, because the format
   has no error flag.
-- Reasoning comes back encrypted and is sent back unchanged with the rest of the reply.
+- Reasoning comes back encrypted (OpenAI) or as plain text (DeepSeek) and is sent back unchanged with the rest of the reply.
 - A refusal part or a content filter is `REFUSED`; `max_output_tokens` is `TRUNCATED`.
 
 ### Errors
@@ -147,4 +149,5 @@ Example provider files are in `graphs/configs/providers/`.
 - `test_providers_sdk_errors.py`: one case per row of the table, for both SDKs.
 - `test_providers_bedrock_provider.py`: the client class, region and profile per endpoint; credential
   errors translate without their text, and nothing else does.
-- `tests/integration/providers/`: one round trip per provider against the fake server.
+- `tests/integration/providers/`: one round trip per provider against the fake server, and how the
+  Responses format's replies and in-stream failures are read.

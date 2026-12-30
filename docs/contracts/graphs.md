@@ -68,12 +68,14 @@ these rows. The module docstring has the tables.
   fragment `sales_schema_hint.md.j2`, which names the two tables and their columns.
   `prompt_versions.json` is written by `base-harness-prompts record`.
 - `skills/sql-style/SKILL.md`: the SQL style the analyst can load.
-- `graphs/configs/providers/anthropic.yaml` and `bedrock.yaml`: one provider config each. They are
-  repository files, not packaged.
+- `graphs/configs/providers/`: one provider config each for `anthropic`, `bedrock`, `openai`, `deepseek`
+  and `local`. They are repository files, not packaged.
 
 ## Tests (`graphs/tests/`)
 - `test_graphs_sample_database.py`: the products are the 8 written-out rows; the sales count, one
   quantity and the units per region are right.
+- `test_graphs_provider_configs.py`: every file in `configs/providers/` loads, and a gated tool loop
+  passes on its first model against the fake server, with its reasoning sent back.
 - `test_graphs_cli.py`, against the fake server, one script per agent:
   1. `run` prints the report and the usage; the analyst gets the question and the plan and
      delegates; the subagent's SQL returns real rows; the reporter gets the question and findings;

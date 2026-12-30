@@ -45,7 +45,8 @@ uv run harness-evals run --suite evals/suites/sales_analysis.yaml --provider-con
 
 Skip the first command if you already have the database. The second calls the real model and costs
 money: about $0.10 for the three shipped cases on the Anthropic
-API (2026-12-29). All four options are required.
+API (2026-12-29). All four options are required. To judge on another provider, change the judge's model
+in the suite and the workflow's models too (see [`graphs/`](../graphs/README.md)).
 
 ```
 region_most_units  score 5/5  PASS

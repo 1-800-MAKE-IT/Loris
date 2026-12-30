@@ -1,7 +1,7 @@
 # Principles, requirements and checks
 
-`base-harness` is a reusable, production-ready agent library in vanilla LangGraph, for Claude
-models through the Anthropic API or Amazon Bedrock. This page says what it must be, and how a
+`base-harness` is a reusable, production-ready, model-agnostic agent library in vanilla LangGraph.
+This page says what it must be, and how a
 change is checked. The build is finished; its work packages and dated decision log are in git
 (`git show fcf658c:docs/plan.md`).
 
@@ -41,8 +41,8 @@ change is checked. The build is finished; its work packages and dated decision l
    one pipeline into one model. Values are never pulled from the environment, converted,
    merged from layers or override files, or inferred. Values that exist only at run time
    (a database path on the command line) are passed by the composition root as typed
-   values. Credentials are secrets, not configuration: they come only from each
-   provider's credential chain.
+   values. Credentials are secrets, not configuration: they come only from the
+   environment variable a provider's settings name, or from the AWS credential chain.
 4. **Flexibility lives in the architecture.** Dependency injection, protocols,
    composition and small modules with rigid, traceable contracts make providers, model
    clients, tools, prompts and agents swappable. Flexibility never means lenient inputs.
@@ -79,8 +79,13 @@ included, ends in output validated by a Pydantic model:
 - Checkpointers: none, memory or SQLite. Async throughout. Prompt caching on by default.
 - A constant `thread_id` per run, and a `RunnableConfig` that is never mutated.
 
+**Any model provider**
+- The library has its own message format. The same agents run on Claude (the Anthropic API or Amazon
+  Bedrock), OpenAI, DeepSeek or a local model, chosen by one provider YAML file.
+- A new provider changes nothing outside `providers/`.
+
 **Safety**
-- Claude only, through either provider; never OpenAI.
+- One company's key is never sent to another.
 - No live call without the owner's approval and a cost limit. Every test runs offline against the
   fake model server, behind the root `conftest.py` safety net.
 

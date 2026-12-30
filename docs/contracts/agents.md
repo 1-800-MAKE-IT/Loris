@@ -313,7 +313,7 @@ Re-exports exactly: `AgentSettings`, `GateSettings`, `AgentResult`, `Agent`,
 A run that failed or was stopped continues from its last checkpoint: open the same checkpointer
 file, build a config with `root_config` on the same `thread_id`, and call
 `workflow.ainvoke(None, config)`. Finished nodes and model calls are not repeated.
-- Keep the prompts, YAML, tools and skills as they were. The conversation goes on, and Claude can
+- Keep the prompts, YAML, tools and skills as they were. The conversation goes on, and a model can
   reject a changed system prompt or tool list after a turn with thinking.
 - If a run stops during a reply's tool calls, **all** of them run again, also those that had
   finished, so a tool with side effects must tolerate that. A finished delegation is read from its

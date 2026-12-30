@@ -48,15 +48,15 @@ class RunBudgetLedger:
 ```
 - `reserve_model_call` first checks the price, so no unpriced call is ever paid for.
   When `is_priced` is false and `max_estimated_cost` is set, it raises
-  `ConfigurationError("There is no price for <model id>, so the cost cap cannot be enforced.", hint="Add the price of every model of the run to provider.model_prices.")`.
+  `ConfigurationError("There is no price for <model id>, so the cost cap cannot be enforced.", hint="Give every model of the run a `price` in the provider config's `models`.")`.
 - It then raises `ModelBudgetExceededError` when any cap is **already
   reached**. The checks are, in this order:
   1. `model_call_count >= max_model_calls`;
   2. total input tokens `>= max_input_tokens`;
   3. `usage.output_tokens >= max_output_tokens`;
   4. `estimated_cost >= max_estimated_cost`.
-  Total input tokens are `input_tokens + cache_creation_five_minutes_input_tokens +
-  cache_creation_one_hour_input_tokens + cache_read_input_tokens`.
+  Total input tokens are `input_tokens + cache_read_input_tokens +
+  cache_write_input_tokens`.
   - The error's message is `f"The run budget cap {cap_name} ({limit}) is reached."`,
     its details are `{"cap": <field name>, "limit": <limit>}`, and its hint is the
     class default (core.md): `"Raise the run budget in the runtime settings, or simplify the task."`.

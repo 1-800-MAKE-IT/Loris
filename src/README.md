@@ -1,7 +1,7 @@
 # How the system works
 
 This is the guide to `base_harness`: a library of building blocks for LLM agents, written in plain
-LangGraph, for Anthropic's Claude models. It explains the ideas and how the parts fit. Each package
+LangGraph, for any model provider. It explains the ideas and how the parts fit. Each package
 has its own README for the details, and [`docs/contracts/`](../docs/README.md) has the exact rules.
 
 | Section | Answers |
@@ -12,7 +12,7 @@ has its own README for the details, and [`docs/contracts/`](../docs/README.md) h
 | [4. Guardrails](#4-guardrails) | What stops an agent being wrong, expensive or harmful? |
 | [5. Memory](#5-memory) | What is remembered, where, and for how long? |
 | [6. Prompts, skills and tools](#6-prompts-skills-and-tools) | How do you tell an agent what to do and what it can use? |
-| [7. Models and providers](#7-models-and-providers) | How is Claude called, and where? |
+| [7. Models and providers](#7-models-and-providers) | How is a model called, and where? |
 | [8. Configuration](#8-configuration) | What goes in YAML, and what in code? |
 | [9. Observability](#9-observability) | How do you see what happened and what it cost? |
 | [10. Errors](#10-errors) | What happens when something fails? |
@@ -41,7 +41,7 @@ are agents.
                   └─────────────┴────────────┘
                   tools · skills · prompts · model client
                                 │
-                     Anthropic API or Amazon Bedrock
+        Claude · Bedrock · OpenAI · DeepSeek · a local model
 ```
 
 The library gives you the agents and everything under them. You write the workflow, the output forms,
@@ -142,8 +142,9 @@ START → call_model → execute_tools ─┬─ output accepted ──→ END
 3. **Repeat** until it calls `emit_output` with arguments that fit the output model.
 
 `emit_output` is how an agent answers. It is a tool like any other, and its form is your Pydantic
-model, so the model sees exactly which fields are wanted. Current Claude models do not allow a tool
-call to be forced, so the prompt asks for it and the loop reminds a model that forgets.
+model, so the model sees exactly which fields are wanted. Current Claude models, and DeepSeek when
+it reasons, do not allow a tool call to be forced, so the prompt asks for it and the loop reminds a
+model that forgets.
 
 ### Mistakes heal themselves
 
@@ -243,7 +244,8 @@ misuse.
 
 ### Secrets
 
-- Keys come only from the provider's own credential chain. No setting can hold one.
+- A key comes only from the one environment variable that the provider file names, or from AWS's own
+  credential chain. No setting can hold one, and one company's key is never sent to another.
 - A validation error hides the rejected value, in case someone pasted a key there (a provider's `kind`
   is the one exception). A YAML syntax error does quote the broken line.
 - Two errors that could quote a credential are cleaned: connection errors, and Bedrock credential
@@ -275,8 +277,7 @@ remembered about a user. A new question starts with an empty conversation, even 
 ### The agent's conversation
 
 While it works on a task, an agent keeps an append-only list of messages. Nothing is edited or
-removed, for two reasons: Claude's thinking blocks are only valid in the conversation that produced
-them, and an unchanged beginning is what makes the prompt cache work.
+removed, for two reasons: a model's reasoning is only valid in the conversation that produced it, and an unchanged beginning is what makes the prompt cache work.
 
 The list is not shortened or summarised either. A conversation that no longer fits the model's
 context window ends the run with an error. Keep it short by design: limit what tools return, and give
@@ -322,10 +323,13 @@ one line in the prompt until it is opened. Put facts in a database or files, beh
 
 ### The prompt cache
 
-Claude's provider can keep the part of a request it has already read, and charge much less for it
-next time. The library marks two places: the end of the system prompt, and the newest message. It is
-on by default. Storing text costs more than sending it, and reading it back costs far less: a 5-minute
-entry pays for itself the first time it is read again, a 1-hour entry the second time. It changes nothing about what the model knows.
+A provider can keep the part of a request it has already read, and charge much less for it next time.
+Claude needs marks to do so, and the library places two: the end of the system prompt, and the newest
+message. This is on by default. OpenAI and DeepSeek cache by themselves.
+
+On Claude, storing text costs more than sending it, and reading it back costs far less: a 5-minute
+entry pays for itself the first time it is read again, a 1-hour entry the second time. It changes
+nothing about what the model knows.
 
 ---
 
@@ -368,17 +372,31 @@ Nothing can skip a step, because there is no second way. Replies are always stre
 ones do not time out. Retries are left to the official SDK. More:
 [`models`](base_harness/models/README.md).
 
-### Two providers, one interface
+### One message format, any provider
 
-| | Anthropic API | Amazon Bedrock |
+A conversation is written in the library's own format: text, tool calls and tool results. Only the
+provider knows what its API looks like. It translates each request on the way out and each reply on the
+way in, so nothing else changes when the model does.
+
+```
+agents ──→ ModelClient ──→ ModelProvider ─┬─ Anthropic Messages ──→ Claude, Bedrock, local servers
+           budget, cost,   translates     └─ OpenAI Responses ────→ OpenAI, DeepSeek
+           events
+```
+
+| | Credentials | Real calls made so far |
 |---|---|---|
-| You choose | Prices, if you want costs | Region, endpoint, model prefix; prices, if you want costs |
-| Credentials | API key or profile | AWS credential chain or Bedrock API key |
-| Real calls made so far | Yes | No: tested against the fake server only |
+| Anthropic API | `ANTHROPIC_API_KEY` | Yes, before the library had its own format; the requests are unchanged since |
+| Amazon Bedrock | AWS credential chain or Bedrock API key | No: tested against the fake server only |
+| OpenAI | `OPENAI_API_KEY` | No: tested against the fake server only |
+| DeepSeek | `DEEPSEEK_API_KEY` | No: tested against the fake server only |
+| Local model | None | No: tested against the fake server only |
 
-Models have the same names everywhere, such as `claude-sonnet-5-6`, and the provider translates them.
-You switch provider by passing another YAML file. More:
-[`providers`](base_harness/providers/README.md).
+A provider's exact reply is kept beside the translated one, because a model's hidden reasoning must go
+back to it unchanged. If a conversation moves to another provider, it is rebuilt without that reasoning.
+
+You switch provider by passing another YAML file, and naming its models in your workflow's settings.
+More: [`providers`](base_harness/providers/README.md).
 
 ---
 
@@ -388,7 +406,7 @@ You switch provider by passing another YAML file. More:
 |---|---|
 | Code | Which class an agent is, who supervises whom, the output models, the workflow's shape |
 | Workflow YAML | Models, prompts, tools, skills, limits, budget, logging, checkpointer |
-| Provider YAML | Where Claude is served, retries, timeouts, prices |
+| Provider YAML | Where the models are served, which models, their prices and effort levels, retries, timeouts |
 | The command line | What differs per run: the question, a database path, an override |
 | The environment | Credentials. The SDK also reads its endpoint there when `base_url` is not set, and LangChain its LangSmith switch |
 
@@ -504,8 +522,10 @@ What the system does not do, so that nobody has to find out:
 - **No human approval step and no content filter** (section 4).
 - **Tools run one at a time, without a time limit.** A tool that hangs holds up its run.
 - **After a crash in the middle of tool calls, those calls run again** on resume.
-- **Claude only.** Other models are not supported, on purpose.
-- **Bedrock has not been used with real calls**, and the code has only been run on Windows.
+- **One provider per run.** A run cannot mix, say, Claude agents with a local subagent.
+- **Only the Anthropic API has been used with real calls**, and the code has only been run on Windows.
+- **A local model may not manage.** It must be good at calling tools, and its server may ignore the
+  output schema of the gate's reviewer. A verdict that is not valid JSON ends the run.
 - **Cost is an estimate** from the prices in your provider file. Claude Haiku 5.5 costs five times more
   for prompts over 100,000 tokens, which is not counted, so a cost cap can be passed there.
 

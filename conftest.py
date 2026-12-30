@@ -8,13 +8,13 @@ from ``BASE_HARNESS_LIVE_TESTS``, before any fixture runs:
   ``fake_credentials_for_the_session`` (autouse, session scope) applies
   ``base_harness.testing.applied_fake_credentials`` for the whole session. While it is
   applied:
-  - every client of the three surfaces can only authenticate with fake credentials (dummy AWS
-    keys and a dummy ``ANTHROPIC_API_KEY``); no real credential, token, profile, AWS or boto
-    config file or Anthropic profile can be picked up;
+  - every client of the four surfaces can only authenticate with fake credentials (dummy AWS
+    keys, ``ANTHROPIC_API_KEY`` and ``OPENAI_API_KEY``); no real credential, token, profile, AWS
+    or boto config file or Anthropic profile can be picked up;
   - a client built without an explicit ``base_url`` targets ``http://127.0.0.1:9``
     (``ANTHROPIC_BASE_URL``, ``ANTHROPIC_BEDROCK_MANTLE_BASE_URL``,
-    ``ANTHROPIC_BEDROCK_BASE_URL``) and fails to connect, so no test reaches the
-    Anthropic API or Amazon Bedrock by accident;
+    ``ANTHROPIC_BEDROCK_BASE_URL``, ``OPENAI_BASE_URL``) and fails to connect, so no test
+    reaches a real provider by accident;
   - no proxy sees a request, and LangSmith tracing is off;
   - subprocesses started by tests inherit the same environment.
   The previous environment is restored exactly when the session ends.
@@ -25,7 +25,7 @@ from ``BASE_HARNESS_LIVE_TESTS``, before any fixture runs:
   caches its boto3 session per process, so mixing them can never be made safe.
 
 The ``live`` marker (registered in ``pyproject.toml``) marks a test that calls a real
-provider, the Anthropic API or Amazon Bedrock.
+provider.
 
 Invariants
 ----------
@@ -45,8 +45,8 @@ from base_harness.testing import applied_fake_credentials
 LIVE_TESTS_VARIABLE = "BASE_HARNESS_LIVE_TESTS"
 LIVE_SESSION_KEY = pytest.StashKey[bool]()
 LIVE_TESTS_SKIP_REASON = (
-    f"live test: calls a real provider (the Anthropic API or Amazon Bedrock); run it alone "
-    f"with {LIVE_TESTS_VARIABLE}=1 and -m live, with the user's approval"
+    f"live test: calls a real provider; run it alone with {LIVE_TESTS_VARIABLE}=1 and -m live, "
+    f"with the user's approval"
 )
 
 

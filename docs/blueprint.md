@@ -19,7 +19,7 @@ exact API. Change a decision here in the same commit as the code that changes it
 | Decision | Reason |
 |---|---|
 | The library has its own message format, and each `ModelProvider` translates at the edge: one request in, one reply out. | Agents, tools and saved conversations do not change when the vendor does. |
-| Two wire formats: Anthropic Messages (Claude, Bedrock, DeepSeek, local servers) and OpenAI Responses. | They cover every provider we want. OpenAI's older Chat Completions cannot combine tools with reasoning on current models. |
+| Two wire formats: Anthropic Messages (Claude, Bedrock, local servers) and OpenAI Responses (OpenAI, DeepSeek). | They cover every provider we want. OpenAI's older Chat Completions cannot combine tools with reasoning on current models. |
 | Each assistant message keeps the provider's exact reply beside our blocks, and only that provider reads it. | Reasoning must be sent back unchanged, and a changed byte loses the cache. |
 | The vendors' SDKs make the calls; no LangChain chat models. | LangChain's DeepSeek class drops the reasoning that DeepSeek requires on the next request. |
 | One table of models per provider file: wire name, price, effort levels, reasoning. An unlisted model or effort level is refused when the agent is built. | Facts about a model live in one place, and a wrong name costs nothing. |

@@ -22,9 +22,9 @@ uv run python -m pytest tests/unit/tools      # one package
 |---|---|
 | `agents/` | The loop, the gate, supervisors, overrides, cancelling, and resuming from a SQLite file |
 | `composition/` | `open_harness` wires and closes everything. **The shortest complete example** |
-| `models/` | One call: usage, cost, retries, and every way it can fail |
+| `models/` | One call: usage, cost, retries, and every way it can fail. The exact requests of one run, recorded for each surface |
 | `prompts/` | The version commands in real git repositories |
-| `providers/` | One round trip per endpoint: Anthropic, Bedrock Mantle, Bedrock Runtime |
+| `providers/` | One round trip per endpoint: Anthropic, Bedrock Mantle, Bedrock Runtime and OpenAI Responses |
 | `testing/` | The fake server and the safety net themselves |
 
 ### Architecture

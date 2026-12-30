@@ -21,7 +21,7 @@ starts with `scope: EventScope` and `occurred_at: float`, then has exactly:
 | `StructuredOutputAccepted` | `output_model_name: str` |
 | `GateVerdictIssued` | `approved: bool`, `feedback_preview: str` |
 | `ModelCallStarted` | `model_identifier: ModelIdentifier`, `provider_name: str` |
-| `ModelCallCompleted` | `model_identifier`, `provider_name`, `usage: TokenUsage`, `estimated_cost: float \| None`, `latency_seconds: float`, `stop_reason: str \| None`, `text_preview: str`, `request_identifier: str \| None` |
+| `ModelCallCompleted` | `model_identifier`, `provider_name`, `usage: TokenUsage`, `estimated_cost: float \| None`, `latency_seconds: float`, `stop_reason: StopReason \| None`, `text_preview: str`, `request_identifier: str \| None` |
 | `ModelCallFailed` | `model_identifier`, `provider_name`, `error_code: str`, `latency_seconds: float` |
 | `ToolCallStarted` | `tool_name: ToolName`, `tool_call_identifier: ToolCallIdentifier`, `arguments_preview: str` |
 | `ToolCallCompleted` | `tool_name`, `tool_call_identifier`, `succeeded: bool`, `duration_seconds: float`, `output_preview: str` |

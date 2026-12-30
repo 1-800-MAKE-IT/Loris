@@ -13,7 +13,7 @@ Public name:
 
 Inputs and outputs: an application's workflow settings hold one ``RuntimeSettings``, and
 ``open_harness`` reads it. The provider's settings are a separate document, so the same
-workflow runs on either provider.
+workflow runs on any provider.
 
 This module does NOT open anything (``harness.py`` does).
 """
