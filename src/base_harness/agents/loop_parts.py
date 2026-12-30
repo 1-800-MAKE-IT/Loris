@@ -9,8 +9,8 @@ Public names:
   - ``system_prompt: RenderedPrompt``: the agent's rendered system prompt;
   - ``tools: Mapping[ToolName, AgentTool]``: the agent's tools by name (``emit_output``
     is not a tool here: the tools node handles it);
-  - ``tool_parameters: tuple[ToolParam, ...]``: the API ``tools`` list, sorted by name,
-    with ``emit_output`` last;
+  - ``tool_descriptions: tuple[ToolDescription, ...]``: what the model is told about
+    each tool, sorted by name, with ``emit_output`` last;
   - ``gate: Gate | None``: the verifier of a gated agent, otherwise ``None``;
   - ``dependencies: AgentDependencies``: the shared collaborators.
 - ``scope_of(context: RunContext) -> EventScope``: the event scope of a run context,
@@ -27,7 +27,6 @@ This module does NOT build the parts (``agent_loop.py`` does) or define nodes.
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from anthropic.types import ToolParam
 from pydantic import BaseModel
 
 from base_harness.agents.agent_dependencies import AgentDependencies
@@ -37,7 +36,7 @@ from base_harness.observability import EventScope
 from base_harness.prompts import RenderedPrompt
 from base_harness.runtime import RunContext
 from base_harness.tools import AgentTool
-from base_harness.types import AgentName, ToolName
+from base_harness.types import AgentName, ToolDescription, ToolName
 
 # ---- Parts ----
 
@@ -50,7 +49,7 @@ class LoopParts:
     output_model: type[BaseModel]
     system_prompt: RenderedPrompt
     tools: Mapping[ToolName, AgentTool]
-    tool_parameters: tuple[ToolParam, ...]
+    tool_descriptions: tuple[ToolDescription, ...]
     gate: Gate | None
     dependencies: AgentDependencies
 

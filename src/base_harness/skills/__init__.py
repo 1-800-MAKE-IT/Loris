@@ -13,8 +13,7 @@ This package re-exports exactly, from its modules:
 - ``load_skill_tool.py``: ``LoadSkillTool``.
 
 Layering: layer 4. It imports ``tools``, ``config``, ``errors`` and ``types``, plus
-``pydantic`` and, for the ``AgentTool`` signature, ``anthropic.types`` (``ToolParam``)
-and ``langchain_core`` (``RunnableConfig``).
+``pydantic`` and ``langchain_core`` (``RunnableConfig``).
 
 This package does NOT select an agent's skills or render the system prompt (``agents``
 does both).

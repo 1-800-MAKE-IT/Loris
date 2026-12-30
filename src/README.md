@@ -362,7 +362,7 @@ agent's YAML names the tools it may use. More: [`tools`](base_harness/tools/READ
 
 ### One way to call a model
 
-Every call goes through `ClaudeModelClient.call`: agents, reviewer and judge alike. It reserves the
+Every call goes through `ModelClient.call`: agents, reviewer and judge alike. It reserves the
 call in the budget, sends it, prices it, reports it and turns failures into the library's errors.
 Nothing can skip a step, because there is no second way. Replies are always streamed, so that long
 ones do not time out. Retries are left to the official SDK. More:

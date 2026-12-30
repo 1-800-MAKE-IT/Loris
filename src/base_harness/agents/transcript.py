@@ -6,31 +6,28 @@ Public name:
 - ``render_transcript(messages, *, max_characters) -> str`` writes one entry per block,
   joined with newlines. The further lines of an entry are indented, so no text inside the
   conversation can pass for another entry or for a heading of the review prompt:
-  - a message whose content is a string gives ``USER: <text>`` or
-    ``ASSISTANT: <text>``;
   - a ``text`` block gives ``USER: <text>`` or ``ASSISTANT: <text>``, by the message's
     role;
-  - a ``tool_use`` block gives ``TOOL CALL <name> <input as sorted JSON>``, non-ASCII
+  - a ``tool_call`` block gives ``TOOL CALL <name> <arguments as sorted JSON>``, non-ASCII
     text kept;
   - a ``tool_result`` block gives ``TOOL RESULT: <content>``, or
     ``TOOL RESULT (error): <content>`` when ``is_error`` is true (the library's tool
     results always hold string content);
-  - ``thinking`` and ``redacted_thinking`` blocks are skipped.
   When the result is longer than ``max_characters``, it keeps the **last**
   ``max_characters`` characters, after the line
   ``[earlier transcript truncated]`` and indented like the entry it cuts into.
 
-Inputs: the graph state's messages, plain block dicts of the kinds in
-``ContentBlockParameter`` (the only blocks the library builds or reads).
+Inputs: the graph state's messages. The model's reasoning is not one of their blocks, so it
+never reaches the verifier.
 
 This module does NOT call the verifier or render the review prompt (``gate_node.py``).
 """
 
 import json
 from collections.abc import Sequence
-from typing import Final, cast
+from typing import Final
 
-from base_harness.types import ContentBlockParameter, ConversationMessage
+from base_harness.types import ConversationMessage
 
 _CONTINUATION: Final = "\n    "
 
@@ -45,21 +42,14 @@ def render_transcript(messages: Sequence[ConversationMessage], *, max_characters
 
     for message in messages:
         speaker = message["role"].upper()
-        content = message["content"]
 
-        # ---- String content: one entry ----
-        if isinstance(content, str):
-            entries.append(f"{speaker}: {content}")
-            continue
-
-        # ---- Blocks: one entry each; thinking blocks are skipped ----
-        for block in cast(Sequence[ContentBlockParameter], content):
+        for block in message["content"]:
             if block["type"] == "text":
                 entries.append(f"{speaker}: {block['text']}")
 
-            elif block["type"] == "tool_use":
-                arguments_json = json.dumps(block["input"], sort_keys=True, ensure_ascii=False)
-                entries.append(f"TOOL CALL {block['name']} {arguments_json}")
+            elif block["type"] == "tool_call":
+                arguments_json = json.dumps(block["arguments"], sort_keys=True, ensure_ascii=False)
+                entries.append(f"TOOL CALL {block['tool_name']} {arguments_json}")
 
             elif block["type"] == "tool_result":
                 label = "TOOL RESULT (error)" if block["is_error"] else "TOOL RESULT"

@@ -8,7 +8,7 @@ Public names:
 - ``DelegationTool(subagent: Agent)``: an ``AgentTool``.
   - ``name`` is ``validate_tool_name(f"delegate_to_{subagent.name}")``, which raises
     ``ConfigurationError`` for a name over 64 characters;
-  - ``tool_parameter`` is ``tool_parameter_for(name, "Delegate a task to the <name>
+  - ``tool_description`` is ``tool_description_for(name, "Delegate a task to the <name>
     subagent: <description>", DelegateArguments)``, built once;
   - ``invoke(arguments, config)``:
     1. invalid arguments give the feedback outcome (``is_error=True``);
@@ -26,7 +26,6 @@ This module does NOT emit events (the tool executor and the subagent do).
 import json
 from collections.abc import Mapping
 
-from anthropic.types import ToolParam
 from langchain_core.runnables import RunnableConfig
 from pydantic import Field
 
@@ -36,10 +35,10 @@ from base_harness.errors import HarnessError
 from base_harness.tools import (
     ToolOutcome,
     outcome_for_recoverable_error,
-    tool_parameter_for,
+    tool_description_for,
     validate_tool_arguments,
 )
-from base_harness.types import ToolName, validate_tool_name
+from base_harness.types import ToolDescription, ToolName, validate_tool_name
 
 # ---- Arguments ----
 
@@ -59,7 +58,7 @@ class DelegationTool:
     def __init__(self, subagent: Agent) -> None:
         self._subagent = subagent
         self._name = validate_tool_name(f"delegate_to_{subagent.name}")
-        self._tool_parameter = tool_parameter_for(
+        self._tool_description = tool_description_for(
             self._name,
             f"Delegate a task to the {subagent.name} subagent: {subagent.description}",
             DelegateArguments,
@@ -71,9 +70,9 @@ class DelegationTool:
         return self._name
 
     @property
-    def tool_parameter(self) -> ToolParam:
-        """The tool's entry in the API's ``tools`` list."""
-        return self._tool_parameter
+    def tool_description(self) -> ToolDescription:
+        """What a model is told about the tool."""
+        return self._tool_description
 
     async def invoke(self, arguments: Mapping[str, object], config: RunnableConfig) -> ToolOutcome:
         """Run the subagent on the task and return its output JSON (see the contract)."""

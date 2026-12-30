@@ -5,13 +5,13 @@ Contract
 Public names:
 - ``ToolOutcome``: a frozen, slotted dataclass ``{content: str, is_error: bool}``, the
   text of one ``tool_result`` and whether it reports an error.
-- ``AgentTool`` (``Protocol``): ``name -> ToolName`` and ``tool_parameter -> ToolParam``
+- ``AgentTool`` (``Protocol``): ``name -> ToolName`` and ``tool_description -> ToolDescription``
   (properties), and ``async invoke(arguments, config) -> ToolOutcome``. Its
   implementations are ``BoundTool`` (here), ``LoadSkillTool`` (skills) and
   ``DelegationTool`` (agents).
 - ``BoundTool(definition, configuration)``: a registered pure function bound to its
-  configuration object. ``name`` is ``definition.name``; ``tool_parameter`` is
-  ``tool_parameter_for(...)`` of the definition, built once in ``__init__``.
+  configuration object. ``name`` is ``definition.name``; ``tool_description`` is
+  ``tool_description_for(...)`` of the definition, built once in ``__init__``.
   ``invoke`` does these steps in order:
   1. ``validate_tool_arguments(arguments, definition.arguments_model)``; feedback text
      (invalid arguments) gives ``ToolOutcome(<feedback>, is_error=True)``;
@@ -43,14 +43,13 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-from anthropic.types import ToolParam
 from langchain_core.runnables import RunnableConfig
 
 from base_harness.config import HarnessSettings
 from base_harness.errors import HarnessError, ToolError
-from base_harness.tools.tool_definition import ToolDefinition, tool_parameter_for
+from base_harness.tools.tool_definition import ToolDefinition, tool_description_for
 from base_harness.tools.validation_feedback import validate_tool_arguments
-from base_harness.types import ToolName
+from base_harness.types import ToolDescription, ToolName
 
 # ---- Outcome ----
 
@@ -74,7 +73,7 @@ def outcome_for_recoverable_error(error: HarnessError) -> ToolOutcome:
 
 
 class AgentTool(Protocol):
-    """A tool an agent can call: its name, its API parameter, and how to invoke it."""
+    """A tool an agent can call: its name, its description for the model, and how to invoke it."""
 
     @property
     def name(self) -> ToolName:
@@ -82,8 +81,8 @@ class AgentTool(Protocol):
         ...
 
     @property
-    def tool_parameter(self) -> ToolParam:
-        """The tool's entry in the API's ``tools`` list."""
+    def tool_description(self) -> ToolDescription:
+        """What a model is told about the tool."""
         ...
 
     async def invoke(self, arguments: Mapping[str, object], config: RunnableConfig) -> ToolOutcome:
@@ -102,7 +101,7 @@ class BoundTool:
     ) -> None:
         self._definition = definition
         self._configuration = configuration
-        self._tool_parameter = tool_parameter_for(
+        self._tool_description = tool_description_for(
             definition.name, definition.description, definition.arguments_model
         )
 
@@ -112,9 +111,9 @@ class BoundTool:
         return self._definition.name
 
     @property
-    def tool_parameter(self) -> ToolParam:
-        """The definition's entry in the API's ``tools`` list."""
-        return self._tool_parameter
+    def tool_description(self) -> ToolDescription:
+        """What a model is told about the function."""
+        return self._tool_description
 
     async def invoke(
         self,

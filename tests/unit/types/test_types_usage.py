@@ -3,11 +3,10 @@
 Contract under test
 -------------------
 - ``TokenUsage`` is frozen and keyword-only, defaults to zero, adds field by field
-  (and only to another ``TokenUsage``) and derives
-  ``cache_creation_input_tokens`` and ``total_input_tokens``.
+  (and only to another ``TokenUsage``) and derives ``total_input_tokens``.
 - A negative or non-int count (``bool`` included) raises ``ModelResponseInvalidError``
   naming the field.
-- ``to_dict`` and ``from_dict`` round-trip the five counts. ``from_dict`` reads our own
+- ``to_dict`` and ``from_dict`` round-trip the four counts. ``from_dict`` reads our own
   form, so a missing or unknown key raises ``ModelResponseInvalidError``, never a silent 0.
 """
 
@@ -21,15 +20,11 @@ from base_harness.types import TokenUsage, TokenUsageDict
 
 USAGE = TokenUsage(
     input_tokens=1,
-    output_tokens=2,
-    cache_creation_five_minutes_input_tokens=3,
-    cache_creation_one_hour_input_tokens=4,
-    cache_read_input_tokens=5,
+    cache_read_input_tokens=2,
+    cache_write_input_tokens=3,
+    output_tokens=4,
 )
-MISSING_KEYS = (
-    "cache_creation_five_minutes_input_tokens, cache_creation_one_hour_input_tokens, "
-    "cache_read_input_tokens, output_tokens"
-)
+MISSING_KEYS = "cache_read_input_tokens, cache_write_input_tokens, output_tokens"
 
 
 def test_usage_is_frozen_and_keyword_only() -> None:
@@ -43,18 +38,16 @@ def test_addition_is_field_by_field() -> None:
     assert TokenUsage() + USAGE == USAGE
     assert (USAGE + USAGE).to_dict() == {
         "input_tokens": 2,
-        "output_tokens": 4,
-        "cache_creation_five_minutes_input_tokens": 6,
-        "cache_creation_one_hour_input_tokens": 8,
-        "cache_read_input_tokens": 10,
+        "cache_read_input_tokens": 4,
+        "cache_write_input_tokens": 6,
+        "output_tokens": 8,
     }
     with pytest.raises(TypeError):
         USAGE + 1  # proving only usages add
 
 
-def test_cache_creation_and_total_input_tokens_are_derived() -> None:
-    assert USAGE.cache_creation_input_tokens == 7
-    assert USAGE.total_input_tokens == 13
+def test_total_input_tokens_includes_cached_tokens() -> None:
+    assert USAGE.total_input_tokens == 6
 
 
 @pytest.mark.parametrize("field_name", [field.name for field in dataclasses.fields(TokenUsage)])
@@ -84,7 +77,7 @@ def test_dict_round_trip() -> None:
 def test_from_dict_names_missing_and_unknown_keys(
     data: dict[str, int], details: dict[str, str]
 ) -> None:
-    with pytest.raises(ModelResponseInvalidError, match="exactly the five counts") as caught:
+    with pytest.raises(ModelResponseInvalidError, match="exactly the four counts") as caught:
         TokenUsage.from_dict(cast("TokenUsageDict", data))
 
     assert caught.value.details == details

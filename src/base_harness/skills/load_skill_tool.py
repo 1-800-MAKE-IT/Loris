@@ -12,7 +12,7 @@ Public names:
   selected skills only, in the given order.
   - ``name`` is ``LOAD_SKILL_TOOL_NAME`` (``skill_catalogue.py``), the spelling the
     skills index uses.
-  - ``tool_parameter`` is ``tool_parameter_for(...)`` with the description "Load the
+  - ``tool_description`` is ``tool_description_for(...)`` with the description "Load the
     full instructions of one skill from the skills list in your system prompt." and the
     input schema of ``LoadSkillArguments``, built once in ``__init__``.
   - ``invoke(arguments, config) -> ToolOutcome``:
@@ -33,13 +33,12 @@ agent's skills (``agents`` does).
 
 from collections.abc import Mapping, Sequence
 
-from anthropic.types import ToolParam
 from langchain_core.runnables import RunnableConfig
 
 from base_harness.config import HarnessDataModel
 from base_harness.skills.skill_catalogue import LOAD_SKILL_TOOL_NAME, Skill
-from base_harness.tools import ToolOutcome, tool_parameter_for, validate_tool_arguments
-from base_harness.types import ToolName
+from base_harness.tools import ToolOutcome, tool_description_for, validate_tool_arguments
+from base_harness.types import ToolDescription, ToolName
 
 # ---- Arguments ----
 
@@ -58,7 +57,7 @@ class LoadSkillTool:
 
     def __init__(self, skills: Sequence[Skill]) -> None:
         self._skills = tuple(skills)
-        self._tool_parameter = tool_parameter_for(
+        self._tool_description = tool_description_for(
             self.name,
             "Load the full instructions of one skill from the skills list in your system prompt.",
             LoadSkillArguments,
@@ -70,9 +69,9 @@ class LoadSkillTool:
         return LOAD_SKILL_TOOL_NAME
 
     @property
-    def tool_parameter(self) -> ToolParam:
-        """The tool's entry in the API's ``tools`` list."""
-        return self._tool_parameter
+    def tool_description(self) -> ToolDescription:
+        """What a model is told about the tool."""
+        return self._tool_description
 
     async def invoke(
         self,

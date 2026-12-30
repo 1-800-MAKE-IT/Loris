@@ -31,7 +31,7 @@ from base_harness.agents import (
 )
 from base_harness.config import HarnessDataModel
 from base_harness.errors import ModelResponseInvalidError
-from base_harness.models import ModelSettings, PromptCachingSettings
+from base_harness.models import ModelSettings
 from base_harness.runtime import (
     AgentRuntimeOverrides,
     RunBudgetSettings,
@@ -152,14 +152,10 @@ async def test_a_rejection_is_fed_back_and_the_revised_emit_skips_the_gate(
     agent_settings: SettingsFactory,
 ) -> None:
     verdict = json.dumps({"approved": False, "feedback": "Recount."})
-    without_cache_markers = ModelSettings(
-        model_identifier="claude-opus-5-5",
-        prompt_caching=PromptCachingSettings(enabled=False),
-    )
     result, journal = await run_gated_agent(
         open_agent_dependencies,
         root_config,
-        agent_settings("counter").model_copy(update={"model": without_cache_markers}),
+        agent_settings("counter"),
         [
             text_reply("One. " * 300),
             emit_output_reply({"total": 4}),

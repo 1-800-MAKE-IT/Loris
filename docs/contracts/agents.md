@@ -88,7 +88,7 @@ class Agent(Protocol):
 
 ### `agent_dependencies.py`
 `@dataclass(frozen=True, slots=True) class AgentDependencies`, with fields:
-- `model_client: ClaudeModelClient`;
+- `model_client: ModelClient`;
 - `prompts: PromptLibrary`;
 - `tool_registry: ToolRegistry`;
 - `provided_tool_configurations: Mapping[ToolName, Mapping[str, JsonValue]]`;
@@ -98,7 +98,7 @@ class Agent(Protocol):
 
 ### `emit_output.py`
 - `EMIT_OUTPUT_TOOL_NAME: Final = ToolName("emit_output")`.
-- `emit_output_tool_parameter(output_model) -> ToolParam` is `tool_parameter_for(EMIT_OUTPUT_TOOL_NAME, EMIT_OUTPUT_DESCRIPTION, output_model)`.
+- `emit_output_tool_description(output_model) -> ToolDescription` is `tool_description_for(EMIT_OUTPUT_TOOL_NAME, EMIT_OUTPUT_DESCRIPTION, output_model)`.
 - `EMIT_OUTPUT_DESCRIPTION = "Submit your final answer. Call this alone, when the task is complete. The arguments must match the schema exactly."`.
 
 ### `gate.py`
@@ -129,7 +129,7 @@ indented like the entry it cuts into.
 - `output_model: type[BaseModel]`;
 - `system_prompt: RenderedPrompt`;
 - `tools: Mapping[ToolName, AgentTool]`;
-- `tool_parameters: tuple[ToolParam, ...]`;
+- `tool_descriptions: tuple[ToolDescription, ...]`;
 - `gate: Gate | None`;
 - `dependencies: AgentDependencies`.
 
@@ -151,7 +151,7 @@ does these steps in order:
 2. `max_calls = effective_max_model_calls(parts.settings, context)`. If `state["model_call_count"] >= max_calls`, raise
    `AgentIterationLimitError(f"{name} reached its cap of {max_calls} model calls.")`.
 3. `model_settings = parts.settings.model.model_copy(update=<model_identifier and effort from overrides, each only if not None>)`.
-4. `response = await parts.dependencies.model_client.call(ModelRequest(scope_of(context), model_settings, parts.system_prompt.text, tuple(state["messages"]), parts.tool_parameters, context.budget))`.
+4. `response = await parts.dependencies.model_client.call(ModelRequest(scope_of(context), model_settings, parts.system_prompt.text, tuple(state["messages"]), parts.tool_descriptions, context.budget))`.
 5. Return `{"model_call_count": +1, "usage": (TokenUsage.from_dict(state["usage"]) + response.usage).to_dict()}`.
    Add `"messages": [response.message]` **only if** its content is not empty: an empty
    assistant message is never appended.
@@ -243,8 +243,8 @@ The constructor builds everything once:
    `DuplicateToolError(f"Agent {settings.name} has two tools named '{name}'.")`; a tool
    named `emit_output` raises
    `DuplicateToolError(f"The tool name '{EMIT_OUTPUT_TOOL_NAME}' is reserved for the output.")`.
-4. `tool_parameters` is the tools' parameters sorted by name, then
-   `emit_output_tool_parameter(output_model)` last.
+4. `tool_descriptions` is the tools' parameters sorted by name, then
+   `emit_output_tool_description(output_model)` last.
 5. `system_prompt = prompts.render(settings.system_prompt, {**settings.prompt_variables, "agent_name": settings.name, "description": settings.description, "skills_index": skills_index_text(skills)})`.
 6. `self._graph = build_agent_graph(LoopParts(...))`.
 
@@ -288,7 +288,7 @@ Each has `name`, `description` and `run`, and delegates to its `AgentLoop`.
   `validate_tool_name(f"delegate_to_{subagent.name}")`, which raises `ConfigurationError`
   for a name over 64 characters (an `AgentNameField` never makes one).
 - The parameter is
-  `tool_parameter_for(name, f"Delegate a task to the {subagent.name} subagent: {subagent.description}", DelegateArguments)`,
+  `tool_description_for(name, f"Delegate a task to the {subagent.name} subagent: {subagent.description}", DelegateArguments)`,
   where `DelegateArguments(HarnessDataModel){task: str = Field(min_length=1, description="The complete, self-contained task.")}`.
 - `invoke(arguments, config)`:
   1. Invalid arguments give the feedback outcome.

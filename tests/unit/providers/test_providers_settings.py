@@ -5,7 +5,9 @@ Contract under test (``providers/provider_settings.py``):
   missing or unknown one;
 - ``base_url`` must be an http(s) URL with a host, a valid port if any, no query or
   fragment and no whitespace or non-printable character, and the error never echoes it;
-- both providers apply that rule, reject a repeated price id and bound ``max_retries``.
+- every provider kind applies that rule, bounds ``max_retries`` and rejects a model table that
+  is empty or names a model twice;
+- a key variable must be written, even when it is null.
 Data goes through ``config.validate_settings``, the pipeline every YAML file uses; a
 rejected value raises the raw ``pydantic.ValidationError``.
 """
@@ -15,26 +17,34 @@ from pydantic import BaseModel, ValidationError
 
 from base_harness.config import validate_settings
 from base_harness.providers import (
-    AnthropicProviderSettings,
+    AnthropicMessagesProviderSettings,
     BedrockProviderSettings,
+    OpenAIResponsesProviderSettings,
     ProviderSettingsDocument,
 )
 
+MODEL: dict[str, object] = {
+    "model_identifier": "some-model-1",
+    "wire_name": "some-model:1",
+    "reasoning": False,
+    "effort_levels": [],
+}
+KEYED: dict[str, object] = {
+    "name": "local",
+    "api_key_environment_variable": None,
+    "models": [MODEL],
+}
+ANTHROPIC_REQUIRED: dict[str, object] = {"kind": "anthropic_messages", **KEYED}
+OPENAI_REQUIRED: dict[str, object] = {"kind": "openai_responses", **KEYED}
 BEDROCK_REQUIRED: dict[str, object] = {
     "kind": "bedrock",
     "aws_region": "us-east-1",
-    "model_identifier_prefix": "anthropic.",
     "endpoint": "mantle",
+    "models": [MODEL],
 }
-
-PRICE: dict[str, object] = {
-    "model_identifier": "claude-opus-5-5",
-    "input_per_million": 1,
-    "output_per_million": 2,
-    "cache_write_five_minutes_per_million": 3,
-    "cache_write_one_hour_per_million": 4,
-    "cache_read_per_million": 4,
-}
+EVERY_KIND = pytest.mark.parametrize(
+    "kind_fields", [ANTHROPIC_REQUIRED, OPENAI_REQUIRED, BEDROCK_REQUIRED]
+)
 
 
 def validated_provider(provider: dict[str, object]) -> object:
@@ -56,7 +66,8 @@ def rejected_field_paths(provider: dict[str, object]) -> str:
 @pytest.mark.parametrize(
     ("provider", "settings_type"),
     [
-        ({"kind": "anthropic"}, AnthropicProviderSettings),
+        (ANTHROPIC_REQUIRED, AnthropicMessagesProviderSettings),
+        (OPENAI_REQUIRED, OpenAIResponsesProviderSettings),
         (BEDROCK_REQUIRED, BedrockProviderSettings),
     ],
 )
@@ -66,7 +77,7 @@ def test_the_document_picks_the_settings_class_by_kind(
     assert type(validated_provider(provider)) is settings_type
 
 
-@pytest.mark.parametrize("provider", [{}, {"kind": "openai"}])
+@pytest.mark.parametrize("provider", [KEYED, {**KEYED, "kind": "openai"}])
 def test_a_missing_or_unknown_kind_is_rejected(provider: dict[str, object]) -> None:
     assert rejected_field_paths(provider).startswith("provider")
 
@@ -77,14 +88,13 @@ def test_a_missing_or_unknown_kind_is_rejected(provider: dict[str, object]) -> N
 @pytest.mark.parametrize(
     "base_url", ["http://127.0.0.1:8080", "https://bedrock-mantle.example.com/anthropic"]
 )
-@pytest.mark.parametrize("kind_fields", [{"kind": "anthropic"}, BEDROCK_REQUIRED])
+@EVERY_KIND
 def test_an_http_base_url_with_a_host_is_accepted(
     base_url: str, kind_fields: dict[str, object]
 ) -> None:
     settings = validated_provider({**kind_fields, "base_url": base_url})
 
-    assert isinstance(settings, AnthropicProviderSettings | BedrockProviderSettings)
-    assert settings.base_url == base_url
+    assert getattr(settings, "base_url", None) == base_url
 
 
 @pytest.mark.parametrize(
@@ -105,21 +115,29 @@ def test_an_http_base_url_with_a_host_is_accepted(
 )
 def test_a_malformed_base_url_is_rejected_without_echoing_it(base_url: str) -> None:
     with pytest.raises(ValidationError) as raised:
-        validated_provider({"kind": "anthropic", "base_url": base_url})
+        validated_provider({**ANTHROPIC_REQUIRED, "base_url": base_url})
 
     assert "base_url" in raised.value.errors()[0]["loc"]
     assert "secret" not in str(raised.value)
 
 
-# ---- Rules both providers share ----
+# ---- Rules every kind shares ----
 
 
-@pytest.mark.parametrize("kind_fields", [{"kind": "anthropic"}, BEDROCK_REQUIRED])
+@EVERY_KIND
 @pytest.mark.parametrize(
     ("field", "value"),
-    [("base_url", "ftp://host"), ("model_prices", [PRICE, PRICE]), ("max_retries", 11)],
+    [("base_url", "ftp://host"), ("models", [MODEL, MODEL]), ("models", []), ("max_retries", 11)],
 )
-def test_both_providers_apply_each_shared_rule(
+def test_every_kind_applies_each_shared_rule(
     field: str, value: object, kind_fields: dict[str, object]
 ) -> None:
     assert field in rejected_field_paths({**kind_fields, field: value})
+
+
+@pytest.mark.parametrize("kind_fields", [ANTHROPIC_REQUIRED, OPENAI_REQUIRED])
+def test_the_key_variable_must_be_written(kind_fields: dict[str, object]) -> None:
+    without_variable = {**kind_fields}
+    del without_variable["api_key_environment_variable"]
+
+    assert "api_key_environment_variable" in rejected_field_paths(without_variable)

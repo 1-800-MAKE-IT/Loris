@@ -2,10 +2,10 @@
 
 Contract
 --------
-This top-level package is the public entry point of the library. The library runs
-Claude through the Anthropic API or Amazon Bedrock, chosen by the injected
-``ModelProvider``, and is a flat set of subpackages in layers (see its README), each a
-folder of small single-purpose modules:
+This top-level package is the public entry point of the library. The library runs any model
+served over the Anthropic Messages or OpenAI Responses format (Claude, OpenAI, DeepSeek, a
+local server) or on Amazon Bedrock, chosen by the injected ``ModelProvider``. It is a flat
+set of subpackages in layers (see its README), each a folder of small single-purpose modules:
 
 - ``errors``, ``types``: the central error catalogue (every error the library detects is a
   ``HarnessError``; a wrong config raises the raw error) and shared custom types
@@ -14,10 +14,10 @@ folder of small single-purpose modules:
   ``load_packaged_settings``, ``validate_yaml_text``, ``validate_settings``),
   ``FrozenMapping`` and the settings bases.
 - ``providers``, ``observability``, ``runtime``, ``checkpointing``: the ``ModelProvider``
-  seam (Anthropic API and Bedrock; the only package that builds SDK clients), events,
+  seam (the only package that knows a vendor), events,
   traces and metrics, the run-context cascade through ``RunnableConfig``, and LangGraph
   checkpointers.
-- ``models``, ``prompts``, ``tools``, ``tool_library``: the provider-neutral Claude model
+- ``models``, ``prompts``, ``tools``, ``tool_library``: the model-agnostic model
   client, Jinja prompts with versioning (default templates in ``prompt_templates``), the
   tool system and the built-in tools.
 - ``skills``: Claude-Code-style skills.

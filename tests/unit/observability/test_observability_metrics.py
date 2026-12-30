@@ -38,6 +38,7 @@ from base_harness.types import (
     AgentName,
     ModelIdentifier,
     RunIdentifier,
+    StopReason,
     ThreadId,
     TokenUsage,
     ToolCallIdentifier,
@@ -61,8 +62,8 @@ def completed(
     scope = EventScope(ThreadId("thread-1"), run_identifier, (AgentName("analyst"),))
 
     return ModelCallCompleted(
-        scope, 0.0, model_identifier, "anthropic", usage, estimated_cost, 1.0, "end_turn", "",
-        None,
+        scope, 0.0, model_identifier, "anthropic", usage, estimated_cost, 1.0,
+        StopReason.COMPLETED, "", None,
     )  # fmt: skip
 
 

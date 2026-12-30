@@ -1,17 +1,17 @@
-"""Tool calls requested by the model, as immutable values extracted from assistant messages.
+"""What a model is told about a tool, and the tool calls it asks for, as immutable values.
 
 Contract
 --------
 Public names:
+- ``ToolDescription``: frozen, slotted dataclass ``{name: ToolName, description: str,
+  input_schema: Mapping[str, object]}``: one tool as a model sees it. ``input_schema`` is the
+  JSON schema of the tool's arguments. Each provider writes it in its own format.
 - ``ToolCall``: frozen, slotted dataclass ``{tool_call_identifier: ToolCallIdentifier,
   tool_name: ToolName, arguments: Mapping[str, object]}``. ``arguments`` is copied into
   a read-only ``ImmutableMapping`` on construction. A ``ToolCall`` never enters the graph
   state: the state holds the messages, and the calls are read from them.
-- ``tool_calls_in_message(message) -> tuple[ToolCall, ...]``: the ``tool_use`` blocks
-  of a message, in order. It reads plain block dicts,
-  returns ``()`` for string content or a message without tool calls, and ignores every
-  other block type, ``server_tool_use`` and ``mcp_tool_use`` included (those tools run
-  on the API side and must never be executed locally).
+- ``tool_calls_in_message(message) -> tuple[ToolCall, ...]``: the ``tool_call`` blocks of a
+  message, in order; ``()`` when it has none.
 
 Invariants:
 - Tool names are wrapped, not validated: the model may name a tool that does not exist,
@@ -23,15 +23,23 @@ Invariants:
 This module does NOT parse arguments against a tool's model; ``tools`` does that.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import cast
 
 from base_harness.types.identifiers import ToolCallIdentifier, ToolName
 from base_harness.types.immutable_mapping import ImmutableMapping
-from base_harness.types.messages import ContentBlockParameter, ConversationMessage
+from base_harness.types.messages import ConversationMessage
 
-# ---- Value type ----
+# ---- Value types ----
+
+
+@dataclass(frozen=True, slots=True)
+class ToolDescription:
+    """One tool as a model sees it: its name, what it does and its arguments' schema."""
+
+    name: ToolName
+    description: str
+    input_schema: Mapping[str, object]
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,21 +62,8 @@ class ToolCall:
 
 def tool_calls_in_message(message: ConversationMessage) -> tuple[ToolCall, ...]:
     """Return the tool calls of a message, in block order."""
-    content = message["content"]
-
-    if isinstance(content, str):
-        return ()
-
-    tool_calls: list[ToolCall] = []
-
-    for block in cast(Sequence[ContentBlockParameter], content):
-        if block["type"] == "tool_use":
-            tool_calls.append(
-                ToolCall(
-                    tool_call_identifier=ToolCallIdentifier(block["id"]),
-                    tool_name=ToolName(block["name"]),
-                    arguments=block["input"],
-                )
-            )
-
-    return tuple(tool_calls)
+    return tuple(
+        ToolCall(block["tool_call_identifier"], block["tool_name"], block["arguments"])
+        for block in message["content"]
+        if block["type"] == "tool_call"
+    )

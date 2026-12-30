@@ -13,7 +13,7 @@ package imports it.
 | 6 | [`composition`](composition/README.md) | `open_harness`: turns settings into opened collaborators and closes them |
 | 5 | [`agents`](agents/README.md) | The agent classes, their shared loop, the gate, delegation |
 | 4 | [`skills`](skills/README.md) | `SKILL.md` files and the `load_skill` tool |
-| 3 | [`models`](models/README.md) | `ClaudeModelClient`: the one place a model is called |
+| 3 | [`models`](models/README.md) | `ModelClient`: the one place a model is called |
 | 3 | [`prompts`](prompts/README.md) | Jinja templates and prompt versioning |
 | 3 | [`tools`](tools/README.md) | Defining, registering, binding and running tools |
 | 3 | [`tool_library`](tool_library/README.md) | The tools the library ships (`sqlite_query`) |

@@ -4,7 +4,7 @@ Contract
 --------
 Public name:
 - ``AgentDependencies``: a frozen, slotted dataclass with
-  - ``model_client: ClaudeModelClient``: the one model call wrapper;
+  - ``model_client: ModelClient``: the one model call wrapper;
   - ``prompts: PromptLibrary``: renders the system, verifier and review prompts;
   - ``tool_registry: ToolRegistry``: the registered tool definitions;
   - ``provided_tool_configurations: Mapping[ToolName, Mapping[str, JsonValue]]``: per tool,
@@ -24,7 +24,7 @@ from dataclasses import dataclass
 
 from pydantic import JsonValue
 
-from base_harness.models import ClaudeModelClient
+from base_harness.models import ModelClient
 from base_harness.observability import EventDispatcher
 from base_harness.prompts import PromptLibrary
 from base_harness.skills import Skill
@@ -38,7 +38,7 @@ from base_harness.types import SkillName, ToolName
 class AgentDependencies:
     """The collaborators shared by every agent of an application."""
 
-    model_client: ClaudeModelClient
+    model_client: ModelClient
     prompts: PromptLibrary
     tool_registry: ToolRegistry
     provided_tool_configurations: Mapping[ToolName, Mapping[str, JsonValue]]

@@ -15,6 +15,7 @@ import json
 import re
 from pathlib import Path
 
+import pytest
 from click.testing import CliRunner, Result
 
 from base_harness.prompts import git_commit_of
@@ -32,6 +33,7 @@ from base_harness.testing import (
 from harness_evals.cli import main
 from harness_graphs.sample_database import create_sample_database
 
+PROVIDER_CONFIG = Path(__file__).parents[2] / "graphs/configs/providers/anthropic.yaml"
 SUITE = """
 cases:
   - {case_id: good_case, question: "Which region leads?", expected_facts: [South leads.]}
@@ -82,7 +84,8 @@ def run_command(
     with FakeClaudeServer(model) as server:
         base_url = server.base_url_for(ClaudeSurface.ANTHROPIC)
         provider_path.write_text(
-            f"provider: {{kind: anthropic, base_url: '{base_url}'}}\n", encoding="utf-8"
+            PROVIDER_CONFIG.read_text(encoding="utf-8") + f"  base_url: '{base_url}'\n",
+            encoding="utf-8",
         )
         paths = ["--suite", str(suite_path), "--provider-config", str(provider_path)]
         paths += ["--database", str(database_path), "--output", str(output_path)]
@@ -103,7 +106,7 @@ def test_run_scores_each_case_and_fails_the_suite_on_a_low_score(tmp_path: Path)
         "bad_case  score 2/5  FAIL",
         "pass rate: 50%",
         "claude-sonnet-5-6: 10 calls, 100 input tokens (0 cache reads), 50 output tokens, "
-        "cost unknown",
+        "cost $0.0007",
     ]
 
     document = json.loads(output_path.read_text(encoding="utf-8"))
@@ -116,7 +119,7 @@ def test_run_scores_each_case_and_fails_the_suite_on_a_low_score(tmp_path: Path)
     ]
     assert document["git_commit"] == git_commit_of(Path(__file__).parent)
     assert document["total_usage"]["input_tokens"] == 100
-    assert document["total_estimated_cost"] is None
+    assert document["total_estimated_cost"] == pytest.approx(0.0007)
     assert document["models"]["claude-sonnet-5-6"]["usage"]["input_tokens"] == 100
     assert document["cases"][1] == {
         "case_id": "bad_case",

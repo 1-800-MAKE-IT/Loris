@@ -5,10 +5,9 @@ Contract
 Public names (frozen, slotted dataclasses; re-exported by ``events.py``, which is the
 module callers import from):
 - Model calls: ``ModelCallStarted``, ``ModelCallCompleted`` and ``ModelCallFailed``.
-  Model identifiers are always the neutral ids that were requested (never
-  ``message.model``), and every model-call event names the ``provider_name`` that
-  served it. ``ModelCallCompleted.estimated_cost`` is the call's cost from the
-  provider's prices, or ``None`` when the model has no price.
+  Model identifiers are always the neutral ids that were requested, and every model-call
+  event names the ``provider_name`` that served it. ``ModelCallCompleted.estimated_cost`` is
+  the call's cost from the provider's prices, or ``None`` when the model has no price.
 - Tool calls: ``ToolCallStarted`` and ``ToolCallCompleted``.
 
 Every event starts with ``scope: EventScope`` and ``occurred_at: float`` (wall-clock
@@ -26,7 +25,7 @@ aggregate events, and raises nothing.
 from dataclasses import dataclass
 
 from base_harness.observability.event_scope import EventScope
-from base_harness.types import ModelIdentifier, TokenUsage, ToolCallIdentifier, ToolName
+from base_harness.types import ModelIdentifier, StopReason, TokenUsage, ToolCallIdentifier, ToolName
 
 # ---- Model calls ----
 
@@ -52,7 +51,7 @@ class ModelCallCompleted:
     usage: TokenUsage
     estimated_cost: float | None
     latency_seconds: float
-    stop_reason: str | None
+    stop_reason: StopReason | None
     text_preview: str
     request_identifier: str | None
 

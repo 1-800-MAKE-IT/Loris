@@ -71,6 +71,7 @@ class LoggingSettings(HarnessSettings):
             "httpcore",
             "httpcore2",
             "anthropic",
+            "openai",
             "botocore",
             "urllib3",
             "aiosqlite",  # At DEBUG it logs every checkpoint, so whole conversations.

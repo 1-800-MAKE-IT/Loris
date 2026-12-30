@@ -18,10 +18,9 @@ Public names:
   - ``function`` returns the text for the model, directly or as an awaitable (an
     ``async def`` function). It raises ``ToolExecutionError`` (which is recoverable)
     for failures the model can act on; any other exception ends the run.
-- ``tool_parameter_for(name, description, arguments_model) -> ToolParam``: the tool's
-  entry in the API's ``tools`` list, ``{"name", "description", "input_schema"}``, with
-  ``input_schema = arguments_model.model_json_schema()`` (Pydantic writes the
-  schema).
+- ``tool_description_for(name, description, arguments_model) -> ToolDescription``: what a
+  model is told about the tool, with ``input_schema =
+  arguments_model.model_json_schema()`` (Pydantic writes the schema).
 
 Invariants:
 - A definition is an immutable value; registering it (``tool_registry.py``) and binding
@@ -35,11 +34,10 @@ This module does NOT validate arguments (``validation_feedback.py``), register t
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
-from anthropic.types import ToolParam
 from pydantic import BaseModel
 
 from base_harness.config import HarnessDataModel, HarnessSettings
-from base_harness.types import ToolName, validate_tool_name
+from base_harness.types import ToolDescription, ToolName, validate_tool_name
 
 # ---- Configuration of a tool that needs none ----
 
@@ -66,18 +64,18 @@ class ToolDefinition[ArgumentsT: HarnessDataModel, ConfigurationT: HarnessSettin
         validate_tool_name(self.name)
 
 
-# ---- API tool parameter ----
+# ---- What a model is told about the tool ----
 
 
-def tool_parameter_for(
+def tool_description_for(
     name: ToolName,
     description: str,
     arguments_model: type[BaseModel],
-) -> ToolParam:
-    """Return the tool's entry in the API's ``tools`` list, its schema written by Pydantic."""
-    return {
-        "name": name,
-        "description": description,
-        # Pydantic leaves "type" out for a model that refers to itself; the API requires it.
-        "input_schema": {"type": "object", **arguments_model.model_json_schema()},
-    }
+) -> ToolDescription:
+    """Return what a model is told about the tool, its schema written by Pydantic."""
+    return ToolDescription(
+        name=name,
+        description=description,
+        # Pydantic leaves "type" out for a model that refers to itself; the APIs require it.
+        input_schema={"type": "object", **arguments_model.model_json_schema()},
+    )

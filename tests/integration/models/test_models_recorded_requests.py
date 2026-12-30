@@ -18,6 +18,7 @@ call ids are random, so they are renamed to ``call-1``, ``call-2``... in order o
 
 import json
 import re
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -28,11 +29,7 @@ from base_harness.composition import RuntimeSettings, open_harness
 from base_harness.config import HarnessDataModel
 from base_harness.errors import ToolExecutionError
 from base_harness.models import ModelSettings
-from base_harness.providers import (
-    AnthropicProviderSettings,
-    BedrockProviderSettings,
-    ProviderSettings,
-)
+from base_harness.providers import ProviderSettings
 from base_harness.runtime import RunBudgetSettings, RunSettings
 from base_harness.testing import (
     ClaudeSurface,
@@ -124,20 +121,6 @@ def scripted_policy() -> RoutedPolicy:
     )
 
 
-def provider_settings_for(surface: ClaudeSurface, base_url: str) -> ProviderSettings:
-    if surface is ClaudeSurface.ANTHROPIC:
-        return AnthropicProviderSettings(kind="anthropic", base_url=base_url, max_retries=0)
-
-    return BedrockProviderSettings(
-        kind="bedrock",
-        aws_region="us-east-1",
-        endpoint="mantle" if surface is ClaudeSurface.BEDROCK_MANTLE else "runtime",
-        model_identifier_prefix="global.anthropic.",
-        base_url=base_url,
-        max_retries=0,
-    )
-
-
 def described(requests: tuple[RecordedRequest, ...]) -> object:
     """The requests as plain data, with the random tool call ids renamed."""
     text = json.dumps(
@@ -161,14 +144,18 @@ def described(requests: tuple[RecordedRequest, ...]) -> object:
     return json.loads(text)
 
 
-async def requests_of_one_run(surface: ClaudeSurface, prompt_directory: Path) -> object:
+async def requests_of_one_run(
+    surface: ClaudeSurface,
+    provider_settings_for: Callable[..., ProviderSettings],
+    prompt_directory: Path,
+) -> object:
     for name, text in PROMPTS.items():
         (prompt_directory / f"{name}.md.j2").write_text(text, encoding="utf-8")
 
     with FakeClaudeServer(scripted_policy()) as server:
         async with open_harness(
             RUNTIME_SETTINGS,
-            provider_settings_for(surface, server.base_url_for(surface)),
+            provider_settings_for(server, surface),
             tool_definitions=[COUNT_TOOL],
             provided_tool_configurations={},
             prompt_directories=[prompt_directory],
@@ -192,8 +179,12 @@ async def requests_of_one_run(surface: ClaudeSurface, prompt_directory: Path) ->
 
 @pytest.mark.parametrize("surface", list(ClaudeSurface))
 async def test_a_run_sends_exactly_the_recorded_requests(
-    surface: ClaudeSurface, tmp_path: Path
+    surface: ClaudeSurface,
+    provider_settings_for: Callable[..., ProviderSettings],
+    tmp_path: Path,
 ) -> None:
     recording = (RECORDINGS_DIRECTORY / f"{surface}.json").read_text(encoding="utf-8")
 
-    assert await requests_of_one_run(surface, tmp_path) == json.loads(recording)
+    assert await requests_of_one_run(surface, provider_settings_for, tmp_path) == json.loads(
+        recording
+    )

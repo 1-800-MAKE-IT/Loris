@@ -1,7 +1,7 @@
 # Models
 
 **Job: make every call to Claude, in one place.** Agents, the gate and the eval judge all go through
-`ClaudeModelClient.call`, so the budget check, prompt caching, cost, events and error handling
+`ModelClient.call`, so the budget check, prompt caching, cost, events and error handling
 exist once and cannot be bypassed.
 
 Layer 3. It uses the client of `providers`, the budget of `runtime` and the events of
@@ -14,7 +14,7 @@ Layer 3. It uses the client of `providers`, the budget of `runtime` and the even
 | `model_settings.py` | `ModelSettings`: model, output limit, effort, thinking, caching |
 | `model_request.py` | `ModelRequest` and `ModelResponse`: what goes in and what comes out |
 | `request_parameters.py` | Builds the exact API request; a pure function |
-| `model_client.py` | `ClaudeModelClient`: the one call |
+| `model_client.py` | `ModelClient`: the one call |
 | `error_translation.py` | Turns SDK exceptions into the library's errors |
 
 ## What happens in one call

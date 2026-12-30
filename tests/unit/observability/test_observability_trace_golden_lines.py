@@ -39,6 +39,7 @@ from base_harness.types import (
     AgentName,
     ModelIdentifier,
     RunIdentifier,
+    StopReason,
     ThreadId,
     TokenUsage,
     ToolCallIdentifier,
@@ -59,8 +60,7 @@ RUN_USAGE = TokenUsage(input_tokens=300, output_tokens=1100, cache_read_input_to
 CALL_USAGE = TokenUsage(
     input_tokens=300,
     output_tokens=340,
-    cache_creation_five_minutes_input_tokens=50,
-    cache_creation_one_hour_input_tokens=25,
+    cache_write_input_tokens=75,
     cache_read_input_tokens=900,
 )
 
@@ -71,7 +71,7 @@ FINISHED = "< Finished agent analyst: succeeded | 4 model calls | in 5200 / out 
 GATE = "Gate: REJECTED"
 MODEL_LINE = (
     "Model: claude-opus-5-5 via anthropic | in 1275 (cache read 900, write 75) | out 340 | "
-    "2.31 s | stop tool_use"
+    "2.31 s | stop tool_calls"
 )
 MODEL_FAILED = "Model call failed: claude-opus-5-5 via bedrock (model.rate_limited) after 0.50 s"
 TOOL_ERROR = "Tool error `calculator` (1 ms)"
@@ -108,7 +108,7 @@ GOLDEN_CASES: list[tuple[HarnessEvent, tuple[str, ...]]] = [
     ),
     (
         ModelCallCompleted(
-            ROOT, 0.0, OPUS, "anthropic", CALL_USAGE, 0.0123, 2.314, "tool_use",
+            ROOT, 0.0, OPUS, "anthropic", CALL_USAGE, 0.0123, 2.314, StopReason.TOOL_CALLS,
             "Let me query.", "req_1",
         ),
         ("  Text: Let me query.", f"  {MODEL_LINE}"),

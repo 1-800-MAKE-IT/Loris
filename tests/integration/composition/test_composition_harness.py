@@ -14,7 +14,9 @@ wrong folder fails before the checkpoint file is created.
 
 import json
 import logging
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any, cast
 
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
@@ -26,10 +28,13 @@ from base_harness.config import HarnessDataModel
 from base_harness.errors import ModelBudgetExceededError, ToolNotRegisteredError
 from base_harness.models import ModelSettings
 from base_harness.observability import ObservabilitySettings
-from base_harness.providers import AnthropicProviderSettings
+from base_harness.providers import (
+    AnthropicMessagesProviderSettings,
+    ModelEntry,
+    ProviderSettings,
+)
 from base_harness.runtime import RunBudgetSettings, RunSettings, read_run_context
 from base_harness.testing import (
-    ClaudeSurface,
     FakeClaudeServer,
     ScriptedPolicy,
     emit_output_reply,
@@ -50,10 +55,25 @@ def hello(arguments: NoArguments, configuration: NoConfiguration) -> str:
     return "hello"
 
 
+UNUSED_PROVIDER = AnthropicMessagesProviderSettings(
+    kind="anthropic_messages",
+    name="local",
+    api_key_environment_variable=None,
+    models=(
+        ModelEntry(
+            model_identifier="claude-opus-5-5",
+            wire_name="claude-opus-5-5",
+            reasoning=True,
+            effort_levels=(),
+        ),
+    ),
+)
 HELLO_TOOL = ToolDefinition(ToolName("hello"), "Say hello.", NoArguments, NoConfiguration, hello)
 
 
-async def test_an_opened_harness_runs_an_agent_and_feeds_metrics_and_jsonl(tmp_path: Path) -> None:
+async def test_an_opened_harness_runs_an_agent_and_feeds_metrics_and_jsonl(
+    tmp_path: Path, provider_settings_for: Callable[..., ProviderSettings]
+) -> None:
     event_path = tmp_path / "events.jsonl"
     prompt_directory = tmp_path / "prompts"
     prompt_directory.mkdir()
@@ -77,12 +97,9 @@ async def test_an_opened_harness_runs_an_agent_and_feeds_metrics_and_jsonl(tmp_p
     )
 
     with FakeClaudeServer(ScriptedPolicy([emit_output_reply({"total": 3})])) as server:
-        provider_settings = AnthropicProviderSettings(
-            kind="anthropic", base_url=server.base_url_for(ClaudeSurface.ANTHROPIC)
-        )
         async with open_harness(
             settings,
-            provider_settings,
+            provider_settings_for(server),
             tool_definitions=[HELLO_TOOL],
             provided_tool_configurations={},
             prompt_directories=[prompt_directory],
@@ -97,7 +114,7 @@ async def test_an_opened_harness_runs_an_agent_and_feeds_metrics_and_jsonl(tmp_p
             result = await agent.run("Count the apples.", config)
             checkpointer = harness.checkpointer
             metrics = harness.metrics.finish_run(read_run_context(config).run_identifier)
-            client = harness.agent_dependencies.model_client._provider.messages._client
+            client = cast(Any, harness.agent_dependencies.model_client)._provider._client
 
             with pytest.raises(ModelBudgetExceededError):
                 await agent.run("Count them again.", config)
@@ -133,7 +150,7 @@ async def test_a_wrong_folder_fails_before_the_checkpoint_file_is_created(tmp_pa
     with pytest.raises(FileNotFoundError):
         async with open_harness(
             settings,
-            AnthropicProviderSettings(kind="anthropic"),
+            UNUSED_PROVIDER,
             tool_definitions=(),
             provided_tool_configurations={},
             prompt_directories=(),
@@ -152,7 +169,7 @@ async def test_run_time_values_for_an_unknown_tool_are_refused() -> None:
                 checkpointer=CheckpointerSettings(kind=CheckpointerKind.NONE),
                 run_budget=RunBudgetSettings(),
             ),
-            AnthropicProviderSettings(kind="anthropic"),
+            UNUSED_PROVIDER,
             tool_definitions=(),
             provided_tool_configurations={ToolName("sqlite_qeury"): {}},
             prompt_directories=(),

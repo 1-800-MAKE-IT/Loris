@@ -1,19 +1,18 @@
-"""Unit tests for ``BedrockProvider``: the client class per endpoint, model ids and errors.
+"""Unit tests for ``BedrockProvider``: the client class per endpoint, and errors.
 
 Contract under test (``providers/bedrock_provider.py``, ``providers/bedrock_errors.py``):
 - ``endpoint: mantle`` builds ``AsyncAnthropicBedrockMantle`` and ``endpoint: runtime``
   builds ``AsyncAnthropicBedrock``, each with the settings' region and
   ``aws_profile``, and ``async with`` closes it;
-- ``native_model_identifier``: the override when present, else the prefix plus the id;
-- ``price_table`` holds the settings' ``model_prices``;
-- ``translate_provider_error`` turns the SDK's missing-credentials ``RuntimeError`` and
-  botocore's errors into ``ModelAuthenticationError``, whose details carry the
-  per-endpoint provider name and which never quotes the original text; any other
-  exception gives ``None``.
-The SDK resource's private ``_client`` is the only handle on the built client. No
+- ``translate_bedrock_error`` turns the SDK's missing-credentials ``RuntimeError`` and
+  botocore's errors into ``ModelAuthenticationError``, whose details carry the provider name
+  and which never quotes the original text; any other exception gives ``None``;
+- ``complete`` raises that translation, and lets any other exception through raw.
+The provider's private ``_client`` is the only handle on the built client. No
 request is sent: the safety net's fake AWS credentials are enough to build the client.
 """
 
+from collections.abc import Callable
 from typing import Literal
 
 import pytest
@@ -24,8 +23,13 @@ from botocore.exceptions import (  # type: ignore[import-untyped]  # untyped
 )
 
 from base_harness.errors import ModelAuthenticationError
-from base_harness.providers import BedrockProvider, BedrockProviderSettings, ModelPrice
-from base_harness.types import ModelIdentifier
+from base_harness.providers import (
+    BedrockProvider,
+    BedrockProviderSettings,
+    CompletionRequest,
+    ModelEntry,
+)
+from base_harness.providers.bedrock_errors import translate_bedrock_error
 
 type Endpoint = Literal["mantle", "runtime"]
 
@@ -35,13 +39,11 @@ REGION = "eu-west-2"
 # The exact text of the SDK's RuntimeError (anthropic/lib/aws/_auth.py).
 CLIENT_MISSING_CREDENTIALS_MESSAGE = "Could not resolve AWS credentials from session"
 
-OPUS_PRICE = ModelPrice(
+OPUS = ModelEntry(
     model_identifier="claude-opus-5-5",
-    input_per_million=1.0,
-    output_per_million=2.0,
-    cache_write_five_minutes_per_million=3.0,
-    cache_write_one_hour_per_million=4.0,
-    cache_read_per_million=0.5,
+    wire_name="global.anthropic.claude-opus-5-5",
+    reasoning=True,
+    effort_levels=(),
 )
 
 
@@ -51,11 +53,9 @@ def bedrock_settings(
     return BedrockProviderSettings(
         kind="bedrock",
         aws_region=REGION,
-        model_identifier_prefix="global.anthropic.",
         endpoint=endpoint,
         aws_profile=aws_profile,
-        model_identifier_overrides={"claude-haiku-4-5": "arn:aws:bedrock:profile/haiku"},
-        model_prices=(OPUS_PRICE,),
+        models=(OPUS,),
     )
 
 
@@ -69,23 +69,12 @@ async def test_each_endpoint_builds_its_client_class(
     settings = bedrock_settings(endpoint, aws_profile="fake-profile")
 
     async with BedrockProvider(settings) as provider:
-        client = provider.messages._client
+        client = provider._client
         # Neither client class subclasses the other, so isinstance pins the exact class.
         assert isinstance(client, client_class)
         assert (client.aws_region, client.aws_profile) == (REGION, "fake-profile")
 
     assert client.is_closed()
-
-
-async def test_model_ids_use_the_override_else_the_prefix_and_prices_are_kept() -> None:
-    async with BedrockProvider(bedrock_settings()) as provider:
-        haiku = provider.native_model_identifier(ModelIdentifier("claude-haiku-4-5"))
-        opus = provider.native_model_identifier(ModelIdentifier("claude-opus-5-5"))
-        price = provider.price_table.price_for(ModelIdentifier("claude-opus-5-5"))
-
-    assert haiku == "arn:aws:bedrock:profile/haiku"
-    assert opus == "global.anthropic.claude-opus-5-5"
-    assert price == OPUS_PRICE
 
 
 @pytest.mark.parametrize(
@@ -113,11 +102,10 @@ async def test_model_ids_use_the_override_else_the_prefix_and_prices_are_kept() 
         ),
     ],
 )
-async def test_each_credential_error_translates_without_its_text(
+def test_each_credential_error_translates_without_its_text(
     error: Exception, failure_type: str, expected_text: str
 ) -> None:
-    async with BedrockProvider(bedrock_settings()) as provider:
-        translated = provider.translate_provider_error(error)
+    translated = translate_bedrock_error(error, provider_name="bedrock_mantle")
 
     assert isinstance(translated, ModelAuthenticationError)
     assert dict(translated.details) == {
@@ -129,7 +117,27 @@ async def test_each_credential_error_translates_without_its_text(
     assert "CANARY" not in translated.render()
 
 
-@pytest.mark.parametrize("error", [RuntimeError("A bug."), ValueError("A bug.")])
-async def test_any_other_exception_is_not_translated(error: Exception) -> None:
+@pytest.mark.parametrize(
+    ("error", "raised_type"),
+    [
+        (RuntimeError(CLIENT_MISSING_CREDENTIALS_MESSAGE), ModelAuthenticationError),
+        (RuntimeError("A bug."), RuntimeError),
+        (ValueError("A bug."), ValueError),
+    ],
+)
+async def test_a_call_translates_credential_errors_and_nothing_else(
+    completion_request: Callable[..., CompletionRequest],
+    monkeypatch: pytest.MonkeyPatch,
+    error: Exception,
+    raised_type: type[Exception],
+) -> None:
+    def failing_stream(*_: object, **__: object) -> None:
+        raise error
+
+    monkeypatch.setattr("anthropic.resources.messages.AsyncMessages.stream", failing_stream)
+
     async with BedrockProvider(bedrock_settings()) as provider:
-        assert provider.translate_provider_error(error) is None
+        with pytest.raises(raised_type) as caught:
+            await provider.complete(completion_request())
+
+    assert type(caught.value) is raised_type

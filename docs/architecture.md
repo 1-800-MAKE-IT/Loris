@@ -71,7 +71,7 @@ START → call_model → execute_tools ─┬─ output set ──────�
   - No code mutates a config.
 
 ## 4. Model calls
-`ClaudeModelClient.call` is the single wrapper. It:
+`ModelClient.call` is the single wrapper. It:
 1. reserves the call in the run budget;
 2. emits events;
 3. streams through the provider's SDK client (`messages.stream(...).get_final_message()`);
