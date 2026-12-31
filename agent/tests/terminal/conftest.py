@@ -25,8 +25,10 @@ from base_harness.testing import FakeModelServer, WireSurface
 from loris.application import load_configuration, open_loris
 from loris.conversation import ApprovalMode
 from loris.terminal.interactive_chat import chat_in_terminal
+from loris.terminal.look import UNICODE
 from loris.terminal.screen import Screen
 from loris.terminal.slash_commands import COMMANDS
+from loris.terminal.trace_recorder import TraceRecorder
 from loris.terminal.user_input import UserInput
 from loris.workspace import LocalWorkspace
 
@@ -45,7 +47,7 @@ def chat(tmp_path: Path, project: Path) -> Chat:
     async def run_chat(server: FakeModelServer, typed: str, *, mode: ApprovalMode = "ask") -> str:
         provider_settings, settings = load_configuration("anthropic", None)
         address = server.base_url_for(WireSurface.ANTHROPIC)
-        shown = io.StringIO()
+        shown, recorder = io.StringIO(), TraceRecorder()
 
         with create_pipe_input() as keyboard:
             keyboard.send_text(typed)
@@ -56,10 +58,11 @@ def chat(tmp_path: Path, project: Path) -> Chat:
                 workspace=LocalWorkspace(project, hidden_variables=()),
                 data_folder=tmp_path / "home",
                 skill_folders=[],
+                event_sinks=[recorder],
             ) as harness:
                 await chat_in_terminal(
                     harness,
-                    screen=Screen(Console(file=shown, width=100)),
+                    screen=Screen(Console(file=shown, width=100), recorder, UNICODE),
                     user_input=UserInput(
                         history_file=tmp_path / "home" / "input_history",
                         command_names=list(COMMANDS),

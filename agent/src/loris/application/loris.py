@@ -2,10 +2,12 @@
 
 Contract
 --------
-- ``open_loris(settings, provider_settings, *, workspace, data_folder, skill_folders)``:
+- ``open_loris(settings, provider_settings, *, workspace, data_folder, skill_folders,
+  event_sinks=())``:
   an async context manager that yields a ``Loris``. It loads the prompts and skills,
   opens the provider and the stored chats of ``data_folder``, and builds the agents. Everything is
-  closed at the end. ``skill_folders`` are added to the shipped skills.
+  closed at the end. ``skill_folders`` are added to the shipped skills. ``event_sinks`` get every
+  event of every agent.
 - ``Loris``:
   - ``open_chat(record, *, approval_mode)``: an async context manager that yields a
     ``ChatSession``, locked to this process. ``record`` of ``None`` starts a new chat;
@@ -28,7 +30,7 @@ from typing import Final
 
 from base_harness.errors import ConfigurationError
 from base_harness.models import ModelClient
-from base_harness.observability import EventDispatcher
+from base_harness.observability import EventDispatcher, EventSink
 from base_harness.prompts import PromptLibrary
 from base_harness.prompts.prompt_library import default_prompt_directory
 from base_harness.providers import ProviderSettings, build_model_provider
@@ -52,7 +54,8 @@ from loris.tools import coding_tools
 from loris.workspace import Workspace
 
 _PACKAGE_FOLDER: Final = Path(__file__).parents[1]
-_PREVIEW_CHARACTERS: Final = 400
+# Enough for whole arguments: a trace reads them.
+_PREVIEW_CHARACTERS: Final = 100_000
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,12 +105,13 @@ async def open_loris(
     workspace: Workspace,
     data_folder: Path,
     skill_folders: Sequence[Path],
+    event_sinks: Sequence[EventSink] = (),
 ) -> AsyncIterator[Loris]:
     """Open everything a chat needs, and close it at the end."""
     prompts = PromptLibrary([_PACKAGE_FOLDER / "prompt_templates", default_prompt_directory()])
     skills = _load_skills([_PACKAGE_FOLDER / "skills", *skill_folders])
     web_search_key = _tavily_key() if settings.web_search else None
-    events = EventDispatcher([], max_preview_characters=_PREVIEW_CHARACTERS)
+    events = EventDispatcher(event_sinks, max_preview_characters=_PREVIEW_CHARACTERS)
 
     async with (
         build_model_provider(provider_settings) as provider,

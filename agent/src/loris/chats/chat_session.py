@@ -73,6 +73,7 @@ class ChatSession:
         self.approval_mode = approval_mode
         self._storage = storage
         self._limits = limits
+        self._context_limit = dependencies.compact_at_tokens
         self._graph = build_chat_graph(dependencies, storage.checkpointer)
         self._thread = ChatThread(
             self._graph, record.chat_identifier, new_state=new_chat_state(system_prompt)
@@ -140,10 +141,9 @@ class ChatSession:
         if status.phase is ChatPhase.AWAITING_APPROVAL:
             yield ApprovalNeeded(status.approval_requests)
         else:
-            budget = read_run_context(config).budget
-            yield TurnFinished(
-                budget.estimated_cost, budget.model_call_count, status.context_tokens
-            )
+            spent = read_run_context(config).budget
+            cost, calls = spent.estimated_cost, spent.model_call_count
+            yield TurnFinished(cost, calls, status.context_tokens, self._context_limit)
 
     # ---- Between turns ----
 

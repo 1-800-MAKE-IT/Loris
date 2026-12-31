@@ -20,10 +20,13 @@ This module does NOT draw (``screen.py``), read keys (``user_input.py``) or stor
 
 from collections.abc import AsyncIterator, Sequence
 
+from prompt_toolkit.formatted_text import StyleAndTextTuples
+
 from base_harness.errors import HarnessError
 from loris.application import Loris
 from loris.chats import ApprovalNeeded, ChatPhase, ChatSession, ChatUpdate
 from loris.conversation import ApprovalDecision, ApprovalRequest
+from loris.terminal.context_bar import context_bar
 from loris.terminal.interrupts import Interrupted, run_interruptible
 from loris.terminal.mode_line import mode_line, next_mode
 from loris.terminal.screen import Screen
@@ -46,6 +49,8 @@ class TerminalChat:
         self._screen = screen
         self._user_input = user_input
         self._commands = SlashCommands(session, harness=harness, screen=screen)
+        self._context_tokens = 0
+        self._context_limit = harness.settings.compact_at_tokens
 
     async def run(self, draft: str) -> NextChat:
         """Take messages until the user goes to another chat or leaves."""
@@ -60,7 +65,7 @@ class TerminalChat:
             try:
                 text = await self._user_input.read_message(
                     draft,
-                    status_line=lambda: mode_line(self._session.approval_mode),
+                    status_line=self._status_line,
                     on_shift_tab=self._go_to_next_mode,
                 )
             except EOFError:
@@ -80,29 +85,43 @@ class TerminalChat:
                     if next_chat := await self._commands.run(text):
                         return next_chat
                 elif text:
+                    self._begin_response()
                     await self._work(self._session.send(text))
                 else:
                     await self._go_on()
             except EOFError:
                 return Leave()
             except (Interrupted, KeyboardInterrupt):
-                self._screen.finish_text()
+                self._screen.response.pause("stopped")
             except HarnessError as error:
-                self._screen.finish_text()
+                self._screen.response.pause("stopped")
                 self._screen.show_error(error)
 
     def _go_to_next_mode(self) -> None:
         """Change what needs approval."""
         self._session.approval_mode = next_mode(self._session.approval_mode)
 
+    def _status_line(self) -> StyleAndTextTuples:
+        """Return the line under the prompt."""
+        bar = context_bar(self._context_tokens, self._context_limit, self._screen.look)
+
+        return mode_line(self._session.approval_mode, bar)
+
     # ---- A turn ----
+
+    def _begin_response(self) -> None:
+        """Get the screen ready for a new response."""
+        self._screen.response.begin(
+            context_tokens=self._context_tokens, context_limit=self._context_limit
+        )
 
     async def _show_waiting_note(self) -> None:
         """Say what an empty line would do, when it does anything."""
-        phase = (await self._session.status()).phase
+        status = await self._session.status()
+        self._context_tokens = status.context_tokens
 
-        if phase in _WAITING_NOTES:
-            self._screen.show_note(_WAITING_NOTES[phase])
+        if status.phase in _WAITING_NOTES:
+            self._screen.show_note(_WAITING_NOTES[status.phase])
 
     async def _go_on(self) -> None:
         """Go on with a turn that was stopped, if there is one."""
@@ -111,6 +130,7 @@ class TerminalChat:
         if status.phase is ChatPhase.AWAITING_APPROVAL:
             await self._work(await self._ask(status.approval_requests))
         elif status.phase is ChatPhase.CUT_OFF:
+            self._begin_response()
             await self._work(self._session.continue_turn())
 
     async def _work(self, updates: AsyncIterator[ChatUpdate]) -> None:
@@ -125,14 +145,18 @@ class TerminalChat:
             last: ChatUpdate | None = None
 
             async for last in updates:
-                self._screen.show_update(last)
+                self._screen.response.show_update(last)
 
             return last
 
-        with self._screen.working():
+        with self._screen.response.working():
             last = await run_interruptible(show_all())
 
-        return last if isinstance(last, ApprovalNeeded) else None
+        if not isinstance(last, ApprovalNeeded):
+            return None
+
+        self._screen.response.pause("waiting")
+        return last
 
     async def _ask(self, requests: Sequence[ApprovalRequest]) -> AsyncIterator[ChatUpdate]:
         """Ask about each call, and return the turn that goes on with the answers."""

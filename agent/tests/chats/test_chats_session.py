@@ -67,7 +67,7 @@ async def test_a_chat_goes_on_after_a_restart(open_session: SessionOpener) -> No
             await last(session.send("Bye"))
             turns, status = await session.turns(), await session.status()
 
-    assert finished == TurnFinished(0.002, model_calls=1, context_tokens=1_100)
+    assert finished == TurnFinished(0.002, 1, 1_100, 75_000)
     assert record.title == "Hi there, you"
     second = server.journal.requests[1]
     assert second.system_text == "prompt"

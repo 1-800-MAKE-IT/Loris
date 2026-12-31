@@ -3,9 +3,9 @@
 Contract
 --------
 ``async chat_in_terminal(harness, *, screen, user_input, approval_mode)``: starts a new chat and
-returns when the user leaves. The approval mode stays when they go to another chat. A chat that
-does not open, for example because another terminal has it, is explained, and the user stays where
-they were.
+returns when the user leaves. Every new chat begins with the banner. The approval mode stays when
+they go to another chat. A chat that does not open, for example because another terminal has it, is
+explained, and the user stays where they were.
 
 When the last chat of this folder was cut off, the user is told how to open it.
 
@@ -27,10 +27,6 @@ async def chat_in_terminal(
     harness: Loris, *, screen: Screen, user_input: UserInput, approval_mode: ApprovalMode
 ) -> None:
     """Chat until the user leaves."""
-    screen.show_note(
-        f"{harness.settings.main_model.model_identifier}, approval mode {approval_mode}, "
-        f"{harness.dependencies.workspace.root}\n/help lists the commands."
-    )
     await _point_to_unfinished_chat(harness, screen)
 
     current: ChatRecord | None = None
@@ -40,6 +36,13 @@ async def chat_in_terminal(
     while True:
         try:
             async with harness.open_chat(target, approval_mode=approval_mode) as session:
+                if target is None:
+                    screen.show_banner(
+                        model=harness.settings.main_model.model_identifier,
+                        mode=approval_mode,
+                        folder=harness.dependencies.workspace.root,
+                    )
+
                 terminal_chat = TerminalChat(session, harness, screen, user_input)
                 next_chat = await terminal_chat.run(draft)
                 current, approval_mode = session.record, session.approval_mode

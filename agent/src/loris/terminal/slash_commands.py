@@ -33,6 +33,7 @@ COMMANDS: Final[Mapping[str, str]] = {
     "/chats": "list the chats of this folder; /chats 2 opens the second",
     "/history": "list your messages in this chat; /history 3 shows the third and its reply",
     "/branch": "/branch 3 goes back to your third message, to change it, in a new chat",
+    "/trace": "show every step of the last response again",
     "/compact": "shorten the conversation now",
     "/mode": "/mode plan, ask, edits or auto: what needs approval; Shift+Tab changes it too",
     "/status": "model, context size, cost and approval mode",
@@ -86,6 +87,9 @@ class SlashCommands:
                 return await self._branch(argument)
             case "/history":
                 await self._history(argument)
+            case "/trace":
+                if not self._screen.response.show_trace():
+                    self._screen.show_note("There is no response yet.")
             case "/compact":
                 await self._compact()
             case "/mode":
@@ -145,8 +149,13 @@ class SlashCommands:
 
     async def _compact(self) -> None:
         """Shorten the conversation."""
-        with self._screen.working():
-            self._screen.show_update(await run_interruptible(self._session.compact()))
+        response = self._screen.response
+        status = await self._session.status()
+        limit = self._harness.settings.compact_at_tokens
+        response.begin(context_tokens=status.context_tokens, context_limit=limit)
+
+        with response.working():
+            response.show_update(await run_interruptible(self._session.compact()))
 
     def _mode(self, argument: str) -> None:
         """Change what needs approval."""

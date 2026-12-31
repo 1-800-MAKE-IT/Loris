@@ -62,14 +62,15 @@ async def test_a_turn_is_shown_with_its_approvals(chat: Chat, project: Path) -> 
     server.journal.assert_no_failures()
     assert "line one\\nline two" in str(server.journal.requests[0].messages[-1])
     assert "bash runs a command (1 of 2)\n  command: echo one > a.txt" in shown
-    assert "● bash  echo bad >&2; false  ✗" in shown
+    assert "$ bash  echo bad >&2; false  ✗" in shown
     assert "  bad\n  [exit code 1]" in shown
     assert shown.count("runs a command") == 2  # The third call was allowed by the first answer.
     assert "edit_file changes a file\n  path: a.txt\n  -one\n  +two" in shown
     assert "not now" in str(server.journal.requests[3].messages[-1])
     assert (project / "a.txt").read_text(encoding="utf-8") == "one\n"
     assert "\nDone. \\x1b[2J <your-token>\n\n<b>All</b> of it." in shown
-    assert "4 model calls" in shown
+    assert re.search(r"s · 4 agent turns · 4 tool calls · \$[\d.]+ · context \S+ \d+%", shown)
+    assert "\n0.0s ·" not in shown
 
 
 async def test_a_question_left_open_is_asked_again(chat: Chat, project: Path) -> None:

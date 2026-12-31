@@ -33,6 +33,7 @@ import click
 from rich.console import Console
 
 from base_harness.errors import HarnessError
+from base_harness.observability import EventSink
 from loris.application import (
     Loris,
     load_configuration,
@@ -42,12 +43,14 @@ from loris.application import (
 )
 from loris.conversation import APPROVAL_MODES, ApprovalMode
 from loris.terminal.interactive_chat import chat_in_terminal
+from loris.terminal.look import look_for
 from loris.terminal.mode_line import MODE_MEANINGS
 from loris.terminal.one_shot import run_once
 from loris.terminal.provider_choice import choose_provider
 from loris.terminal.screen import Screen
 from loris.terminal.slash_commands import COMMANDS
 from loris.terminal.tool_text import printable
+from loris.terminal.trace_recorder import TraceRecorder
 from loris.terminal.user_input import UserInput
 from loris.workspace import LocalWorkspace
 
@@ -113,10 +116,12 @@ def chat(provider: str | None, settings_path: Path | None, mode: ApprovalMode | 
         raise click.UsageError("--settings names the models of one provider; add --provider.")
 
     async def do_chat(chosen_provider: str) -> None:
-        async with _opened_harness(chosen_provider, settings_path) as harness:
+        console, recorder = Console(), TraceRecorder()
+
+        async with _opened_harness(chosen_provider, settings_path, recorder) as harness:
             await chat_in_terminal(
                 harness,
-                screen=Screen(Console()),
+                screen=Screen(console, recorder, look_for(console.encoding)),
                 user_input=UserInput(
                     history_file=_data_folder() / "input_history", command_names=list(COMMANDS)
                 ),
@@ -138,7 +143,9 @@ def _data_folder() -> Path:
 
 
 @asynccontextmanager
-async def _opened_harness(provider: str, settings_path: Path | None) -> AsyncIterator[Loris]:
+async def _opened_harness(
+    provider: str, settings_path: Path | None, *event_sinks: EventSink
+) -> AsyncIterator[Loris]:
     """Open the harness for the current folder."""
     provider_settings, settings = load_configuration(provider, settings_path)
     folder = Path.cwd()
@@ -150,6 +157,7 @@ async def _opened_harness(provider: str, settings_path: Path | None) -> AsyncIte
         workspace=LocalWorkspace(folder, hidden_variables=secret_variables(provider_settings)),
         data_folder=_data_folder(),
         skill_folders=[project_skills] if project_skills.is_dir() else [],
+        event_sinks=event_sinks,
     ) as harness:
         yield harness
 
