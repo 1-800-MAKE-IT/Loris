@@ -389,14 +389,14 @@ harness-evals report   --label NAME [--against NAME]                      # comp
 3. Save the patch: the difference between a snapshot of all files taken at the start and one taken now, each made with
    an index of its own. So new files and the agent's own commits count, and files the image already had do not.
    Write `attempt.json`. The paid part ends here.
-4. Grade in a **fresh** container, with network: apply the patch and run the task's own script, unchanged. The tests run
-   even if the patch applied only partly, as in the official protocol. The official `swebench` package then reads what
+4. Grade in a **fresh** container, with network: apply the patch and run the task's own script. The official `swebench` package then reads what
    they printed. It needs Linux and many packages, so it has a small image of its own (`judge/`).
 5. Write `result.json`. Remove the image. The conversation, the patch and all output are kept.
 
 It stops before a task that could pass the $5 suite cap, counting every attempt. A stopped run continues where it left
 off: a solved task is only graded, which is free, and a stopped attempt is kept aside and made again. A fault that is not
-the harness's (no connection, no credit, no Docker, no score) stops the suite and never becomes a score.
+the harness's (no connection, no credit, no Docker, no score) never becomes a score: the task has no result, the suite goes on, and
+the same command tries that task again.
 
 **`diagnose`** gives each failed run its own `ReactAgent` with `read_file` and `search_files` over that
 run's folder. It stops at $0.10 a failure, and refuses a scored run until the harness is frozen. It returns:
@@ -489,7 +489,5 @@ One commit or more per row, each green and pushed. An adversarial reviewer check
 
 ## 14. Needed from the user
 
-- Docker Desktop and WSL, before row 12's practice task.
+- Docker Desktop, open while the benchmark runs.
 - An OK for each paid step.
-
-A clean clone of the benchmark is ready beside this repository, in `swe-bench-pro`; the 17 chosen tasks match their checksums.

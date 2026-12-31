@@ -5,6 +5,7 @@ Contract
 - ``Docker(program=("docker",))``: ``program`` is the command; tests give a fake one.
   - ``async run(arguments, *, stdin=b"", timeout_seconds) -> CommandResult``;
   - ``async require_running()``: ``ConfigurationError`` when Docker is missing or not started;
+  - ``async has_image(image) -> bool``: whether it is on this machine;
   - ``async pull(image)`` and ``async remove_image(image)``. Cleaning up is an attempt only: a
     failure costs disk space, and must never cost a result;
   - ``async build(folder, image)``: makes ``image`` from the folder's ``Dockerfile``;
@@ -12,7 +13,8 @@ Contract
     one processor and 4 GB of memory. It is always removed; should even this program be killed,
     the container ends by itself after some days.
 - ``Container``: ``async run(arguments, *, stdin=b"", timeout_seconds) -> CommandResult`` runs a
-  program inside.
+  program inside; ``async require_running()``: ``DockerError`` when the container is gone, which
+  the exit code of ``run`` does not tell from a program that failed.
 - ``CommandResult``: ``{exit_code, output, errors}``, the last two as bytes.
 - ``DockerError``: Docker itself failed, a command took too long, or a container did not start.
 
@@ -114,8 +116,17 @@ class Docker:
 
     # ---- Images ----
 
+    async def has_image(self, image: str) -> bool:
+        """Return whether ``image`` is on this machine; no network is needed."""
+        found = await self.run(["image", "inspect", image], timeout_seconds=_QUICK_SECONDS)
+
+        return found.exit_code == 0
+
     async def pull(self, image: str) -> None:
         """Fetch ``image``, unless it is already here."""
+        if await self.has_image(image):
+            return
+
         await self._run_checked(["pull", "--quiet", image], timeout_seconds=_PULL_SECONDS)
 
     async def build(self, folder: Path, image: str) -> None:
@@ -174,3 +185,8 @@ class Container:
             stdin=stdin,
             timeout_seconds=timeout_seconds,
         )
+
+    async def require_running(self) -> None:
+        """Refuse to go on when the container ended, for example because Docker was restarted."""
+        if (await self.run(["true"], timeout_seconds=_QUICK_SECONDS)).exit_code != 0:
+            raise DockerError("The container ended before the work in it did.")

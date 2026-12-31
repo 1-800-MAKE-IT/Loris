@@ -12,6 +12,8 @@ provider:
   base_url: http://127.0.0.1:8080
   api_key_environment_variable: null
   cache_lifetime: null
+  timeouts:
+    request_timeout_seconds: 7200.0  # It sends nothing while it reads a long prompt.
   models:
     - model_identifier: qwen4-35b
       wire_name: qwen4

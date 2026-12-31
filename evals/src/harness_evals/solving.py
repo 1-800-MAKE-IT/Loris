@@ -69,6 +69,7 @@ async def solve(
                 patch = await patch_between(container, workspace.root, start)
 
                 if patch is None:
+                    await container.require_running()
                     error = "The agent left a repository that git cannot read."
 
                 (folder / "model.patch").write_bytes(patch or b"")

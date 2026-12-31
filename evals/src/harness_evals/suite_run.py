@@ -12,7 +12,8 @@ Contract
 
 Errors: ``ConfigurationError`` when the folder holds a run of another version, or the settings
 have no cost cap for a task. An error that says nothing about the harness, such as no connection
-or no score, propagates; the task then has no result.
+or no score, is reported and leaves its task without a result; the others still run, and a
+``ConfigurationError`` at the end says how many are missing.
 
 This module does NOT decide how a task is solved or graded.
 """
@@ -22,7 +23,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from base_harness.errors import ConfigurationError
+from base_harness.errors import ConfigurationError, HarnessError
 from base_harness.providers import ProviderSettings
 from harness_evals.benchmark_tasks import BenchmarkTask, load_tasks, short_name
 from harness_evals.docker import Docker
@@ -75,38 +76,56 @@ async def run_suite(run: SuiteRun) -> tuple[TaskResult, ...]:
     await run.docker.require_running()
     await prepare_judge(run.docker)
 
+    missing = 0
+
     for task in tasks:
         folder = run.folder / short_name(task.identifier)
 
         if (folder / RESULT_FILE).is_file():
             continue
 
-        # ---- 1. The paid part, unless it is done ----
-        attempt = _finished_attempt(folder)
+        spent = money_spent(run.folder)
 
-        if attempt is None:
-            spent = money_spent(run.folder)
+        if _finished_attempt(folder) is None and (
+            spent + task_limit > run.evaluation.suite_cost_limit
+        ):
+            run.report(f"Stopped: ${spent:.2f} spent, and one more task could pass the limit.")
+            break
 
-            if spent + task_limit > run.evaluation.suite_cost_limit:
-                run.report(f"Stopped: ${spent:.2f} spent, and one more task could pass the limit.")
-                break
+        try:
+            await _run_task(run, task, folder)
+        except HarnessError as error:
+            missing += 1
+            run.report(f"{folder.name}: no result: {error.message}")
 
-            run.report(f"{folder.name}: working")
-            await run.docker.pull(task.image)
-            attempt = await solve(
-                task,
-                docker=run.docker,
-                provider_settings=run.provider_settings,
-                settings=run.record.settings,
-                folder=_emptied(folder),
-            )
-
-        # ---- 2. The free part ----
-        result = await _grade_attempt(run, task, attempt, folder)
-        outcome = "passed" if result.passed else "failed"
-        run.report(f"{folder.name}: {outcome}, {attempt.ending}, ${attempt.estimated_cost:.3f}")
+    if missing:
+        raise ConfigurationError(
+            f"{missing} tasks have no result.", hint="The same command tries them again."
+        )
 
     return results_of(run.folder)
+
+
+async def _run_task(run: SuiteRun, task: BenchmarkTask, folder: Path) -> None:
+    """Solve a task, unless that is done, and grade it."""
+    run.report(f"{folder.name}: working")
+    await run.docker.pull(task.image)
+    attempt = _finished_attempt(folder)
+
+    # ---- 1. The paid part ----
+    if attempt is None:
+        attempt = await solve(
+            task,
+            docker=run.docker,
+            provider_settings=run.provider_settings,
+            settings=run.record.settings,
+            folder=_emptied(folder),
+        )
+
+    # ---- 2. The free part ----
+    result = await _grade_attempt(run, task, attempt, folder)
+    outcome = "passed" if result.passed else "failed"
+    run.report(f"{folder.name}: {outcome}, {attempt.ending}, ${attempt.estimated_cost:.3f}")
 
 
 def _finished_attempt(folder: Path) -> Attempt | None:
@@ -136,7 +155,6 @@ async def _grade_attempt(
     run: SuiteRun, task: BenchmarkTask, attempt: Attempt, folder: Path
 ) -> TaskResult:
     """Grade an attempt and write its result."""
-    await run.docker.pull(task.image)
     started_at = time.monotonic()
     passed = await grade(
         task,

@@ -3,6 +3,7 @@
 Contract under test (``suite_run.py``, ``run_records.py``, ``docker.py``):
 - an attempt that was stopped keeps its conversation, counts towards the cost limit of the suite,
   and is made again;
+- a container that vanishes while the agent works stops the attempt, and is no result;
 - a fault of Docker while grading leaves the task ungraded; the next run only grades it, without
   a model;
 - a container or image that cannot be removed changes nothing.
@@ -13,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from base_harness.errors import ModelAuthenticationError
+from base_harness.errors import ConfigurationError
 from base_harness.testing import (
     FakeModelServer,
     ScriptedPolicy,
@@ -23,7 +24,6 @@ from base_harness.testing import (
     text_reply,
     tool_use_reply,
 )
-from harness_evals.docker import DockerError
 from harness_evals.run_records import money_spent, results_of
 from harness_evals.suite_run import SuiteRun, run_suite
 
@@ -41,10 +41,10 @@ async def test_a_stopped_attempt_is_kept_counted_and_made_again(make_run: RunMak
 
     with FakeModelServer(ScriptedPolicy(replies)) as server:
         run = make_run(server)
-        with pytest.raises(ModelAuthenticationError):
+        with pytest.raises(ConfigurationError, match="1 tasks have no result"):
             await run_suite(run)
-        stopped_cost = money_spent(run.folder)
-        assert results_of(run.folder) == ()
+        [second] = results_of(run.folder)  # The other task was still done.
+        stopped_cost = money_spent(run.folder) - second.attempt.estimated_cost
         results = await run_suite(run)
 
     kept = run.folder / "one-stopped-1"
@@ -64,7 +64,7 @@ async def test_a_fault_while_grading_is_not_a_failure_and_costs_nothing(
     with FakeModelServer(ScriptedPolicy(replies)) as server:
         run = make_run(server)
         (docker_home / "broken.txt").write_text(broken, encoding="utf-8")
-        with pytest.raises(DockerError):
+        with pytest.raises(ConfigurationError):
             await run_suite(run)
         assert results_of(run.folder) == ()
 
@@ -74,3 +74,18 @@ async def test_a_fault_while_grading_is_not_a_failure_and_costs_nothing(
 
     assert (first.passed, second.passed) == (True, False)
     assert len(server.journal.requests) == 3
+
+
+async def test_a_container_that_vanished_is_not_a_failed_task(
+    make_run: RunMaker, docker_home: Path
+) -> None:
+    vanish = f"touch '{(docker_home / 'vanish.txt').as_posix()}'"
+    replies = [tool_use_reply("bash", {"command": vanish}), text_reply("Nothing works.")]
+
+    with FakeModelServer(ScriptedPolicy(replies)) as server:
+        run = make_run(server)
+        with pytest.raises(ConfigurationError, match="2 tasks have no result"):
+            await run_suite(run)
+
+    assert results_of(run.folder) == ()
+    assert '"stopped"' in (run.folder / "one" / "attempt.json").read_text(encoding="utf-8")

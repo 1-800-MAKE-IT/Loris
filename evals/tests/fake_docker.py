@@ -12,7 +12,8 @@ It knows ``info``, ``pull``, ``build``, ``image rm``, ``run``, ``exec`` and ``rm
 that ends the tests, become folders of the container, so the real shell code of the package runs,
 in the machine's own bash. The judge is a stand-in: "all passed" in the log is a pass.
 
-A command whose JSON matches the regular expression in ``<home>/broken.txt`` fails instead.
+When ``<home>/vanish.txt`` exists, no program runs in any container. A command whose JSON matches
+the regular expression in ``<home>/broken.txt`` fails instead.
 
 It does NOT isolate anything.
 """
@@ -47,6 +48,10 @@ def start(arguments: list[str]) -> None:
 def execute(name: str, arguments: list[str]) -> int:
     """Run a program in a container."""
     container = HOME / "containers" / name
+
+    if (HOME / "vanish.txt").is_file():
+        return 1
+
     arguments = [on_this_machine(argument, container) for argument in arguments]
 
     if arguments[:2] == ["bash", "-c"]:
@@ -68,7 +73,8 @@ def execute(name: str, arguments: list[str]) -> int:
 def judge() -> None:
     """Print a report for the log on the standard input, as the official code does."""
     log = json.load(sys.stdin)["log"]
-    print(json.dumps({"resolved": "all passed" in log}))
+    is_passed = "all passed" in log and ">>>>> Test Exit Code: 0" in log
+    print(json.dumps({"resolved": is_passed, "infra_failure": "no space left" in log}))
 
 
 def main() -> int:
@@ -83,6 +89,9 @@ def main() -> int:
     if broken.is_file() and re.search(broken.read_text(), json.dumps([command, *arguments])):
         print("the daemon does not answer", file=sys.stderr)
         return 1
+
+    if [command, *arguments][:2] == ["image", "inspect"]:
+        return 1  # Nothing is here before it is pulled or built.
 
     if command == "run" and "--detach" in arguments:
         start(arguments)
