@@ -2,7 +2,7 @@
 
 Contract
 --------
-``async solve(task, *, docker, provider_settings, settings, minutes, folder) -> Attempt``. A new
+``async solve(task, *, docker, provider_settings, settings, folder) -> Attempt``. A new
 chat gets the task's text, in mode ``auto``. The agent sees only the container: not the tests, not
 the reference solution, not the internet.
 
@@ -10,14 +10,13 @@ It writes to ``folder``: the instruction, the stored chat, the conversation, ``m
 all that was changed, and last ``attempt.json``. Whatever stops the work, the conversation and
 ``attempt.json`` are written, because they were paid for.
 
-A time limit, a cap of the budget, or a reply that no program can use ends the work, and what was
+A cap of the budget, or a reply that no program can use ends the work, and what was
 changed until then counts, as in the benchmark's own rules. Every other error, and Ctrl+C, says
 nothing about the harness: the attempt is recorded as ``stopped``, and the error propagates.
 
 This module does NOT grade (``grading.py`` does, in another container).
 """
 
-import asyncio
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -48,7 +47,6 @@ async def solve(
     docker: Docker,
     provider_settings: ProviderSettings,
     settings: LorisSettings,
-    minutes: float,
     folder: Path,
 ) -> Attempt:
     """Let the harness work on ``task``."""
@@ -67,7 +65,7 @@ async def solve(
             error: str | None = None
 
             try:
-                ending, error = await _work(session, task.instruction, minutes)
+                ending, error = await _work(session, task.instruction)
                 patch = await patch_between(container, workspace.root, start)
 
                 if patch is None:
@@ -106,15 +104,10 @@ async def _opened_chat(
         yield session
 
 
-async def _work(
-    session: ChatSession, instruction: str, minutes: float
-) -> tuple[Ending, str | None]:
+async def _work(session: ChatSession, instruction: str) -> tuple[Ending, str | None]:
     """Give the agent the task, and return how it ended."""
     try:
-        async with asyncio.timeout(minutes * 60):
-            await run_once(session, instruction, report=lambda _: None)
-    except TimeoutError:
-        return "time_limit", None
+        await run_once(session, instruction, report=lambda _: None)
     except ModelBudgetExceededError as error:
         return "budget", error.message
     except (

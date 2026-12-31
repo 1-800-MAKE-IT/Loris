@@ -23,7 +23,6 @@ suites:
     - instance_internetarchive__openlibrary-b67138b316b1e9c11df8a4a8391fe5cc8e75ff9f-ve8c8d62a2b60610a3c4631f5f23ed866bada9818
     - instance_qutebrowser__qutebrowser-c09e1439f145c66ee3af574386e277dd2388d094-v2ef375ac784985212b1805e1d0431dc8f1b3c171
 scored_suites: [scored]
-solve_minutes: 50
 grade_minutes: 50
 suite_cost_limit: 5.0
 diagnosis_model:

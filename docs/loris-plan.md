@@ -379,7 +379,8 @@ harness-evals report   --label NAME [--against NAME]                      # comp
 
 **`run`**, for each task, one at a time:
 1. Pull the image and start a container with **no network**. The harness and the key stay outside.
-2. Give a new chat the task text, in mode `auto`, web search off, 50 minutes and $0.25 at most.
+2. Give a new chat the task text, in mode `auto`, web search off, 200 model calls and $0.25 at most. There is no time limit:
+   a local model is slow, and its speed is not what is measured.
 3. Save the patch: the difference between a snapshot of all files taken at the start and one taken now, each made with
    an index of its own. So new files and the agent's own commits count, and files the image already had do not.
    Write `attempt.json`. The paid part ends here. The repository is at `/app` or `/testbed`.

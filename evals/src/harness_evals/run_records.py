@@ -39,7 +39,7 @@ ATTEMPT_FILE = "attempt.json"
 RESULT_FILE = "result.json"
 RUN_FILE = "run.json"
 
-type Ending = Literal["finished", "time_limit", "budget", "model_error", "stopped"]
+type Ending = Literal["finished", "budget", "model_error", "stopped"]
 
 
 class RunRecord(HarnessDataModel):

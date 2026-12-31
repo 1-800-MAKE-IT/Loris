@@ -31,8 +31,10 @@ uv run --env-file .env python -m harness_evals diagnose --label round-1 --benchm
 uv run python -m harness_evals report --label round-2 --against round-1        # free
 ```
 
+- With a local model `run` is free. Add `--provider local --settings evals/src/harness_evals/configs/coding_qwen.yaml`,
+  start its server first, and close other programs: the model and Docker need nearly all of 32 GB.
 - Each task is solved in a container without a network, then graded in a new one by the benchmark's own script.
-- Limits: 50 minutes and $0.25 a task, $5 a suite, $0.10 a diagnosis (`configs/evaluation.yaml`, `configs/coding_haiku.yaml`).
+- Limits: 200 model calls and $0.25 a task, $5 a suite, $0.10 a diagnosis (`configs/evaluation.yaml`, `configs/coding_haiku.yaml`).
 - The same command goes on with a run that was stopped. A task that was solved but not graded is only graded, which is
   free; an attempt that was stopped is kept as `<task>-stopped-1`, counts towards the limit and is made again. Commit the harness first: a run belongs to one commit.
 - Everything is kept in `evals/runs/<label>/<task>/`, which git ignores: `attempt.json`, `result.json`,

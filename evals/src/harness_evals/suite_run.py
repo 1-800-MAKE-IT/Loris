@@ -97,7 +97,6 @@ async def run_suite(run: SuiteRun) -> tuple[TaskResult, ...]:
                 docker=run.docker,
                 provider_settings=run.provider_settings,
                 settings=run.record.settings,
-                minutes=run.evaluation.solve_minutes,
                 folder=_emptied(folder),
             )
 
