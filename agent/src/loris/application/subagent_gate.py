@@ -7,8 +7,8 @@ Contract
   same gate for a subagent that runs as a chat graph (``conversation/review_node.py``).
 
 Both use the prompts ``subagent_gate_system`` and ``gate_review``. The rule is in the first: reject
-only what is clearly unfinished, against the task, or claimed without support. A pedantic gate
-would cost more work than it saves.
+only what is clearly unfinished, against the task, or claimed without support, and never ask for
+more than the task did. A pedantic gate would cost more work than it saves.
 
 The reviewer sees the last ``_TRANSCRIPT_CHARACTERS`` of the work. That is about 15,000 tokens, so
 it fits beside a reply in the 65,536 tokens of the local server.

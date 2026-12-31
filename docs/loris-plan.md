@@ -273,7 +273,7 @@ same rules as the main agent, and really stops until the user answers. The modes
 computer are refused in every mode. Design, tested facts and tests:
 [worker-permissions-display-plan.md](worker-permissions-display-plan.md), parts A and B.
 
-**Every subagent is gated.** One model call (`gate_model`) reads the brief, the work and the report, and judges only if the
+**Every subagent is gated, always; no setting turns it off.** One model call (`gate_model`) reads the brief, the work and the report, and judges only if the
 work is *sufficient*. It rejects what clearly was not done, broke a limit of the brief, or is claimed without support
 from the tool results. It must not be pedantic: in doubt it approves. A rejection goes back to the subagent once, and
 what comes next is final. The rule is in `subagent_gate_system.md.j2`, the code in `application/subagent_gate.py`.

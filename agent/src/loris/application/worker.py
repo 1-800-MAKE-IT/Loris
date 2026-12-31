@@ -3,9 +3,10 @@
 Contract
 --------
 - ``WORKER_NAME`` and ``WORKER_DESCRIPTION``: what the main agent and the gate are told it is.
-- ``WorkerTool(dependencies, *, system_prompt)``: the ``delegate_to_worker`` tool, an
-  ``AgentTool``. ``dependencies`` are the worker's own: its tools, its reviewer and its
-  ``maximum_replies``. ``system_prompt`` is an async function without arguments.
+- ``WorkerTool(dependencies, *, reviewer, maximum_replies, system_prompt)``: the
+  ``delegate_to_worker`` tool, an ``AgentTool``. ``dependencies`` are what the worker works with.
+  There is no worker without a ``reviewer``. ``system_prompt`` is an async function without
+  arguments.
 - ``invoke(arguments, config)``:
   1. arguments that are no ``SubagentBrief`` go back as feedback, without a model call;
   2. the brief starts the same graph that runs a chat, inside the step of the call. So approvals,
@@ -25,6 +26,7 @@ its work is judged (``subagent_gate.py``).
 """
 
 from collections.abc import Awaitable, Callable, Mapping, Sequence
+from dataclasses import replace
 from typing import Final
 
 from langchain_core.runnables import RunnableConfig
@@ -43,6 +45,7 @@ from loris.conversation import (
     ChatDependencies,
     ChatEntry,
     Review,
+    Reviewer,
     build_chat_graph,
     is_turn_over,
     new_chat_state,
@@ -67,10 +70,16 @@ class WorkerTool:
     """The tool that hands a piece of work to a worker."""
 
     def __init__(
-        self, dependencies: ChatDependencies, *, system_prompt: Callable[[], Awaitable[str]]
+        self,
+        dependencies: ChatDependencies,
+        *,
+        reviewer: Reviewer,
+        maximum_replies: int,
+        system_prompt: Callable[[], Awaitable[str]],
     ) -> None:
-        self._maximum_replies = dependencies.maximum_replies
-        self._graph = build_chat_graph(dependencies, None)
+        own = replace(dependencies, reviewer=reviewer, maximum_replies=maximum_replies)
+        self._maximum_replies = maximum_replies
+        self._graph = build_chat_graph(own, None)
         self._system_prompt = system_prompt
 
     @property

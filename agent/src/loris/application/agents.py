@@ -11,7 +11,8 @@ Contract
 Who has what:
 - the main agent and the worker run the same graph, with the same model and ``own_tools``;
 - the worker has no subagents, so work is handed over once and never further;
-- every subagent has the gate of ``subagent_gate.py``. The main agent has none.
+- every subagent has the gate of ``subagent_gate.py``, and no setting turns it off. The main agent
+  has none.
 
 This module does NOT open a provider, a chat or a file (``loris.py`` does).
 """
@@ -65,7 +66,9 @@ def main_dependencies(
         events=events,
     )
     worker = WorkerTool(
-        replace(alone, reviewer=reviewer, maximum_replies=settings.worker_max_replies),
+        alone,
+        reviewer=reviewer,
+        maximum_replies=settings.worker_max_replies,
         system_prompt=partial(system_prompt, "worker_system", prompts, workspace, skills),
     )
 
