@@ -28,6 +28,7 @@ from typing import Final
 
 from prompt_toolkit import PromptSession
 from prompt_toolkit.completion import WordCompleter
+from prompt_toolkit.filters import has_completions
 from prompt_toolkit.formatted_text import StyleAndTextTuples
 from prompt_toolkit.history import FileHistory
 from prompt_toolkit.input import Input
@@ -110,7 +111,8 @@ def _message_keys(on_shift_tab: Callable[[], None]) -> KeyBindings:
     def add_line(event: KeyPressEvent) -> None:
         event.current_buffer.insert_text("\n")
 
-    @bindings.add("s-tab")
+    # While completions are shown, the key goes back through them.
+    @bindings.add("s-tab", filter=~has_completions)
     def change_mode(event: KeyPressEvent) -> None:
         on_shift_tab()
         event.app.invalidate()

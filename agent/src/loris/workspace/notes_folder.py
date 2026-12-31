@@ -4,9 +4,9 @@ Contract
 --------
 - ``NOTES_FOLDER``: ``.loris/notes``, in the workspace root.
 - ``is_note(file, workspace) -> bool``: whether the resolved ``file`` is in that folder. Links are
-  followed by then, so a link in the folder does not make another file a note.
+  followed by then, so neither a link in the folder nor one in its place makes another file a note.
 - ``async keep_notes_out_of_git(workspace)``: puts a ``.gitignore`` in the folder that ignores all
-  of it, itself included. It does nothing when there is one.
+  of it, itself included. It does nothing when there is one. ``search_files`` finds notes anyway.
 
 Why a place of its own: the context of a model is short, so the agent must be able to write down
 its state at any moment. Notes need no approval in any mode (``conversation/permissions.py``), and
@@ -27,9 +27,7 @@ _IGNORE_FILE: Final = f"{NOTES_FOLDER}/.gitignore"
 
 def is_note(file: ResolvedPath, workspace: Workspace) -> bool:
     """Return whether ``file`` is one of the agent's notes."""
-    folder = workspace.resolve(NOTES_FOLDER)
-
-    return folder.is_inside and _plain(file.path).startswith(f"{_plain(folder.path)}/")
+    return _plain(file.path).startswith(f"{_plain(workspace.root)}/{NOTES_FOLDER}/")
 
 
 async def keep_notes_out_of_git(workspace: Workspace) -> None:
