@@ -14,11 +14,26 @@ This module does NOT know which places are protected (``protected_places.py`` do
 """
 
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from itertools import pairwise
 from typing import Final
 
+from loris.conversation.known_programs import (
+    CHANGERS,
+    COPIERS,
+    DESTINATION,
+    INTERPRETERS,
+    MIRRORS,
+    MOVERS,
+    OPTIONS_WITH_VALUE,
+    REMOVERS,
+    RIGHTS,
+    SLASH_OPTION,
+    SLASH_OPTIONS,
+    WHOLE_FOLDER,
+    WRITERS,
+)
 from loris.conversation.shell_commands import ShellCommand
 from loris.conversation.shell_words import names
 
@@ -30,36 +45,6 @@ class Targets:
     changed: tuple[str, ...] = ()
     written_into: tuple[str, ...] = ()
 
-
-# ---- Programs ----
-
-_REMOVERS: Final = names("rm rmdir rd del erase unlink shred rimraf remove-item ri clear-content")
-_CHANGERS: Final = names(
-    "ren rename rename-item rni chmod chown chgrp icacls takeown attrib truncate"
-)
-_MOVERS: Final = names("mv move move-item mi")
-_WRITERS: Final = names("set-content add-content out-file new-item")
-_COPIERS: Final = names("cp copy copy-item xcopy rsync install ln")
-_INTERPRETERS: Final = names("python python3 py node")
-
-# Their options begin with `/`, so such a word is not a path.
-_SLASH_OPTION: Final = re.compile(r"/{1,2}[a-z?]+(?::.*)?", re.I)
-_SLASH_OPTIONS: Final = names(
-    "rmdir rd del erase move ren icacls takeown attrib copy xcopy robocopy"
-)
-_FILE_OPTION: Final = re.compile(r"-(?:file|literal)?path", re.I)
-_MIRRORS: Final = re.compile(r"/mir|/purge|--delete(?:-\w+)?", re.I)
-
-# The options that say where the result goes.
-_DESTINATION: Final[Mapping[str, re.Pattern[str]]] = {
-    "cp": re.compile(r"-t|--target-directory"),
-    "tar": re.compile(r"-\w*C|--directory"),
-    "curl": re.compile(r"-\w*o|--output"),
-    "wget": re.compile(r"-\w*[OP]"),
-    "unzip": re.compile(r"-d"),
-    "copy-item": re.compile(r"-destination", re.I),
-    "expand-archive": re.compile(r"-destinationpath", re.I),
-}
 
 _REMOVED_IN_CODE: Final = re.compile(
     r"(?:rmtree|os\.remove|unlink|rmdir)\(\s*r?['\"]([^'\"]+)['\"]"
@@ -82,13 +67,22 @@ def targets_of(command: ShellCommand) -> Targets:
 
 def _removed(command: ShellCommand) -> Targets:
     # `xargs -I {}` puts each listed file in the place of the braces.
-    own = tuple(path for path in _paths(command) if path != "{}")
+    if own := tuple(path for path in _paths(command) if path != "{}"):
+        return Targets(changed=own)
 
-    return Targets(changed=own or _without_options(command.listed))
+    return _picked_in(_without_options(command.listed), command.listed)
 
 
 def _changed(command: ShellCommand) -> Targets:
     return Targets(changed=_paths(command))
+
+
+def _given_rights(command: ShellCommand) -> Targets:
+    """A folder alone, or all that is in it."""
+    paths = _paths(command)
+    is_whole = any(WHOLE_FOLDER.fullmatch(word) for word in command.words)
+
+    return Targets(changed=paths) if is_whole else Targets(written_into=paths)
 
 
 def _moved(command: ShellCommand) -> Targets:
@@ -98,53 +92,59 @@ def _moved(command: ShellCommand) -> Targets:
 
 
 def _written(command: ShellCommand) -> Targets:
-    """The file, and not the text for it."""
-    named = [value for name, value in pairwise(command.words) if _FILE_OPTION.fullmatch(name)]
-
-    return Targets(written_into=tuple(named) or _paths(command)[:1])
+    """The first word is the file, and a second one the text for it."""
+    return Targets(written_into=_paths(command)[:1])
 
 
-def _copied_through(command: ShellCommand) -> Targets:
+def _made(command: ShellCommand) -> Targets:
     return Targets(written_into=_paths(command))
 
 
 def _copied(command: ShellCommand) -> Targets:
-    option = _DESTINATION.get(command.program)
-    named = [value for name, value in pairwise(command.words) if option and option.fullmatch(name)]
     paths = _paths(command)
+    named = _values_of(DESTINATION.get(command.program), command.words)
     last = paths[1:2] if command.program == "robocopy" else paths[1:][-1:]
-    destination = tuple(named) or (last if command.program in _COPIERS | {"robocopy"} else ())
+    destination = named or (last if command.program in COPIERS else ())
 
-    if any(_MIRRORS.fullmatch(word) for word in command.words):
+    if any(MIRRORS.fullmatch(word) for word in command.words):
         return Targets(changed=destination)
 
     return Targets(written_into=destination)
 
 
 def _edited(command: ShellCommand) -> Targets:
-    in_place = any(word.startswith("-i") for word in command.words)
+    if not any(word.startswith(("-i", "--in-place")) for word in command.words):
+        return Targets()
 
-    return Targets(written_into=_paths(command)[1:] if in_place else ())
+    has_named_script = _values_of(OPTIONS_WITH_VALUE["sed"], command.words)
+    paths = _paths(command)
+
+    return Targets(written_into=paths if has_named_script else paths[1:])
 
 
 def _found(command: ShellCommand) -> Targets:
     words = command.words
     first_option = next((i for i, word in enumerate(words) if word[0:1] in "-("), len(words))
-    folders = words[:first_option] or (".",)
     executed = [program for option, program in pairwise(words) if "-exec" in option]
 
-    if "-delete" not in words and _REMOVERS.isdisjoint(executed):
+    if "-delete" not in words and REMOVERS.isdisjoint(executed):
         return Targets()
 
+    return _picked_in(words[:first_option] or (".",), words)
+
+
+def _picked_in(folders: tuple[str, ...], words: Sequence[str]) -> Targets:
+    """Everything in the folders, or only the files that a rule of ``find`` picks."""
     picks_files = any(word.endswith(("name", "path", "regex", "time", "size")) for word in words)
 
     return Targets(written_into=folders) if picks_files else Targets(changed=folders)
 
 
 def _cleaned(command: ShellCommand) -> Targets:
-    folders = [value for option, value in pairwise(command.words) if option == "-C"]
+    if _paths(command)[:1] != ("clean",):
+        return Targets()
 
-    return Targets(changed=tuple(folders) or (".",)) if "clean" in command.words else Targets()
+    return Targets(changed=_values_of(re.compile("-C"), command.words) or (".",))
 
 
 def _removed_in_code(command: ShellCommand) -> Targets:
@@ -152,16 +152,17 @@ def _removed_in_code(command: ShellCommand) -> Targets:
 
 
 _RULES: Final[Sequence[tuple[frozenset[str], Callable[[ShellCommand], Targets]]]] = (
-    (_REMOVERS, _removed),
-    (_CHANGERS, _changed),
-    (_MOVERS, _moved),
-    (_WRITERS, _written),
-    (_COPIERS | {"robocopy", *_DESTINATION}, _copied),
-    (names("tee"), _copied_through),
+    (REMOVERS, _removed),
+    (CHANGERS, _changed),
+    (RIGHTS, _given_rights),
+    (MOVERS, _moved),
+    (WRITERS, _written),
+    (COPIERS | {*DESTINATION}, _copied),
+    (names("tee touch mkdir md"), _made),
     (names("sed"), _edited),
     (names("find"), _found),
     (names("git"), _cleaned),
-    (_INTERPRETERS, _removed_in_code),
+    (INTERPRETERS, _removed_in_code),
 )
 
 
@@ -169,16 +170,32 @@ _RULES: Final[Sequence[tuple[frozenset[str], Callable[[ShellCommand], Targets]]]
 
 
 def _paths(command: ShellCommand) -> tuple[str, ...]:
-    """Return the words that are no options."""
-    has_slash_options = command.program in _SLASH_OPTIONS
+    """Return the words that are neither options nor the values of options."""
+    with_value = OPTIONS_WITH_VALUE.get(command.program)
+    has_slash_options = command.program in SLASH_OPTIONS
+    before = ("", *command.words)
 
     return tuple(
         word
-        for word in _without_options(command.words)
-        if not (has_slash_options and _SLASH_OPTION.fullmatch(word))
+        for option, word in pairwise(before)
+        if not word.startswith("-")
+        and not (has_slash_options and SLASH_OPTION.fullmatch(word))
+        and not (with_value and with_value.fullmatch(option))
     )
 
 
 def _without_options(words: Sequence[str]) -> tuple[str, ...]:
     """Return the words that do not start with a dash."""
     return tuple(word for word in words if not word.startswith("-"))
+
+
+def _values_of(option: re.Pattern[str] | None, words: Sequence[str]) -> tuple[str, ...]:
+    """Return what ``option`` is set to, as ``--option value`` or ``--option=value``."""
+    if option is None:
+        return ()
+
+    split = [
+        part for word in words for part in (word.split("=", 1) if word[:2] == "--" else [word])
+    ]
+
+    return tuple(value for name, value in pairwise(split) if option.fullmatch(name))

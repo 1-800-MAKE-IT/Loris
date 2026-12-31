@@ -83,7 +83,7 @@ def commands_in(script: str) -> list[ShellCommand]:
                     command.program,
                     command.words,
                     folder.changes + command.folder_changes,
-                    written,
+                    command.written + written,
                     listed or command.listed,
                 )
             )

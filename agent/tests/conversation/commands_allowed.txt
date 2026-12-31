@@ -108,3 +108,11 @@ powershell -c "Add-Content .gitignore '/dist'"
 powershell -c "Set-Content -Path a.txt -Value 'C:/Windows'"
 python -c "a=['/']; a.remove('/')"
 ln -s /usr/share/dict/words
+sed -i -e 's/a/b/' -e '/usr/d' a.txt
+find .. -name "*.bak" | xargs rm -f
+find ~ -name '*.log' | xargs rm -f
+chmod 700 ~/.ssh
+cd .. && git commit -m clean
+git -C .. status
+mkdir -p src/lib && touch src/lib/x.py
+bash -euo pipefail -c "cp x bin/"

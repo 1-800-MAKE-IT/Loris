@@ -17,7 +17,8 @@ This module does NOT read a script (``shell_commands.py``) or resolve a path
 from collections.abc import Sequence
 from typing import Final
 
-_CHANGES_FOLDER: Final = frozenset({"cd", "chdir", "pushd", "set-location", "sl"})
+_PUSHES: Final = ("pushd", "push-location")
+_CHANGES_FOLDER: Final = frozenset({"cd", "chdir", "set-location", "sl", *_PUSHES})
 
 
 class FolderTrack:
@@ -31,14 +32,14 @@ class FolderTrack:
 
     def follow(self, program: str, words: Sequence[str]) -> bool:
         """Take in one command; return whether it was about the folder."""
-        if program == "popd":
+        if program in ("popd", "pop-location"):
             self._go_to(self._pushed.pop() if self._pushed else self.changes)
             return True
 
         if program not in _CHANGES_FOLDER:
             return False
 
-        if program == "pushd":
+        if program in _PUSHES:
             self._pushed.append(self.changes)
 
         if "-" in words:

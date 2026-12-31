@@ -27,8 +27,8 @@ _SHELLS: Final = {
     "cmd": (re.compile(r"/{1,2}[ck]", re.I), re.compile("(?!)")),
     "powershell": _POWERSHELL,
     "pwsh": _POWERSHELL,
-    "bash": (re.compile(r"-\w*c"), re.compile(r"[-+]o")),
-    "sh": (re.compile(r"-\w*c"), re.compile(r"[-+]o")),
+    "bash": (re.compile(r"-\w*c"), re.compile(r"[-+]\w*o")),
+    "sh": (re.compile(r"-\w*c"), re.compile(r"[-+]\w*o")),
 }
 
 

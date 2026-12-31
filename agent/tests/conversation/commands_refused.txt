@@ -41,7 +41,6 @@ cd /d C:\Windows && del /s *.dll
 Set-Location -Path C:\Windows; Remove-Item temp -Recurse
 cmd /c "cd /d C:\Windows & del x.dll"
 find /usr -name '*.so' | xargs rm
-find ~ -name '*.log' | xargs rm -f
 powershell -c "Get-ChildItem C:\Windows\Temp -Recurse | Remove-Item -Force"
 powershell -c "Get-ChildItem C:\ -Recurse | Remove-Item -Force"
 powershell -c "gci $env:USERPROFILE | ri -Recurse"
@@ -111,3 +110,20 @@ sed -i 's/a/b/' /etc/hosts local.txt
 cp -t /usr/bin x
 pushd /etc; ls; popd; rm -rf ..
 powershell -c "Set-Content -Value x -Path C:\Windows\x"
+sudo sh -c 'echo x > /etc/hosts'
+bash -c "echo x >> /etc/hosts"
+cmd /c "echo x >> C:\Windows\System32\drivers\etc\hosts"
+powershell -Command "echo x > C:\Windows\x.txt"
+bash -euo pipefail -c "cp x /usr/local/bin"
+powershell -c "New-Item -ItemType File C:\Windows\x"
+powershell -c "New-Item -ItemType Directory 'C:\Program Files\x'"
+powershell -c "Set-Content -Encoding utf8 C:\Windows\x y"
+tar -xzf a.tgz --directory=/usr/local
+tar xzC /usr/local -f a.tgz
+cp --target-directory=/usr/bin x
+install -t /usr/bin x
+sed --in-place 's/a/b/' /etc/hosts
+mkdir /usr/local/x
+touch /etc/x
+powershell -c "Push-Location C:\Windows; Set-Content x y"
+chmod 777 /etc/passwd
