@@ -6,7 +6,8 @@ design and its reasons are in [the plan](../docs/coding-harness-plan.md).
 ## Commands
 
 ```
-python -m coding_harness chat --provider anthropic                 # a chat about the current folder
+python -m coding_harness chat                                      # asks which model, then a chat about the current folder
+python -m coding_harness chat --provider local                     # the same, without the question
 python -m coding_harness run "Fix the failing test" --provider anthropic --mode auto    # one task, one answer
 ```
 
@@ -14,10 +15,15 @@ python -m coding_harness run "Fix the failing test" --provider anthropic --mode 
 
 | Option | Meaning |
 |---|---|
-| `--provider` | `anthropic`, `bedrock`, `openai`, `deepseek` or `local`, or a provider file of your own. Always needed: nobody should pay one they did not pick |
+| `--provider` | `anthropic`, `bedrock`, `openai`, `deepseek` or `local`, or a provider file of your own. `chat` asks when it is left out; `run` needs it. There is no default: nobody should pay one they did not pick |
 | `--settings` | A settings file instead of `configs/settings/<provider>.yaml`. Needed with a provider file of your own |
 | `--mode` | What needs your approval (below). `ask` by default |
 | `--json` | Only for `run`: the answer with its cost, model calls and chat identifier |
+
+To change model, leave with `/exit` and start again. `/chats` still opens your earlier chats, whichever model they
+were with; the new model does not see the old one's reasoning. `local` holds less: `/compact` a chat above about
+45,000 tokens (`/status` shows it) before you leave the bigger model. The server for `local` must already be running
+(`configs/providers/local.yaml`).
 
 ## Approvals
 

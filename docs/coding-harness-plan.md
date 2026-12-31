@@ -282,12 +282,12 @@ class Workspace(Protocol):
 ## 9. The terminal
 
 ```
-coding-harness chat --provider anthropic [--settings FILE] [--mode ask|edits|auto]
+coding-harness chat [--provider anthropic] [--settings FILE] [--mode ask|edits|auto]
 coding-harness run "TASK" --provider anthropic --mode auto [--json]
 ```
 
-`--provider` takes a shipped name or a file. There is no default provider: nobody should pay one they did
-not pick. `chat` opens a new chat in the current folder, or offers the last one if it was cut off.
+`--provider` takes a shipped name or a file. Without it `chat` asks which one at every start, and `run`
+refuses. There is no default provider: nobody should pay one they did not pick. `chat` opens a new chat in the current folder, or offers the last one if it was cut off.
 
 | Command | Does |
 |---|---|

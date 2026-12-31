@@ -16,8 +16,10 @@ uv sync --locked
 copy .env.example .env      # then fill in your provider's key; git ignores .env
 
 cd <your project>
-uv run --project <this folder> --env-file <this folder>/.env python -m coding_harness chat --provider anthropic
+uv run --project <this folder> --env-file <this folder>/.env python -m coding_harness chat
 ```
+
+It asks which model to use, Claude or a local one among them.
 
 [`coding/README.md`](coding/README.md) explains the chat, its commands, approvals and settings.
 

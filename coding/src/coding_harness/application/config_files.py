@@ -5,6 +5,7 @@ Contract
 - ``load_configuration(provider, settings_path) -> tuple[ProviderSettings, CodingSettings]``.
   ``provider`` is the name of a shipped file (``anthropic``) or the path of another one, ending
   in ``.yaml``. ``settings_path`` of ``None`` takes the shipped settings of the same name.
+- ``shipped_main_models() -> dict[str, str]``: each shipped provider with its main model, by name.
 - ``secret_variables(provider_settings) -> frozenset[str]``: the names of the environment
   variables that hold a key: that of the provider, of every shipped provider and of Tavily. The
   commands of the agent never see them.
@@ -56,6 +57,14 @@ def load_configuration(
         load_settings(provider_path, ProviderSettingsDocument).provider,
         load_settings(settings_path or _SETTINGS_FOLDER / f"{provider}.yaml", CodingSettings),
     )
+
+
+def shipped_main_models() -> dict[str, str]:
+    """Return the main model of every shipped provider."""
+    return {
+        name: load_configuration(name, None)[1].main_model.model_identifier
+        for name in _shipped_names()
+    }
 
 
 def secret_variables(provider_settings: ProviderSettings) -> frozenset[str]:

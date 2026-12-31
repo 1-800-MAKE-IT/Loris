@@ -3,15 +3,16 @@
 Contract
 --------
 - ``main``: the click group.
-  - ``chat --provider NAME [--settings FILE] [--mode ask|edits|auto]``: an interactive chat about
-    the current folder. It needs a real terminal; scripts use ``run``.
+  - ``chat [--provider NAME] [--settings FILE] [--mode ask|edits|auto]``: an interactive chat about
+    the current folder. Without ``--provider`` it asks which one, at every start. It needs a real
+    terminal; scripts use ``run``.
   - ``run TASK --provider NAME [--settings FILE] [--mode ask|edits|auto] [--json]``: does one
     task in the current folder. The answer goes to standard output, progress to standard error.
     ``--json`` prints a ``OneShotResult``.
 - Exit codes: 0 when done; 1 for an error the user can act on, shown as its message and hint; 2
   for a wrong command line; 130 for Ctrl+C.
 
-``--provider`` has no default: nobody should pay a provider they did not pick. Keys come from the
+No provider is a default: nobody should pay a provider they did not pick. Keys come from the
 environment. Chats are kept in ``~/.coding-harness``, or in the folder that the variable
 ``CODING_HARNESS_HOME`` names. A project's own skills are in its ``.coding-harness/skills``.
 
@@ -25,7 +26,7 @@ import sys
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
-from typing import cast
+from typing import Final, cast
 
 import click
 from rich.console import Console
@@ -36,19 +37,20 @@ from coding_harness.application import (
     load_configuration,
     open_coding_harness,
     secret_variables,
+    shipped_main_models,
 )
 from coding_harness.conversation import ApprovalMode
 from coding_harness.terminal.interactive_chat import chat_in_terminal
 from coding_harness.terminal.one_shot import run_once
+from coding_harness.terminal.provider_choice import choose_provider
 from coding_harness.terminal.screen import Screen
 from coding_harness.terminal.slash_commands import COMMANDS
 from coding_harness.terminal.tool_text import printable
 from coding_harness.terminal.user_input import UserInput
 from coding_harness.workspace import LocalWorkspace
 
-_provider_option = click.option(
-    "--provider", required=True, help="A shipped provider, such as anthropic, or a .yaml file."
-)
+_PROVIDER_HELP: Final = "A shipped provider, such as anthropic, or a .yaml file."
+
 _settings_option = click.option(
     "--settings",
     "settings_path",
@@ -74,7 +76,7 @@ def main() -> None:
 
 @main.command()
 @click.argument("task")
-@_provider_option
+@click.option("--provider", required=True, help=_PROVIDER_HELP)
 @_settings_option
 @_mode_option
 @click.option("--json", "as_json", is_flag=True, help="Print the result as JSON.")
@@ -95,16 +97,19 @@ def run(task: str, provider: str, settings_path: Path | None, mode: str, as_json
 
 
 @main.command()
-@_provider_option
+@click.option("--provider", help=f"{_PROVIDER_HELP} Asked for when left out.")
 @_settings_option
 @_mode_option
-def chat(provider: str, settings_path: Path | None, mode: str) -> None:
+def chat(provider: str | None, settings_path: Path | None, mode: str) -> None:
     """Chat about the current folder."""
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         raise click.UsageError("chat needs a terminal; use run in scripts.")
 
-    async def do_chat() -> None:
-        async with _opened_harness(provider, settings_path) as harness:
+    if settings_path is not None and provider is None:
+        raise click.UsageError("--settings names the models of one provider; add --provider.")
+
+    async def do_chat(chosen_provider: str) -> None:
+        async with _opened_harness(chosen_provider, settings_path) as harness:
             await chat_in_terminal(
                 harness,
                 screen=Screen(Console()),
@@ -115,7 +120,7 @@ def chat(provider: str, settings_path: Path | None, mode: str) -> None:
             )
 
     with _readable_errors():
-        asyncio.run(do_chat())
+        asyncio.run(do_chat(provider or choose_provider(shipped_main_models())))
 
 
 # ---- Shared by the commands ----
@@ -152,7 +157,7 @@ def _readable_errors() -> Iterator[None]:
     """Show an error the user can act on without a stack trace."""
     try:
         yield
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, click.Abort):  # click raises its own at a question.
         click.echo("Interrupted.", err=True)
         sys.exit(130)
     except HarnessError as error:

@@ -1,14 +1,14 @@
 # How the coding harness works with the provider file of the same name.
 # Every key is documented in application/coding_settings.py.
 main_model:
-  model_identifier: qwen3-coder-30b
-  max_tokens: 32000
-  effort: null
+  model_identifier: qwen4-35b
+  max_tokens: 16000
+  effort: high
 explorer_model:
-  model_identifier: qwen3-coder-30b
+  model_identifier: qwen4-35b
   max_tokens: 8000
-  effort: null
-compact_at_tokens: 75000
+  effort: low
+compact_at_tokens: 40000  # With a reply of 16,000 it must fit the server's 65,536.
 turn_budget:
   max_model_calls: 200
   max_input_tokens: null

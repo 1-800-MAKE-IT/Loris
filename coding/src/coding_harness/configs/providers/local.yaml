@@ -1,23 +1,22 @@
 # Provider config: a model on your own machine, through a server that speaks the Anthropic
-# Messages format. The address below is Ollama's. Pass this file with `--provider-config`, and
-# name its models in your workflow's agent settings. The keys are documented in
+# Messages format. This is Qwen4 35B on llama.cpp's `llama-server`, which must be running before
+# a chat starts, with `--alias qwen4 --port 8080 --ctx-size 65536`. The keys are documented in
 # src/base_harness/providers/provider_settings.py and model_table.py.
 #
-# Replace the model with one you have pulled: `wire_name` is the server's name for it, and
-# `model_identifier` is your own (lower-case letters, digits and hyphens). Choose one that can
-# call tools. The server may ignore the output schema of the gate's reviewer; a verdict that
-# is not valid JSON then ends the run with an error.
+# For another model or server, change the address and the model: `wire_name` is the server's name
+# for it, and `model_identifier` is your own (lower-case letters, digits and hyphens). Choose one
+# that can call tools, and set `compact_at_tokens` in the settings file to fit its context.
 provider:
   kind: anthropic_messages
   name: local
-  base_url: http://localhost:11434
+  base_url: http://127.0.0.1:8080
   api_key_environment_variable: null
   cache_lifetime: null
   models:
-    - model_identifier: qwen3-coder-30b
-      wire_name: qwen3-coder:30b
-      reasoning: false
-      effort_levels: []
+    - model_identifier: qwen4-35b
+      wire_name: qwen4
+      reasoning: true
+      effort_levels: [low, high, xhigh]
       price:
         input_per_million: 0.0
         output_per_million: 0.0
