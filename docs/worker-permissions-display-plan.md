@@ -1,6 +1,6 @@
 # Plan: the worker subagent, permission modes and the live trace
 
-Date: 2026-12-31. Status: planned, not built. It extends [the main plan](loris-plan.md) and is build rows
+Date: 2026-12-31. Status: parts A and B are built, C is not. It extends [the main plan](loris-plan.md) and is build rows
 9b to 9d there. Build exactly this. If something is missing or wrong, change this file first.
 
 Order: **A. permissions**, **B. worker**, **C. display**. The worker relies on the permissions, and the display shows
@@ -99,7 +99,9 @@ interruption, saving, cut-off replies and shortening work the same way, and no s
 - **Tools:** `bash`, `read_file`, `edit_file`, `write_file`, `search_files`, `load_skill`. No subagents of its own.
 - **Report:** its last message, capped at 4,000 characters. Its prompt asks for the result, the files it changed, how it
   checked them, what is left, and a worklog of one or two lines.
-- **Limits:** a new setting `worker_max_model_calls` (40), inside the turn's budget, which it shares. At its limit the
+- **Gate:** its finished work is reviewed once, in a `review` step of its graph (`conversation/review_node.py`). The explorer has the
+  same gate through the library's `GatedReactAgent`.
+- **Limits:** a new setting `worker_max_replies` (40), inside the turn's budget, which it shares. At its limit the
   main agent is told so, with the files changed so far.
 - **One at a time**, as calls already run one by one. Two agents never change files together.
 - **Model:** the main one. On a local server that means a second conversation in the same single slot. **Measure:** going
@@ -120,9 +122,12 @@ interruption, saving, cut-off replies and shortening work the same way, and no s
 |---|---|
 | `conversation/approval_node.py`, `chats/chat_session.py` | Decisions through the config |
 | `conversation/chat_graph.py` | `checkpointer` may be `None`: it then saves with its parent |
-| `application/worker.py` (new) | `WorkerTask`, `WorkerTool(dependencies, prompts)`: starts the graph and returns the report |
+| `application/worker.py` (new) | `WorkerTool(dependencies, *, system_prompt)`: starts the graph and returns the report |
+| `application/subagent_brief.py` (new) | `SubagentBrief{task, context, done_when}`, for the explorer too |
+| `application/subagent_gate.py`, `conversation/review_node.py` (new) | The gate |
+| `application/agents.py` (new) | Puts the main agent and its two subagents together |
 | `prompt_templates/worker_system.md.j2` (new) | The main prompt's safety, style, tools and context fragments, and its own reporting rules |
-| `prompt_templates/fragments/context_and_subagents.md.j2` | When to use which subagent |
+| `prompt_templates/fragments/subagents.md.j2`, `planning.md.j2`, `notes.md.j2` | When to use which subagent; the mandatory steps; notes |
 | `chats/chat_history.py` | B4 |
 
 ### B4. Stopping it

@@ -3,8 +3,9 @@
 Contract
 --------
 Public name:
-- ``async ask_verifier(gate, *, task, messages, candidate_output, dependencies, context)
-  -> VerifierAnswer``: renders ``gate.settings.review_prompt`` with ``task``, ``transcript``
+- ``async ask_verifier(gate, *, task, messages, candidate_output, context, model_client,
+  prompts, events) -> VerifierAnswer``: renders ``gate.settings.review_prompt`` with ``task``,
+  ``transcript``
   (``render_transcript`` of ``messages``, cut to ``transcript_max_characters``) and
   ``candidate_output_json`` (sorted, indented JSON, non-ASCII text kept), and sends it as one
   user message, with no tools and ``output_schema=GateVerdict.model_json_schema()``. The gate's
@@ -29,13 +30,13 @@ from typing import Final
 
 from pydantic import ValidationError
 
-from base_harness.agents.agent_dependencies import AgentDependencies
 from base_harness.agents.gate import Gate, GateVerdict
 from base_harness.agents.loop_parts import scope_of
 from base_harness.agents.transcript import render_transcript
 from base_harness.errors import ModelResponseInvalidError
-from base_harness.models import ModelRequest
-from base_harness.observability import GateVerdictIssued
+from base_harness.models import ModelClient, ModelRequest
+from base_harness.observability import EventDispatcher, GateVerdictIssued
+from base_harness.prompts import PromptLibrary
 from base_harness.runtime import RunContext
 from base_harness.types import (
     ConversationMessage,
@@ -62,12 +63,14 @@ async def ask_verifier(
     task: str,
     messages: Sequence[ConversationMessage],
     candidate_output: Mapping[str, object] | None,
-    dependencies: AgentDependencies,
     context: RunContext,
+    model_client: ModelClient,
+    prompts: PromptLibrary,
+    events: EventDispatcher,
 ) -> VerifierAnswer:
     """Return the verifier's verdict on ``candidate_output``."""
     # ---- 1. The review message ----
-    review = dependencies.prompts.render(
+    review = prompts.render(
         gate.settings.review_prompt,
         {
             "task": task,
@@ -93,7 +96,7 @@ async def ask_verifier(
     usage = TokenUsage()
 
     for attempt in range(1, _ATTEMPTS + 1):
-        response = await dependencies.model_client.call(request)
+        response = await model_client.call(request)
         usage += response.usage
 
         try:
@@ -107,12 +110,12 @@ async def ask_verifier(
             break
 
     # ---- 3. The event ----
-    dependencies.events.emit(
+    events.emit(
         GateVerdictIssued(
             scope=scope_of(context),
             occurred_at=time.time(),
             approved=verdict.approved,
-            feedback_preview=dependencies.events.preview(verdict.feedback),
+            feedback_preview=events.preview(verdict.feedback),
         )
     )
 

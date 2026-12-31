@@ -9,7 +9,19 @@
       "version": 1
     },
     "explorer_system": {
-      "fingerprint": "518c16916b102394063b3a0bf0c5967790babd1146335e66439475876959810c",
+      "fingerprint": "002714b2c6f91e9f44601362d8cca27df97ed78f943e4b9d1f415d4b76d16a3f",
+      "version": 2
+    },
+    "main_system": {
+      "fingerprint": "713529442d6ab32411745618c4d2ed98f98de749d49847005ed3080c80671639",
+      "version": 1
+    },
+    "subagent_gate_system": {
+      "fingerprint": "67b04e0096b416648cee528bb2ab6c016d91af46e35eeffee4a480cf957e8f04",
+      "version": 1
+    },
+    "worker_system": {
+      "fingerprint": "c980b47e6b637c9e0ad7199c1d2d1f16fc728641839bf1f3d1b97a1ff75d27e7",
       "version": 1
     }
   }

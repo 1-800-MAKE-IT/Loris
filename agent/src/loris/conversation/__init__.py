@@ -11,6 +11,7 @@ Re-exports, from its modules:
 - ``run_permissions.py``: ``ApprovalMode``, ``APPROVAL_MODES``, ``RunPermissions`` and
   ``with_permissions``;
 - ``tool_node.py``: ``refusal_text``;
+- ``review_node.py``: ``Reviewer``;
 - ``progress.py``: ``TextPiece``, ``ToolStarted`` and ``ToolFinished``;
 - ``chat_dependencies.py``: ``ChatDependencies``;
 - ``chat_graph.py``: ``ChatGraph`` and ``build_chat_graph``.
@@ -36,6 +37,7 @@ from loris.conversation.compaction_node import build_compaction_node
 from loris.conversation.model_view import entries_size
 from loris.conversation.permissions import ApprovalRequest
 from loris.conversation.progress import TextPiece, ToolFinished, ToolStarted
+from loris.conversation.review_node import Reviewer
 from loris.conversation.run_permissions import (
     APPROVAL_MODES,
     ApprovalMode,
@@ -53,6 +55,7 @@ __all__ = [
     "ChatEntry",
     "ChatGraph",
     "ChatState",
+    "Reviewer",
     "RunPermissions",
     "TextPiece",
     "ToolFinished",

@@ -41,6 +41,9 @@ In every mode, `auto` too, changes to the operating system, installed programs, 
 your project are refused. Commands are judged by their text, so this stops accidents, not every case
 (`conversation/protected_places.py`).
 
+The agent's own notes in `.loris/notes/` need no approval in any mode; git ignores that folder. You can read them at
+any time to see its plan and to-do list.
+
 Answer `y`, `n`, or `n` and a reason that the agent gets. `a` allows this exact command for the rest of the
 chat. In `run` nobody can answer, so a call that needs approval is refused and the agent goes on without it.
 
@@ -61,6 +64,13 @@ empty prompt, or Ctrl+D, leaves.
 Everything is saved at each step in `~/.loris` (or the folder `LORIS_HOME` names), so a chat
 survives a crash or a closed window. One chat can be open in one terminal at a time.
 
+## Subagents
+
+For anything that is not trivial the agent plans first, and hands the work to subagents with a conversation of their own,
+so that its own stays small. `explorer` searches and reads. `worker` changes files and runs commands; its questions come
+to you like the main agent's, with its name in front, and it waits for your answer. Every subagent's work is checked by one more
+model call, which sends clearly insufficient work back once.
+
 ## In your project
 
 - `AGENTS.md`, or else `CLAUDE.md`: its first 8,000 characters are part of every new chat.
@@ -69,7 +79,8 @@ survives a crash or a closed window. One chat can be open in one terminal at a t
 
 ## Settings and cost
 
-`configs/settings/<provider>.yaml` names the two models (one works, a cheaper one searches), when a
+`configs/settings/<provider>.yaml` names the three models (one works, a cheaper one searches, one checks what subagents
+did), how many replies a worker has for one task, when a
 conversation is shortened, the approval mode a chat starts in, and the caps of a turn. A turn that reaches a cap stops, and your next message starts
 a new one. `web_search: true` adds a web search; it needs `TAVILY_API_KEY`.
 

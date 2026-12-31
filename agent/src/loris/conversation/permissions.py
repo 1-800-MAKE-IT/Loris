@@ -4,7 +4,7 @@ Contract
 --------
 - ``refusal_reason(call, *, mode, workspace) -> str | None``: what the model is told about a call
   that must not run, whoever approves it; ``None``: it may be considered.
-  - In ``plan`` nothing changes: no command, no change to a file, no worker.
+  - In ``plan`` nothing changes but the agent's own notes: no command, no other file, no worker.
   - On the user's own machine the safety floor of ``protected_places.py`` holds in every mode. A
     workspace that ``is_disposable``, a container, has none.
 - ``approval_reason(call, *, permissions, workspace) -> str | None``: why the call needs approval,
@@ -12,7 +12,8 @@ Contract
   - A command always does, unless this exact command was allowed. Not its beginning: allowing
     ``git status`` must not allow ``git status; rm -r .``.
   - A path outside the workspace, or a ``.env`` file, always does, in every mode that asks.
-  - So does changing anything in a ``.git`` folder: git runs commands that its files name.
+  - The agent's notes (``workspace/notes_folder.py``) may be written freely, in every mode.
+  - Changing anything in a ``.git`` folder needs it: git runs commands that its files name.
   - Arguments of the wrong form do not: the tool answers them with an error and does nothing.
   - A tool without a rule does, so that a new tool cannot slip through.
 - ``ApprovalRequest``: what the user is shown about one call, and which agent asks.
@@ -31,7 +32,7 @@ from typing import Final, TypedDict
 from base_harness.types import ToolCall
 from loris.conversation.protected_places import change_refusal, command_refusal
 from loris.conversation.run_permissions import ApprovalMode, RunPermissions
-from loris.workspace import ResolvedPath, Workspace
+from loris.workspace import ResolvedPath, Workspace, is_note
 
 # They read the workspace's own files or public pages, or start a subagent under the same rules.
 _FREE_TOOLS: Final = frozenset(
@@ -40,8 +41,8 @@ _FREE_TOOLS: Final = frozenset(
 _CHANGING_TOOLS: Final = frozenset({"bash", "edit_file", "write_file", "delegate_to_worker"})
 
 _ONLY_PLANNING: Final = (
-    "Not run: this chat is in plan mode, which only reads. Finish the plan and describe the "
-    "changes. The user changes the mode when they want them made."
+    "Not run: this chat is in plan mode, which only reads; you may write only your own notes. "
+    "Finish the plan and describe the changes. The user changes the mode when they want them made."
 )
 
 
@@ -60,13 +61,16 @@ class ApprovalRequest(TypedDict):
 
 def refusal_reason(call: ToolCall, *, mode: ApprovalMode, workspace: Workspace) -> str | None:
     """Return why ``call`` must not run at all, or ``None``."""
+    arguments = {} if isinstance(call.arguments, str) else call.arguments
+    command, path = arguments.get("command"), arguments.get("path")
+
     if mode == "plan" and call.tool_name in _CHANGING_TOOLS:
-        return _ONLY_PLANNING
+        writes_note = isinstance(path, str) and is_note(workspace.resolve(path), workspace)
 
-    if workspace.is_disposable or isinstance(call.arguments, str):
+        return None if writes_note else _ONLY_PLANNING
+
+    if workspace.is_disposable:
         return None
-
-    command, path = call.arguments.get("command"), call.arguments.get("path")
 
     if call.tool_name == "bash" and isinstance(command, str):
         return command_refusal(command, workspace=workspace)
@@ -101,15 +105,20 @@ def approval_reason(
             if not isinstance(path, str):
                 return None
 
+            file = workspace.resolve(path)
+            asks_about_changes = mode in ("plan", "ask") and not is_note(file, workspace)
+
             return _file_reason(
-                workspace.resolve(path), changes_file=call.tool_name != "read_file", mode=mode
+                file,
+                changes_file=call.tool_name != "read_file",
+                asks_about_changes=asks_about_changes,
             )
 
         case _:
             return "has no approval rule"
 
 
-def _file_reason(file: ResolvedPath, *, changes_file: bool, mode: ApprovalMode) -> str | None:
+def _file_reason(file: ResolvedPath, *, changes_file: bool, asks_about_changes: bool) -> str | None:
     """Return why a call about ``file`` needs approval, or ``None``."""
     if not file.is_inside:
         return f"is about a file outside the workspace, {file.path}"
@@ -120,7 +129,7 @@ def _file_reason(file: ResolvedPath, *, changes_file: bool, mode: ApprovalMode) 
     if changes_file and ".git" in re.split(r"[/\\]", file.path.lower()):
         return "changes git's own files, which can make git run commands"
 
-    return "changes a file" if changes_file and mode == "ask" else None
+    return "changes a file" if changes_file and asks_about_changes else None
 
 
 # ---- All the calls of a reply ----

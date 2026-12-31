@@ -8,6 +8,7 @@ Contract under test (``read_file_tool.py``, ``edit_file_tool.py``, ``write_file_
 - a binary file, a folder and a missing file give an error the model can act on.
 """
 
+import subprocess
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
@@ -121,3 +122,16 @@ async def test_a_file_is_created_or_replaced(
 
     assert outcome == ToolOutcome("Wrote folder/file.txt.", is_error=False)
     assert file.read_bytes() == "é\n".encode()
+
+
+async def test_git_never_sees_the_agents_notes(call_tool: ToolCaller, tmp_path: Path) -> None:
+    subprocess.run(["git", "init", "--quiet", str(tmp_path)], check=True)
+
+    for name in ("STATE.md", "findings.md"):
+        await call_tool("write_file", path=f".loris/notes/task/{name}", content="x")
+
+    status = subprocess.run(
+        ["git", "-C", str(tmp_path), "status", "--porcelain"], capture_output=True, check=True
+    )
+    assert (tmp_path / ".loris" / "notes" / "task" / "STATE.md").exists()
+    assert status.stdout == b""

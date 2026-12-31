@@ -4,14 +4,13 @@ Contract
 --------
 ``ChatSession(record, *, storage, dependencies, system_prompt, limits, approval_mode)``. Hold
 ``storage.lock`` while using it. ``system_prompt`` is for a chat without messages; an older chat
-keeps its own.
+keeps its own. ``limits`` are the caps of each turn (``turn_limits.py``).
 - ``send(text)``: a new turn. ``continue_turn()``: goes on with one that was cut off.
   ``answer(decisions, *, allowed_commands=())``: goes on after ``ApprovalNeeded``;
   ``allowed_commands`` are allowed from now on. Each yields ``ChatUpdate``s as they happen.
 - ``compact()``: shortens the conversation now. ``branch(number)``: stores a new chat with all
   before that turn, and returns its record. ``turns()`` and ``status()``: read the chat.
 - ``record``, and ``approval_mode``, which may be changed at any time.
-- ``limits``: the caps of each turn (``turn_limits.py``).
 
 A turn may be cancelled, or fail, at any moment: what was finished is stored. The next call first
 gives every interrupted tool call a result (``chat_thread.py``), so the chat is always usable.
@@ -79,6 +78,7 @@ class ChatSession:
             self._graph, record.chat_identifier, new_state=new_chat_state(system_prompt)
         )
         self._compact = build_compaction_node(dependencies)
+        self._newly_allowed: list[str] = []
         self._start_turn()
 
     # ---- A turn ----
@@ -116,12 +116,13 @@ class ChatSession:
         if (await self.status()).phase is not ChatPhase.AWAITING_APPROVAL:
             raise ConfigurationError("No call waits for approval.")
 
-        state = await self._thread.state()
-        allowed = [*state["allowed_commands"], *allowed_commands]
-        graph_input: Command[Any] = Command(resume=True, update={"allowed_commands": allowed})
+        # In the config too: the call may be a worker's, which has a state of its own, and this
+        # chat's state takes the commands over only when the step around the worker is done.
+        self._newly_allowed.extend(allowed_commands)
+        config = self._config((await self._thread.state())["allowed_commands"], decisions)
+        resume: Any = Command(resume=True, update={"allowed_commands": list(allowed_commands)})
 
-        # The decisions go in the config: the call may belong to a worker, which has its own state.
-        async for update in self._run(graph_input, self._config(allowed, decisions)):
+        async for update in self._run(resume, config):
             yield update
 
     async def _run(self, graph_input: Any, config: RunnableConfig) -> AsyncIterator[ChatUpdate]:
@@ -193,6 +194,7 @@ class ChatSession:
         decisions: Mapping[str, ApprovalDecision] = MappingProxyType({}),
     ) -> RunnableConfig:
         """Return this turn's config with what it may do now."""
-        permissions = RunPermissions(self.approval_mode, tuple(allowed_commands), decisions)
+        allowed = (*allowed_commands, *self._newly_allowed)
+        permissions = RunPermissions(self.approval_mode, allowed, decisions)
 
         return with_permissions(self._turn_config, permissions)

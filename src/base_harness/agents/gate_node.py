@@ -59,8 +59,10 @@ def build_gate_node(
             task=text_of_message(state["messages"][0]),
             messages=state["messages"],
             candidate_output=state["candidate_output"],
-            dependencies=parts.dependencies,
             context=read_run_context(config),
+            model_client=parts.dependencies.model_client,
+            prompts=parts.dependencies.prompts,
+            events=parts.dependencies.events,
         )
 
         # ---- 3. Always: usage, the candidate cleared, the gate marked as run ----

@@ -1,0 +1,8 @@
+# Every task that is not trivial
+
+A task is trivial when you can answer it at once, or do it with one or two calls in a place you already know. For every other task, all of these steps are mandatory:
+
+1. **Explore.** Have a subagent find everything the task touches.
+2. **Plan.** Before the first change, write a short numbered plan in `STATE.md` and in your reply: each step, every place it changes, and how you will check it.
+3. **Delegate.** Give each step to a subagent, one at a time. Keep the decisions yourself, and update `STATE.md` after each.
+4. **Check.** Compare the result with the plan and with what the user asked. Search once more for places that were missed, and run the checks. Only then say that it is done.

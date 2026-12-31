@@ -184,7 +184,7 @@ message:
    and return `{"messages": [user_tool_results_message(blocks)]}`.
 
 ### `gate_call.py`
-`async ask_verifier(gate, *, task, messages, candidate_output, dependencies, context) -> VerifierAnswer`,
+`async ask_verifier(gate, *, task, messages, candidate_output, context, model_client, prompts, events) -> VerifierAnswer`,
 where `VerifierAnswer` is a frozen dataclass `{verdict: GateVerdict, usage: TokenUsage}`:
 1. It renders `gate.settings.review_prompt` with `task`, `transcript`
    (`render_transcript(messages, max_characters=gate.settings.transcript_max_characters)`) and
