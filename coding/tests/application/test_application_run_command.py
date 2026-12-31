@@ -71,7 +71,9 @@ def test_a_task_is_done_from_start_to_finish(project: Path) -> None:
     calls = [("bash", {"command": show_key}), ("delegate_to_explorer", {"task": "Where is x?"})]
     replies = [
         multi_tool_use_reply(calls),
-        emit_output_reply({"answer": "In a.py.", "relevant_files": ["a.py"]}),
+        emit_output_reply(
+            {"answer": "In a.py.", "relevant_files": ["a.py"], "worklog": "Searched."}
+        ),
         text_reply("Done é."),
     ]
 

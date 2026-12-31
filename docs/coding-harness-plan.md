@@ -262,12 +262,27 @@ class Workspace(Protocol):
 - **Files keep** their line endings and byte-order mark. Binary and non-UTF-8 files give a readable error.
 - **On Windows**, Git's own bash is used, never the WSL one in `System32`. Without it, startup fails and says what to install.
 - **The explorer** is a base `ReactAgent` with `read_file` and `search_files`, on a cheap model, that returns
-  `ExplorerReport{answer, relevant_files}`. Only its report enters the main conversation. Its
+  `ExplorerReport{answer, relevant_files, worklog}`. Only its report enters the main conversation. Its
   tools use a restricted workspace that refuses paths outside the root and `.env` files, so it needs no approval.
+
+### The worker (asked for by the user on 2026-12-31; not built yet)
+
+The explorer only reads, so all editing and testing still fills the main conversation. A smaller model is likely to
+be less careful with its context than Claude, so it needs a subagent that can do work as well.
+
+- `delegate_to_worker` gets one narrow task and does it with the reading, editing and `bash` tools, in a
+  conversation of its own. Back come the result, the files it changed, how it checked them, and a worklog.
+- **It asks for approval by the same rules as the main agent.** The user sees each of its commands and changes.
+  Delegating must never be a way around an approval.
+- It has caps of its own inside the turn's budget, and cannot start subagents.
+- One at a time, so two agents never change the same file.
+- To settle before building, with a small test: whether its approvals can pass through LangGraph's `interrupt` from
+  inside a tool step without running anything twice when the turn goes on.
 
 ## 8. Prompts
 
-`coding_system.md.j2` is built from fragments, each with one owner: `working_rules`, `tool_guidance`,
+`coding_system.md.j2` is built from fragments, each with one owner: `working_rules`, `coding_style` (the user's own
+rules for code), `tool_guidance`, `context_and_subagents` (a small context, and how to delegate),
 `environment` (folder, platform, date, git branch), `project_instructions` (the workspace's `AGENTS.md`, else
 `CLAUDE.md`, at most 8,000 characters) and the base's skills index. Others: `explorer_system.md.j2`,
 `compaction_request.md.j2`. The base's versioning covers them all.
@@ -278,6 +293,10 @@ class Workspace(Protocol):
   `.coding-harness/skills/`; `application/` loads both folders and refuses a name used twice.
 - Wide searches go to the explorer. Reads are in pages. Outputs are capped.
 - Rules are general and short. No instruction names a benchmark, a language or a repository.
+
+**Dynamic, but fixed within a chat.** The prompt is put together when a chat begins, from the folder, system, date,
+branch, project instructions and available skills. It then stays the same, because changing it would make the model
+read the whole conversation again. What is needed later arrives as a message: a skill, or a note from the harness.
 
 ## 9. The terminal
 
@@ -420,6 +439,15 @@ but one (`openlibrary-322d7a4`, first by identifier in the largest group), which
 4. Run again. Keep the change only if the diagnosed failure is gone **in the logs** and no other task got worse because
    of it. Six tasks run once are noisy: one task flipping proves nothing, so the score alone never decides.
 
+**Prompts are engineered in this loop, not only code.** The first versions are a start.
+- Every prompt is in scope: the system prompt's fragments, the tool descriptions, the subagents' prompts, the
+  compaction request and the skills.
+- Read the logs for behaviour, not only for failures: context filled with output nobody needed, files read twice or
+  rewritten whole, work that should have been delegated, and subagents sent off with too little context or no clear end.
+- Change one thing at a time, and prefer rewording or removing a rule to adding one. The size cap of section 8 stays.
+- Prompts are tuned with the local model but name no model, and must still read well for a stronger one.
+- The prompt's version is recorded with each run, so that a result belongs to a wording.
+
 **Rules against cheating**
 - Scored tasks run only at the start and at the end. Their failures are counted, never diagnosed or read, until the harness is frozen.
 - A change needs a reason that makes sense without the benchmark. `docs/changes.md` records the reason, the evidence and the result, kept or not.
@@ -464,6 +492,7 @@ One commit or more per row, each green and pushed. An adversarial reviewer check
 | 8 | `application/`, prompts, the explorer, the `run` command |
 | 9 | `terminal/` |
 | 9b | The next version of the display (section 9): streaming, times, the trace, the context bar. Comes before row 12 |
+| 9c | The worker subagent (section 7), and the prompt that says when to use it. Comes before row 12 |
 | 10 | `evals/` |
 | 11 | README and contracts, checked against the code |
 | 12 | One small live chat, then the practice task. **Each needs the user's OK** |

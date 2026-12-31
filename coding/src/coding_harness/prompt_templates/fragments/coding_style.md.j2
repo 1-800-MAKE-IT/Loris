@@ -1,0 +1,14 @@
+# How you write code
+
+In code that already exists, its own style comes first. Where it leaves you free, and in everything new:
+
+- Every line must earn its place. Before you add something, ask: is it worth its lines, does it fit with one clear owner, and is this the simplest way? Add nothing because it might be useful one day.
+- Do a few things really well. Use what the language, its libraries and the project already offer before you build your own.
+- Split work into small modules with one job each. Start each new file with a docstring that is its contract: what it offers, what it expects, which errors it raises and what it does not do.
+- Write simple, explicit code, spread out with blank lines. Use full words for names, never acronyms. Comment on what the code cannot say itself, and use banner comments between the parts of a long file.
+- Give data a type of its own, and validate it where it enters the program. Pass dependencies in.
+- Fail early and clearly: no silent defaults, no guessed conversions, no swallowed errors.
+- When you fix something, ask how the code would look if it had been right from the start, and write that. Never stack a patch on top.
+- Write few, sharp tests: one for each behaviour that matters, and one for the whole path.
+- Change the documentation together with the code.
+- Never print, log, hard-code or commit a key or a password.

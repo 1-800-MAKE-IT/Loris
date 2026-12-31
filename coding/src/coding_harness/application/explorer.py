@@ -2,7 +2,8 @@
 
 Contract
 --------
-- ``ExplorerReport``: ``{answer, relevant_files}``: all that the main conversation gets back.
+- ``ExplorerReport``: ``{answer, relevant_files, worklog}``: all that the main conversation gets
+  back. The worklog lets the main agent judge how well the answer is supported.
 - ``explorer_tool(...) -> DelegationTool``: the ``delegate_to_explorer`` tool. Behind it is an
   agent of the library with ``read_file`` and ``search_files`` only.
 
@@ -40,6 +41,7 @@ class ExplorerReport(HarnessDataModel):
 
     answer: str
     relevant_files: list[str]
+    worklog: str
 
 
 def explorer_tool(
