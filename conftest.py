@@ -30,7 +30,7 @@ provider.
 Invariants
 ----------
 - This file sits at the repository root, the pytest rootdir, so it applies to both
-  test paths (``tests``, ``coding/tests``) under
+  test paths (``tests``, ``agent/tests``) under
   ``--import-mode=importlib``.
 - Never weaken it: package conftests may add fixtures, never remove the safety net.
 """

@@ -1,0 +1,16 @@
+{
+  "prompts": {
+    "coding_system": {
+      "fingerprint": "cdfaad8e1d4df156bf68d4c39475fff7b2b3e895693ea71bc4bd3eec4c4e0e36",
+      "version": 1
+    },
+    "compaction_request": {
+      "fingerprint": "1a4edd9bee244ad514379a715b3a8e225a6546badcaa445659911372c78aad10",
+      "version": 1
+    },
+    "explorer_system": {
+      "fingerprint": "518c16916b102394063b3a0bf0c5967790babd1146335e66439475876959810c",
+      "version": 1
+    }
+  }
+}

@@ -38,7 +38,7 @@ builds one.
 
 ## Choose a provider
 
-The provider is chosen by its own YAML file. Copy one from `coding/src/coding_harness/configs/providers/`: `anthropic`,
+The provider is chosen by its own YAML file. Copy one from `agent/src/loris/configs/providers/`: `anthropic`,
 `bedrock`, `openai`, `deepseek` or `local`. There is no default: nobody should pay a provider they did
 not pick.
 

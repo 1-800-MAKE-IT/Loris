@@ -30,7 +30,6 @@ import click
 from base_harness.config import load_settings
 from base_harness.errors import ConfigurationError, HarnessError
 from base_harness.prompts import git_commit_of
-from coding_harness.application import CodingSettings, load_configuration
 from harness_evals.benchmark_check import check_suite
 from harness_evals.diagnosis import diagnose_run
 from harness_evals.docker import Docker
@@ -41,6 +40,7 @@ from harness_evals.evaluation_settings import (
 from harness_evals.report import report_text
 from harness_evals.run_records import RunRecord
 from harness_evals.suite_run import SuiteRun, run_suite
+from loris.application import LorisSettings, load_configuration
 
 _REPOSITORY: Final = Path(__file__).parents[3]
 _RUNS: Final = _REPOSITORY / "evals" / "runs"
@@ -89,7 +89,7 @@ def run(
                 suite=suite,
                 harness_commit=_harness_commit(must_be_clean=not check),
                 provider=provider,
-                settings=load_settings(settings, CodingSettings),
+                settings=load_settings(settings, LorisSettings),
             ),
             folder=_RUNS / label,
             keeps_images=keep_images,

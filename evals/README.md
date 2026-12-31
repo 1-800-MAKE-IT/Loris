@@ -1,7 +1,7 @@
 # The benchmark
 
 Measures the coding harness on [SWE-bench Pro V2](https://github.com/scaleapi/SWE-bench_Pro-os), and lets an agent
-explain each failure. [The plan](../docs/coding-harness-plan.md), section 11, says how the tasks were chosen, what counts
+explain each failure. [The plan](../docs/loris-plan.md), section 11, says how the tasks were chosen, what counts
 as done, and the rules against tuning on the tasks that measure it.
 
 ## Before the first run

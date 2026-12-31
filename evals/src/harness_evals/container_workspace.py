@@ -25,8 +25,8 @@ from itertools import count
 from typing import Final
 
 from base_harness.errors import ToolExecutionError
-from coding_harness.workspace import ProgramResult, ResolvedPath
 from harness_evals.docker import CommandResult, Container, DockerError
+from loris.workspace import ProgramResult, ResolvedPath
 
 _MAXIMUM_OUTPUT_BYTES: Final = 20_000_000
 _QUICK_SECONDS: Final = 120

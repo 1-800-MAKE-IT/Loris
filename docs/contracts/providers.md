@@ -147,7 +147,7 @@ Re-exports exactly: `ModelProvider`, `CompletionRequest`, `CompletionReply`, `Mo
 `ModelPrice`, `ModelTable`, `TimeoutSettings`, the three settings classes, `ProviderSettings`,
 `ProviderSettingsDocument`, the three providers and `build_model_provider`.
 
-Example provider files are in `coding/src/coding_harness/configs/providers/`.
+Example provider files are in `agent/src/loris/configs/providers/`.
 
 ### Tests
 - `test_providers_settings.py`: the discriminator, the `base_url` rule and the unique models.

@@ -1,7 +1,7 @@
 # Tests
 
 **Job: prove that the library does what its contracts say, without calling a real model.** The
-coding harness has its own tests, in `coding/tests`.
+coding harness has its own tests, in `agent/tests`.
 
 ```
 uv run python -m pytest                       # everything, the coding harness included

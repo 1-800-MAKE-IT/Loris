@@ -26,7 +26,6 @@ from typing import Any
 import pytest
 
 from base_harness.testing import FakeModelServer, WireSurface
-from coding_harness.application import load_configuration
 from harness_evals.docker import Docker
 from harness_evals.evaluation_settings import (
     BENCHMARK_CODING_SETTINGS,
@@ -34,6 +33,7 @@ from harness_evals.evaluation_settings import (
 )
 from harness_evals.run_records import RunRecord
 from harness_evals.suite_run import SuiteRun
+from loris.application import load_configuration
 
 TASK_FILE = """
 [environment]

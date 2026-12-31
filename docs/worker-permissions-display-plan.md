@@ -1,6 +1,6 @@
 # Plan: the worker subagent, permission modes and the live trace
 
-Date: 2026-12-31. Status: planned, not built. It extends [the main plan](coding-harness-plan.md) and is build rows
+Date: 2026-12-31. Status: planned, not built. It extends [the main plan](loris-plan.md) and is build rows
 9b to 9d there. Build exactly this. If something is missing or wrong, change this file first.
 
 Order: **A. permissions**, **B. worker**, **C. display**. The worker relies on the permissions, and the display shows
@@ -76,7 +76,7 @@ come on top, on the user's own machine only and not in the benchmark's container
 | `conversation/protected_places.py` (new) | `refusal_reason(call, workspace) -> str \| None`, pure: the safety floor |
 | `workspace/workspace.py` | `is_users_machine: bool`: true for `LocalWorkspace`, false in a container |
 | `conversation/tool_node.py` | Asks for the verdict again just before running, so that nothing refused can run by another way in |
-| `application/coding_settings.py`, `configs/settings/*.yaml` | `approval_mode` |
+| `application/loris_settings.py`, `configs/settings/*.yaml` | `approval_mode` |
 | `terminal/user_input.py`, `terminal/slash_commands.py`, `cli.py` | Shift+Tab, the mode line, `/mode plan` |
 
 ### A4. Tests
@@ -189,7 +189,7 @@ library events ──→ TraceRecorder ──→ Trace (plain data) ──→ tr
  (every agent)       (an EventSink)                            (pure)      text + trace + clock
 ```
 
-- The recorder is passed to `open_coding_harness` and joins the `EventDispatcher`. The events already have the agent's
+- The recorder is passed to `open_loris` and joins the `EventDispatcher`. The events already have the agent's
   path, tokens, cost, times and success, so the library does not change. LangGraph's stream still brings the reply text.
 - **One live region** holds the text, the trace and the clock. Two would overwrite each other.
 - **It never grows past the window.** Finished steps are printed above it for good; only open branches stay in it. When
@@ -209,7 +209,7 @@ library events ──→ TraceRecorder ──→ Trace (plain data) ──→ tr
 | `terminal/look.py` (new) | Every colour and icon, and the plain set |
 | `terminal/live_region.py` (new) | The only user of `rich.live.Live` |
 | `terminal/screen.py` | Shrinks: the spinner and the one-line tool calls move out |
-| `application/coding_harness.py` | Takes the extra event sinks |
+| `application/loris.py` | Takes the extra event sinks |
 
 ### C4. Tests
 

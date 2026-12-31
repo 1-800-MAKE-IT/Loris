@@ -24,7 +24,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from coding_harness.workspace.local_workspace import _find_bash
+from loris.workspace.local_workspace import _find_bash
 
 HOME = Path(sys.argv[1])
 CONTAINER_FOLDERS = re.compile(r"(?<![\w.])/(app|testbed|tests|logs|tmp)\b")

@@ -1,5 +1,5 @@
 # The benchmark: SWE-bench Pro V2 at commit 66f92766bba642462d4bbe5479e83f91f9211862.
-# Every key is documented in evaluation_settings.py; docs/coding-harness-plan.md, section 11,
+# Every key is documented in evaluation_settings.py; docs/loris-plan.md, section 11,
 # says how the tasks were chosen. No repository is both in a scored suite and tuned on.
 suites:
   development:

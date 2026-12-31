@@ -16,7 +16,7 @@ Contract under test
 - ``RESTRICTED_IMPORTS``: ``yaml`` only in ``config/settings_loading.py`` (all trees);
   the vendors' SDKs (``anthropic``, ``openai``, ``boto3``, ``botocore``) only in ``providers/``
   (library source); the library never
-  imports ``coding_harness`` or ``base_harness.testing``; only ``evals/`` imports
+  imports ``loris`` or ``base_harness.testing``; only ``evals/`` imports
   ``harness_evals``; the coding harness's source never
   imports ``base_harness.testing``, though its tests may.
 - ``CODING_PACKAGES``, lowest layer first: a package of the coding harness imports only the
@@ -51,7 +51,7 @@ DATA_PACKAGE = "prompt_templates"
 ROOT_PACKAGE = "<root>"
 
 LIBRARY_PREFIX = "src/base_harness/"
-CODING_PREFIX = "coding/src/coding_harness/"
+CODING_PREFIX = "agent/src/loris/"
 CODING_PACKAGES = ("workspace", "tools", "conversation", "chats", "application", "terminal")
 EVERY_TREE = ("",)
 
@@ -62,10 +62,10 @@ RESTRICTED_IMPORTS = [
     ("openai", (LIBRARY_PREFIX,), ("src/base_harness/providers/",)),
     ("boto3", (LIBRARY_PREFIX,), ("src/base_harness/providers/",)),
     ("botocore", (LIBRARY_PREFIX,), ("src/base_harness/providers/",)),
-    ("coding_harness", (LIBRARY_PREFIX,), ()),
-    ("harness_evals", (LIBRARY_PREFIX, "coding/"), ()),
+    ("loris", (LIBRARY_PREFIX,), ()),
+    ("harness_evals", (LIBRARY_PREFIX, "agent/"), ()),
     ("base_harness.testing", (LIBRARY_PREFIX,), ("src/base_harness/testing/",)),
-    ("base_harness.testing", ("coding/src/",), ()),
+    ("base_harness.testing", ("agent/src/",), ()),
 ]
 
 
@@ -179,7 +179,7 @@ def test_coding_packages_import_only_lower_ones(python_source_texts: dict[str, s
         allowed = CODING_PACKAGES[: CODING_PACKAGES.index(package) + 1]
         for module in imported_modules(path, text):
             parts = module.split(".")
-            if parts[0] == "coding_harness" and parts[1:2] and parts[1] not in allowed:
+            if parts[0] == "loris" and parts[1:2] and parts[1] not in allowed:
                 violations.append(f"{path}: {package} may not import {module}")
 
     assert violations == []

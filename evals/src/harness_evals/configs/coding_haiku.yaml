@@ -1,5 +1,5 @@
 # How the coding harness is set up for the benchmark, with configs/providers/anthropic.yaml.
-# Every key is documented in coding_harness/application/coding_settings.py.
+# Every key is documented in loris/application/loris_settings.py.
 main_model:
   model_identifier: claude-haiku-5-5
   max_tokens: 32000

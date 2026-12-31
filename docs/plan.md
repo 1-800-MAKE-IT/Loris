@@ -55,7 +55,7 @@ change is checked. The build is finished; its work packages and dated decision l
 
 ## Requirements
 
-**Two packages in one uv workspace.** The library `base_harness`; and `coding/`, the
+**Two packages in one uv workspace.** The library `base_harness`; and `agent/`, the
 coding harness. (`base_harness` itself has an example workflow and evals instead.) The library
 imports neither, and ships without them.
 

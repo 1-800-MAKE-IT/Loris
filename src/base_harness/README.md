@@ -68,7 +68,7 @@ RUNTIME = RuntimeSettings(
 
 
 PROVIDER_FILE = Path(
-    "coding/src/coding_harness/configs/providers/anthropic.yaml"
+    "agent/src/loris/configs/providers/anthropic.yaml"
 )  # it lists this agent's model
 PROVIDER = load_settings(PROVIDER_FILE, ProviderSettingsDocument).provider
 

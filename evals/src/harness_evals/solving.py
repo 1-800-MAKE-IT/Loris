@@ -30,16 +30,16 @@ from base_harness.errors import (
     ModelResponseInvalidError,
 )
 from base_harness.providers import ProviderSettings
-from coding_harness.application import CodingSettings, open_coding_harness
-from coding_harness.chats import ChatSession
-from coding_harness.terminal.one_shot import run_once
-from coding_harness.workspace import Workspace
 from harness_evals.benchmark_tasks import BenchmarkTask
 from harness_evals.container_workspace import open_repository
 from harness_evals.conversation_text import conversation_text
 from harness_evals.docker import Docker, DockerError
 from harness_evals.repository_changes import patch_between, snapshot
 from harness_evals.run_records import ATTEMPT_FILE, Attempt, Ending, write_record
+from loris.application import LorisSettings, open_loris
+from loris.chats import ChatSession
+from loris.terminal.one_shot import run_once
+from loris.workspace import Workspace
 
 
 async def solve(
@@ -47,7 +47,7 @@ async def solve(
     *,
     docker: Docker,
     provider_settings: ProviderSettings,
-    settings: CodingSettings,
+    settings: LorisSettings,
     minutes: float,
     folder: Path,
 ) -> Attempt:
@@ -87,14 +87,14 @@ async def solve(
 
 @asynccontextmanager
 async def _opened_chat(
-    settings: CodingSettings,
+    settings: LorisSettings,
     provider_settings: ProviderSettings,
     workspace: Workspace,
     folder: Path,
 ) -> AsyncIterator[ChatSession]:
     """Open a new chat over the container's repository."""
     async with (
-        open_coding_harness(
+        open_loris(
             settings,
             provider_settings,
             workspace=workspace,

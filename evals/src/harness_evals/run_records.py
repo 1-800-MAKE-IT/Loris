@@ -11,7 +11,7 @@ A run is ``<folder>/run.json`` (a ``RunRecord``) and one folder per task, with i
     model.patch        what the agent changed
     grader.txt         what the grading script printed; tests.txt: what the tests printed
     diagnosis.json     from ``diagnose``
-    home/              the stored chat; ``coding-harness`` can open it
+    home/              the stored chat; ``loris`` can open it
 
 An attempt that was stopped is moved to ``<short name>-stopped-<number>`` and kept: it was paid.
 
@@ -33,7 +33,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from base_harness.config import HarnessDataModel
-from coding_harness.application import CodingSettings
+from loris.application import LorisSettings
 
 ATTEMPT_FILE = "attempt.json"
 RESULT_FILE = "result.json"
@@ -49,7 +49,7 @@ class RunRecord(HarnessDataModel):
     suite: str
     harness_commit: str
     provider: str
-    settings: CodingSettings
+    settings: LorisSettings
 
 
 class Attempt(HarnessDataModel):

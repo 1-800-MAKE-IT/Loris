@@ -1,8 +1,8 @@
-# CLAUDE.md (base-coding-harness)
+# CLAUDE.md (loris)
 
 Read before changing anything:
 1. `.scratch/STATE.md` (local, git-ignored) if it exists: the current position and next actions.
-2. `docs/coding-harness-plan.md`: the specification of the coding harness and its build order.
+2. `docs/loris-plan.md`: the specification of the coding harness and its build order.
    `docs/plan.md` has the library's principles, requirements and how a change is checked.
 3. `docs/architecture.md`: how it works, and the coding rules (§9). The packages and their
    layers are in `src/base_harness/README.md`, the design decisions in `docs/blueprint.md`.
@@ -53,7 +53,7 @@ Read before changing anything:
 - Every library agent (including supervisors and the explorer) ends in Pydantic-validated output via
   `emit_output`. A chat turn is the one exception: it ends when the model replies without a tool call.
 - Respect the import layers (`src/base_harness/README.md`). The library never imports
-  `coding_harness` or `base_harness.testing`.
+  `loris` or `base_harness.testing`.
 - **Never overfit to the benchmark.** A change needs a reason that makes sense without it. No prompt, tool or
   comment names a benchmark task, its repository or its language (plan section 11).
 - Every file starts with a long contract docstring; ≤200 lines; no acronyms in names.

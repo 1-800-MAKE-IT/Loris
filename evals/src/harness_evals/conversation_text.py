@@ -15,7 +15,7 @@ import json
 from collections.abc import Mapping, Sequence
 
 from base_harness.types import text_of_message, tool_calls_in_message
-from coding_harness.chats import Turn
+from loris.chats import Turn
 
 
 def conversation_text(turns: Sequence[Turn]) -> str:
