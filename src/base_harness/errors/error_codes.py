@@ -65,3 +65,4 @@ class ErrorCode(StrEnum):
     # ---- Agents ----
     AGENT_ERROR = "agent.error"
     AGENT_ITERATION_LIMIT_EXCEEDED = "agent.iteration_limit_exceeded"
+    AGENT_REVIEW_FAILED = "agent.review_failed"

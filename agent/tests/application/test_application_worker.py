@@ -12,7 +12,7 @@ Contract under test (``worker.py``, ``agents.py``, ``review_node.py``, approvals
 The model is scripted per agent, by a phrase of its system prompt.
 """
 
-from collections.abc import AsyncIterator, Callable, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AbstractAsyncContextManager
 from pathlib import Path
 from typing import Any
@@ -20,7 +20,6 @@ from typing import Any
 from base_harness.testing import (
     FakeModelServer,
     RoutedPolicy,
-    ScriptedPolicy,
     SimulatedReply,
     text_reply,
     tool_use_reply,
@@ -28,9 +27,10 @@ from base_harness.testing import (
 from loris.chats import ApprovalNeeded, ChatPhase, ChatSession, ChatUpdate
 
 type Opener = Callable[..., AbstractAsyncContextManager[ChatSession]]
+type Agents = Callable[..., RoutedPolicy]
+type Answerer = Callable[..., Awaitable[ChatUpdate]]
 
 BRIEF = {"task": "Write one and two.", "context": "ran.txt is new.", "done_when": "Both exist."}
-ACCEPTED = text_reply('{"approved": true, "feedback": ""}')
 
 
 def writes(word: str) -> SimulatedReply:
@@ -41,23 +41,6 @@ def writes(word: str) -> SimulatedReply:
 STEPS = [writes("one"), writes("two"), text_reply("Both are written.")]
 
 
-def agents(
-    worker: Sequence[SimulatedReply],
-    *,
-    verdicts: Sequence[SimulatedReply] = (ACCEPTED,),
-    main: Sequence[SimulatedReply] | None = None,
-) -> RoutedPolicy:
-    main = main or [tool_use_reply("delegate_to_worker", BRIEF), text_reply("All done.")]
-
-    return RoutedPolicy(
-        {
-            "You check the finished work of worker": ScriptedPolicy(verdicts),
-            "You are the worker": ScriptedPolicy(worker),
-            "You are Loris": ScriptedPolicy(main),
-        }
-    )
-
-
 def requests_of(server: FakeModelServer, phrase: str) -> list[Any]:
     return [request for request in server.journal.requests if phrase in request.system_text]
 
@@ -66,22 +49,8 @@ async def follow(updates: AsyncIterator[ChatUpdate]) -> ChatUpdate:
     return [update async for update in updates][-1]
 
 
-async def answer(
-    session: ChatSession, approved: bool, *, allowed_commands: Sequence[str] = ()
-) -> ChatUpdate:
-    requests = (await session.status()).approval_requests
-    decision: Any = {"approved": approved, "feedback": ""}
-
-    return await follow(
-        session.answer(
-            {request["tool_call_identifier"]: decision for request in requests},
-            allowed_commands=allowed_commands,
-        )
-    )
-
-
 async def test_a_worker_stops_for_each_approval_and_repeats_nothing(
-    open_program: Opener, tmp_path: Path
+    open_program: Opener, tmp_path: Path, agents: Agents, answer: Answerer
 ) -> None:
     written = tmp_path / "project" / "ran.txt"
 
@@ -114,7 +83,7 @@ async def test_a_worker_stops_for_each_approval_and_repeats_nothing(
 
 
 async def test_no_holds_when_the_mode_changes_meanwhile(
-    open_program: Opener, tmp_path: Path
+    open_program: Opener, tmp_path: Path, agents: Agents, answer: Answerer
 ) -> None:
     with FakeModelServer(agents([STEPS[0], text_reply("Refused.")])) as server:
         async with open_program(server) as session:
@@ -126,7 +95,9 @@ async def test_no_holds_when_the_mode_changes_meanwhile(
     assert not (tmp_path / "project" / "ran.txt").exists()
 
 
-async def test_always_holds_for_the_rest_of_the_worker_and_the_chat(open_program: Opener) -> None:
+async def test_always_holds_for_the_rest_of_the_worker_and_the_chat(
+    open_program: Opener, agents: Agents, answer: Answerer
+) -> None:
     again = [writes("one"), writes("two"), writes("one"), text_reply("Done.")]
     main = [tool_use_reply("delegate_to_worker", BRIEF), writes("two"), text_reply("All done.")]
 
@@ -140,7 +111,9 @@ async def test_always_holds_for_the_rest_of_the_worker_and_the_chat(open_program
     server.journal.assert_no_failures()
 
 
-async def test_a_dropped_question_says_that_files_may_have_changed(open_program: Opener) -> None:
+async def test_a_dropped_question_says_that_files_may_have_changed(
+    open_program: Opener, agents: Agents, answer: Answerer
+) -> None:
     main = [tool_use_reply("delegate_to_worker", BRIEF), text_reply("Stopped.")]
 
     with FakeModelServer(agents(STEPS, main=main)) as server:
@@ -154,7 +127,7 @@ async def test_a_dropped_question_says_that_files_may_have_changed(open_program:
     assert "did not run" not in result
 
 
-async def test_rejected_work_goes_back_once(open_program: Opener) -> None:
+async def test_rejected_work_goes_back_once(open_program: Opener, agents: Agents) -> None:
     rejected = text_reply('```json\n{"approved": false, "feedback": "b.txt was missed."}\n```')
     replies = [text_reply("Done."), text_reply("Now b.txt too.")]
 
@@ -169,7 +142,9 @@ async def test_rejected_work_goes_back_once(open_program: Opener) -> None:
     assert "Now b.txt too." in str(requests_of(server, "You are Loris")[1].messages)
 
 
-async def test_a_poor_brief_and_an_endless_worker_are_sent_back(open_program: Opener) -> None:
+async def test_a_poor_brief_and_an_endless_worker_are_sent_back(
+    open_program: Opener, agents: Agents
+) -> None:
     write = {"path": "a.txt", "content": "x"}
     main = [
         tool_use_reply("delegate_to_worker", {"task": "Do it."}),
@@ -184,5 +159,5 @@ async def test_a_poor_brief_and_an_endless_worker_are_sent_back(open_program: Op
 
     _, poor, stopped = requests_of(server, "You are Loris")
     assert "done_when" in str(poor.messages[-1])
-    assert "unfinished after 2 replies. It worked on a.txt" in str(stopped.messages[-1])
+    assert "unfinished after 2 replies. It changed a.txt" in str(stopped.messages[-1])
     assert len(requests_of(server, "You are the worker")) == 2

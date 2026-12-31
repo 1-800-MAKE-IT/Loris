@@ -6,8 +6,8 @@ Contract
 ``storage.lock`` while using it. ``system_prompt`` is for a chat without messages; an older chat
 keeps its own. ``limits`` are the caps of each turn (``turn_limits.py``).
 - ``send(text)``: a new turn. ``continue_turn()``: goes on with one that was cut off.
-  ``answer(decisions, *, allowed_commands=())``: goes on after ``ApprovalNeeded``;
-  ``allowed_commands`` are allowed from now on. Each yields ``ChatUpdate``s as they happen.
+  ``answer(decisions, *, allowed_commands=())``: goes on after ``ApprovalNeeded``, with decisions
+  by ``question_identifier`` and commands to allow from now on. Each yields ``ChatUpdate``s.
 - ``compact()``: shortens the conversation now. ``branch(number)``: stores a new chat with all
   before that turn, and returns its record. ``turns()`` and ``status()``: read the chat.
 - ``record``, and ``approval_mode``, which may be changed at any time.

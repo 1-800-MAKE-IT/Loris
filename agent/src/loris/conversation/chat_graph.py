@@ -36,7 +36,6 @@ from loris.conversation.chat_dependencies import ChatDependencies
 from loris.conversation.chat_state import (
     ChatState,
     is_turn_over,
-    reply_count,
     unanswered_calls,
 )
 from loris.conversation.compaction_node import build_compaction_node
@@ -66,9 +65,9 @@ def build_chat_graph(
             return REQUEST_APPROVAL if open_requests(state, config, dependencies) else RUN_TOOL
 
         if is_turn_over(state["entries"]):
-            return REVIEW if reviewer is not None and not state["is_reviewed"] else END
+            return REVIEW if reviewer is not None and state["review"] is None else END
 
-        if maximum_replies is not None and reply_count(state["entries"]) >= maximum_replies:
+        if maximum_replies is not None and state["replies"] >= maximum_replies:
             return END
 
         is_too_long = context_size(state) > dependencies.compact_at_tokens

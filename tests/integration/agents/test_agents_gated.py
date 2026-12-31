@@ -31,7 +31,7 @@ from base_harness.agents import (
     GateVerdict,
 )
 from base_harness.config import HarnessDataModel
-from base_harness.errors import ModelResponseInvalidError
+from base_harness.errors import AgentReviewFailedError
 from base_harness.models import ModelSettings
 from base_harness.runtime import (
     AgentRuntimeOverrides,
@@ -186,7 +186,7 @@ async def test_an_invalid_verdict_ends_the_run(
     root_config: RunnableConfig,
     agent_settings: SettingsFactory,
 ) -> None:
-    with pytest.raises(ModelResponseInvalidError, match="did not match its schema"):
+    with pytest.raises(AgentReviewFailedError, match="no usable verdict"):
         await run_gated_agent(
             open_agent_dependencies,
             root_config,

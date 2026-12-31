@@ -50,7 +50,7 @@ def build_model_node(
         context = read_run_context(config)
         cost_before = context.budget.estimated_cost
         write = get_stream_writer()
-        update: dict[str, object] = {"approvals": {}}
+        update: dict[str, object] = {"approvals": {}, "replies": state["replies"] + 1}
 
         try:
             response = await dependencies.model_client.call(

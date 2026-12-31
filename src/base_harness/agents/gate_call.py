@@ -14,7 +14,8 @@ Public name:
 
 A server that does not enforce the schema may put the verdict in a Markdown code fence, so one
 fence around the whole reply is taken off. A reply that still is not a verdict is asked for once
-more. After that ``ModelResponseInvalidError`` is raised: a gate never fails open.
+more, as is one that was cut off. After that ``AgentReviewFailedError`` is raised: a gate never
+fails open.
 
 ``GatedReactAgent`` uses it through its gate node, and so may any other graph with a gate.
 
@@ -33,7 +34,7 @@ from pydantic import ValidationError
 from base_harness.agents.gate import Gate, GateVerdict
 from base_harness.agents.loop_parts import scope_of
 from base_harness.agents.transcript import render_transcript
-from base_harness.errors import ModelResponseInvalidError
+from base_harness.errors import AgentReviewFailedError, ModelOutputTruncatedError
 from base_harness.models import ModelClient, ModelRequest
 from base_harness.observability import EventDispatcher, GateVerdictIssued
 from base_harness.prompts import PromptLibrary
@@ -96,16 +97,13 @@ async def ask_verifier(
     usage = TokenUsage()
 
     for attempt in range(1, _ATTEMPTS + 1):
-        response = await model_client.call(request)
-        usage += response.usage
-
         try:
+            response = await model_client.call(request)
+            usage += response.usage
             verdict = _verdict_in(text_of_message(response.message))
-        except ValidationError as error:
+        except (ValidationError, ModelOutputTruncatedError) as error:
             if attempt == _ATTEMPTS:
-                raise ModelResponseInvalidError(
-                    "The gate verdict did not match its schema."
-                ) from error
+                raise AgentReviewFailedError("The reviewer gave no usable verdict.") from error
         else:
             break
 

@@ -144,7 +144,7 @@ class TerminalChat:
             is_command_call = request["tool_name"] == "bash"
             decision = await self._user_input.read_decision(can_allow_always=is_command_call)
 
-            decisions[request["tool_call_identifier"]] = ApprovalDecision(
+            decisions[request["question_identifier"]] = ApprovalDecision(
                 approved=decision.is_approved, feedback=decision.feedback
             )
 

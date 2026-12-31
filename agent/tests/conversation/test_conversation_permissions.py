@@ -93,7 +93,8 @@ def test_every_tool_has_a_rule_and_an_unknown_one_is_not_asked_about(
         tool_names=names,
         permissions=RunPermissions("ask"),
         workspace=workspace,
-        agent_name="coding_agent",
+        agent_name="",
+        asking_step="step",
     )
 
     assert requests == []
@@ -107,7 +108,7 @@ def test_every_tool_has_a_rule_and_an_unknown_one_is_not_asked_about(
         ("write_file", {"path": "main.py"}, True),
         ("write_file", {"path": ".loris/notes/task/STATE.md"}, False),
         ("write_file", {"path": ".loris/notes/../../main.py"}, True),
-        ("delegate_to_worker", {}, True),
+        ("delegate_to_worker", {}, False),
         ("read_file", {"path": "main.py"}, False),
         ("search_files", {}, False),
         ("delegate_to_explorer", {}, False),

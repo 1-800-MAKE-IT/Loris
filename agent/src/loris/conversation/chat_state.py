@@ -6,6 +6,7 @@ Contract
   messages of its own (``"harness"``), so the role alone does not say what the user typed. A
   ``"summary"`` stands for everything before it.
 - ``ApprovalDecision``: ``{approved, feedback}``: the user's answer about one tool call.
+- ``Review``: ``{outcome, feedback}``: what a gate said, or that it gave no usable verdict.
 - ``ChatState``: the graph's state.
   - ``entries``: complete and append-only. Nothing is ever changed or removed;
   - ``system_prompt``: rendered once, when the chat began, so that the model's cache and its
@@ -15,7 +16,9 @@ Contract
   - ``approvals``: the decisions about the current reply, by tool call identifier;
   - ``allowed_commands``: the commands the user always allows in this chat. Append-only: while a
     worker runs, several answers can add to it before the step around the worker is saved;
-  - ``is_reviewed``: whether a subagent's finished work was judged; the main agent's never is;
+  - ``replies``: how often the model was asked, replies that were discarded included;
+  - ``review``: what the gate said about a subagent's work; ``None`` until then, and always for
+    the main agent;
   - ``estimated_cost``: of every step of the chat that finished; 0 for a model without prices.
     What a failed step cost counts towards the turn's caps, but not here.
 - ``new_chat_state(system_prompt)``; ``user_entry(text)``, ``harness_entry(text)``,
@@ -24,7 +27,6 @@ Contract
   no result yet, in order.
 - ``is_turn_over(entries) -> bool``: whether the user is next: nothing was said, or the last entry
   is a reply without unanswered calls. A summary after it changes nothing.
-- ``reply_count(entries) -> int``: how many replies the model gave.
 
 Storage: ``DeltaChannel`` saves only what a step adds. A plain field is saved whole at every
 step, so the two long fields use it. Wrapping each message in an entry also keeps LangGraph from
@@ -65,6 +67,13 @@ class ApprovalDecision(TypedDict):
     feedback: str
 
 
+class Review(TypedDict):
+    """What a gate said about finished work."""
+
+    outcome: Literal["approved", "rejected", "no_verdict"]
+    feedback: str
+
+
 # ---- Reducers: LangGraph calls them with the current value and the new writes ----
 
 
@@ -90,7 +99,8 @@ class ChatState(TypedDict):
     context_tokens: int
     approvals: dict[str, ApprovalDecision]
     allowed_commands: Annotated[list[str], add]
-    is_reviewed: bool
+    replies: int
+    review: Review | None
     estimated_cost: float
 
 
@@ -103,7 +113,8 @@ def new_chat_state(system_prompt: str) -> ChatState:
         context_tokens=0,
         approvals={},
         allowed_commands=[],
-        is_reviewed=False,
+        replies=0,
+        review=None,
         estimated_cost=0.0,
     )
 
@@ -158,8 +169,3 @@ def is_turn_over(entries: Sequence[ChatEntry]) -> bool:
     ends_with_reply = origins[-1:] == ["model"] or origins == ["model", "summary"]
 
     return not entries or (ends_with_reply and not unanswered_calls(entries))
-
-
-def reply_count(entries: Sequence[ChatEntry]) -> int:
-    """Return how many replies the model gave."""
-    return sum(entry["origin"] == "model" for entry in entries)

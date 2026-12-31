@@ -8,8 +8,10 @@ Contract
   the work of a subagent is over and was not reviewed yet.
   - The reviewer gets the first entry, which is the task, the whole conversation, and the last
     reply as the output.
-  - Approved: the update only marks the work as reviewed, so the graph ends.
+  - The update holds the ``review``. Approved: the graph ends.
   - Rejected: it also adds the feedback as an entry of the harness, so the model goes on.
+  - No usable verdict: the graph ends too. Finished work is not lost to a bad reviewer, and the
+    ``review`` says that nobody checked it.
   - Either way it happens once: the work after a rejection is not reviewed again. What it cost
     is added to ``estimated_cost``.
 
@@ -22,14 +24,15 @@ This module does NOT decide what is good enough (the gate's prompt does).
 """
 
 from collections.abc import Awaitable, Callable, Mapping, Sequence
-from typing import Protocol
+from typing import Any, Protocol
 
 from langchain_core.runnables import RunnableConfig
 
 from base_harness.agents.gate_call import VerifierAnswer
+from base_harness.errors import AgentReviewFailedError
 from base_harness.runtime import RunContext, read_run_context
 from base_harness.types import ConversationMessage, text_of_message
-from loris.conversation.chat_state import ChatState, harness_entry
+from loris.conversation.chat_state import ChatState, Review, harness_entry
 
 
 class Reviewer(Protocol):
@@ -50,32 +53,36 @@ class Reviewer(Protocol):
 def build_review_node(reviewer: Reviewer) -> Callable[..., Awaitable[dict[str, object]]]:
     """Return the step that has a subagent's work checked."""
 
-    async def review(state: ChatState, config: RunnableConfig) -> dict[str, object]:
+    async def review_work(state: ChatState, config: RunnableConfig) -> dict[str, object]:
         """Have the work judged; send it back if it is not sufficient."""
         messages = [entry["message"] for entry in state["entries"]]
         context = read_run_context(config)
         cost_before = context.budget.estimated_cost
 
-        answer = await reviewer(
-            task=text_of_message(messages[0]),
-            messages=messages,
-            candidate_output={"report": text_of_message(messages[-1])},
-            context=context,
-        )
+        try:
+            answer = await reviewer(
+                task=text_of_message(messages[0]),
+                messages=messages,
+                candidate_output={"report": text_of_message(messages[-1])},
+                context=context,
+            )
+        except AgentReviewFailedError:
+            review = Review(outcome="no_verdict", feedback="")
+        else:
+            verdict = answer.verdict
+            outcome: Any = "approved" if verdict.approved else "rejected"
+            review = Review(outcome=outcome, feedback=verdict.feedback)
 
-        update: dict[str, object] = {
-            "is_reviewed": True,
-            "estimated_cost": (
-                state["estimated_cost"] + context.budget.estimated_cost - cost_before
-            ),
+        cost = context.budget.estimated_cost - cost_before
+        is_rejected = review["outcome"] == "rejected"
+
+        return {
+            "review": review,
+            "estimated_cost": state["estimated_cost"] + cost,
+            "entries": [harness_entry(_rejection(review["feedback"]))] if is_rejected else [],
         }
 
-        if not answer.verdict.approved:
-            update["entries"] = [harness_entry(_rejection(answer.verdict.feedback))]
-
-        return update
-
-    return review
+    return review_work
 
 
 def _rejection(feedback: str) -> str:

@@ -63,5 +63,6 @@ ERROR_CATALOGUE: Mapping[ErrorCode, type[HarnessError]] = MappingProxyType(
         # Agents
         ErrorCode.AGENT_ERROR: agent_errors.AgentError,
         ErrorCode.AGENT_ITERATION_LIMIT_EXCEEDED: agent_errors.AgentIterationLimitError,
+        ErrorCode.AGENT_REVIEW_FAILED: agent_errors.AgentReviewFailedError,
     }
 )

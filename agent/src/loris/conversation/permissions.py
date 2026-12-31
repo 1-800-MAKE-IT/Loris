@@ -4,7 +4,8 @@ Contract
 --------
 - ``refusal_reason(call, *, mode, workspace) -> str | None``: what the model is told about a call
   that must not run, whoever approves it; ``None``: it may be considered.
-  - In ``plan`` nothing changes but the agent's own notes: no command, no other file, no worker.
+  - In ``plan`` nothing changes but the agent's own notes: no command and no other file. A worker
+    may start: it is held to the same rule, and one that waited when the mode changed can report.
   - On the user's own machine the safety floor of ``protected_places.py`` holds in every mode. A
     workspace that ``is_disposable``, a container, has none.
 - ``approval_reason(call, *, permissions, workspace) -> str | None``: why the call needs approval,
@@ -16,7 +17,9 @@ Contract
   - Changing anything in a ``.git`` folder needs it: git runs commands that its files name.
   - Arguments of the wrong form do not: the tool answers them with an error and does nothing.
   - A tool without a rule does, so that a new tool cannot slip through.
-- ``ApprovalRequest``: what the user is shown about one call, and which agent asks.
+- ``ApprovalRequest``: what the user is shown about one call, and which agent asks. Its
+  ``question_identifier`` is unique for this question, unlike the call's identifier: a server may
+  use that again.
 - ``approval_requests(calls, *, decided, tool_names, ...)``: the requests for the calls that need
   approval and have no decision. Left out: a tool that does not exist, and a refused call.
 
@@ -38,7 +41,7 @@ from loris.workspace import ResolvedPath, Workspace, is_note
 _FREE_TOOLS: Final = frozenset(
     {"search_files", "web_search", "load_skill", "delegate_to_explorer", "delegate_to_worker"}
 )
-_CHANGING_TOOLS: Final = frozenset({"bash", "edit_file", "write_file", "delegate_to_worker"})
+_CHANGING_TOOLS: Final = frozenset({"bash", "edit_file", "write_file"})
 
 _ONLY_PLANNING: Final = (
     "Not run: this chat is in plan mode, which only reads; you may write only your own notes. "
@@ -49,6 +52,7 @@ _ONLY_PLANNING: Final = (
 class ApprovalRequest(TypedDict):
     """One tool call the user must decide about, as plain data that can be stored."""
 
+    question_identifier: str
     tool_call_identifier: str
     agent_name: str
     tool_name: str
@@ -135,6 +139,11 @@ def _file_reason(file: ResolvedPath, *, changes_file: bool, asks_about_changes: 
 # ---- All the calls of a reply ----
 
 
+def question_identifier(asking_step: str, call: ToolCall) -> str:
+    """Return the name of the question that one step of a graph asks about ``call``."""
+    return f"{asking_step}/{call.tool_call_identifier}"
+
+
 def approval_requests(
     calls: Sequence[ToolCall],
     *,
@@ -143,6 +152,7 @@ def approval_requests(
     permissions: RunPermissions,
     workspace: Workspace,
     agent_name: str,
+    asking_step: str,
 ) -> list[ApprovalRequest]:
     """Return a request for each call that needs approval and has no decision."""
     requests: list[ApprovalRequest] = []
@@ -161,6 +171,7 @@ def approval_requests(
 
             requests.append(
                 ApprovalRequest(
+                    question_identifier=question_identifier(asking_step, call),
                     tool_call_identifier=call.tool_call_identifier,
                     agent_name=agent_name,
                     tool_name=call.tool_name,

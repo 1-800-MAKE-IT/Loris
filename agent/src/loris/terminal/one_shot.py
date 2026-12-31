@@ -46,7 +46,7 @@ async def run_once(
     last = await _follow(session.send(task), report)
 
     while isinstance(last, ApprovalNeeded):
-        refusals = {request["tool_call_identifier"]: _REFUSAL for request in last.requests}
+        refusals = {request["question_identifier"]: _REFUSAL for request in last.requests}
         last = await _follow(session.answer(refusals), report)
 
     assert isinstance(last, TurnFinished)  # A turn has no other last update.

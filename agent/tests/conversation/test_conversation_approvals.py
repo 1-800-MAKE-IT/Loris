@@ -64,14 +64,14 @@ async def test_decisions_are_asked_for_together_and_followed(
             assert list(tmp_path.iterdir()) == []
 
             # ---- One decision is missing: only that call is asked about again ----
-            write_id, command_id = (request["tool_call_identifier"] for request in (write, command))
-            yes, no = (True, ""), (False, "Use a tool.")
-            await chat.run(RESUME, chat.config(decisions=answers(**{write_id: yes})))
-            assert await requests_of(chat, config) == [command]
+            write_id = write["question_identifier"]
+            await chat.run(RESUME, chat.config(decisions=answers(**{write_id: (True, "")})))
+            [again] = await requests_of(chat, config)
+            assert again == {**command, "question_identifier": again["question_identifier"]}
             assert list(tmp_path.iterdir()) == []
 
             # ---- Complete: the refusal reaches the model ----
-            decisions = answers(**{write_id: yes, command_id: no})
+            decisions = answers(**{again["question_identifier"]: (False, "Use a tool.")})
             state, _ = await chat.run(RESUME, chat.config(decisions=decisions))
 
     assert [path.name for path in tmp_path.iterdir()] == ["yes.txt"]
@@ -94,7 +94,7 @@ async def test_a_refusal_counts_after_the_mode_was_changed(
         async with open_chat(server) as chat:
             await chat.run(FIRST_TURN, chat.config("ask"))
             [request] = await requests_of(chat, chat.config("ask"))
-            refused = answers(**{request["tool_call_identifier"]: (False, "")})
+            refused = answers(**{request["question_identifier"]: (False, "")})
             state, _ = await chat.run(RESUME, chat.config("auto", decisions=refused))
 
     assert [path.name for path in tmp_path.iterdir()] == ["second.txt"]

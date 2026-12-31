@@ -10,7 +10,7 @@ Contract
 - ``RunPermissions``: a frozen, slotted dataclass:
   - ``mode``;
   - ``allowed_commands``: the exact commands that the user always allows in this chat;
-  - ``decisions``: the user's answers to what was asked last, by tool call identifier.
+  - ``decisions``: the user's answers to what was asked last, by ``question_identifier``.
 - ``with_permissions(config, permissions) -> RunnableConfig``: a new config that carries them.
 - ``read_permissions(config) -> RunPermissions``. ``ConfigurationError`` when there are none, so a
   run without limits cannot start by mistake.

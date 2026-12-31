@@ -193,7 +193,7 @@ where `VerifierAnswer` is a frozen dataclass `{verdict: GateVerdict, usage: Toke
    `output_schema=GateVerdict.model_json_schema()`. Run overrides do not apply to the gate.
 3. The reply is validated strictly as a `GateVerdict`. One Markdown code fence around it is taken off,
    because a server that does not enforce the schema may add one. A reply that is no verdict is asked for once
-   more; the second raises `ModelResponseInvalidError("The gate verdict did not match its schema.")`.
+   more; the second raises `AgentReviewFailedError("The reviewer gave no usable verdict.")`, which a supervisor can act on.
 4. It emits `GateVerdictIssued`.
 
 Any graph with a gate may use it. What happens to rejected work is up to its caller.

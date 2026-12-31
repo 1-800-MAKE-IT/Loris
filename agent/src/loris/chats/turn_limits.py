@@ -27,7 +27,7 @@ from base_harness.runtime import (
 )
 from base_harness.types import AgentName, ThreadId
 
-_AGENT_NAME: Final = AgentName("coding_agent")
+_AGENT_NAME: Final = AgentName("loris")
 _RECURSION_LIMIT: Final = 10_000
 
 

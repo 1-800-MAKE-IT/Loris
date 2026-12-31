@@ -20,7 +20,11 @@ This package imports only the standard library. It does NOT translate third-part
 exceptions; each package that raises these does that at its own boundary.
 """
 
-from base_harness.errors.agent_errors import AgentError, AgentIterationLimitError
+from base_harness.errors.agent_errors import (
+    AgentError,
+    AgentIterationLimitError,
+    AgentReviewFailedError,
+)
 from base_harness.errors.base_error import HarnessError
 from base_harness.errors.configuration_errors import ConfigurationError
 from base_harness.errors.error_catalogue import ERROR_CATALOGUE
@@ -57,6 +61,7 @@ __all__ = [
     "ERROR_CATALOGUE",
     "AgentError",
     "AgentIterationLimitError",
+    "AgentReviewFailedError",
     "ConfigurationError",
     "DuplicateToolError",
     "ErrorCode",

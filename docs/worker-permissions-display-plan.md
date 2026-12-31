@@ -54,7 +54,12 @@ outer graph only, where a worker cannot see them.
 - The mode is always visible in the line under the prompt. `auto` is red.
 - In `plan` a refused call tells the model to describe the change instead. The mode is not in the system prompt, which
   never changes within a chat.
-- A mode covers every agent. A subagent never has more rights than the main one.
+- A mode covers every agent. A subagent never has more rights than the main one. So `plan` need not refuse a worker:
+  its own calls are refused, and one that was waiting when the mode changed can still report what it did.
+- An answer belongs to one question (`question_identifier`: the step that asked, and the call). A server may give a
+  later call the same identifier, and that call is asked about again.
+- The safety floor judges what a command acts on, not the words in it. `shell_commands.py` reads the script,
+  `command_targets.py` says what each program changes, and `protected_places.py` decides.
 
 ### A2. The safety floor: rules in code, in every mode
 

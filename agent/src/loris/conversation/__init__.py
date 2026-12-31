@@ -3,8 +3,9 @@
 Contract
 --------
 Re-exports, from its modules:
-- ``chat_state.py``: ``ChatState``, ``ChatEntry``, ``ApprovalDecision``, ``new_chat_state``,
-  ``user_entry``, ``tool_result_entry``, ``unanswered_calls`` and ``is_turn_over``;
+- ``chat_state.py``: ``ChatState``, ``ChatEntry``, ``ApprovalDecision``, ``Review``,
+  ``new_chat_state``, ``user_entry``, ``tool_result_entry``, ``unanswered_calls`` and
+  ``is_turn_over``;
 - ``model_view.py``: ``entries_size``;
 - ``compaction_node.py``: ``build_compaction_node``, for shortening between turns;
 - ``permissions.py``: ``ApprovalRequest``;
@@ -27,6 +28,7 @@ from loris.conversation.chat_state import (
     ApprovalDecision,
     ChatEntry,
     ChatState,
+    Review,
     is_turn_over,
     new_chat_state,
     tool_result_entry,
@@ -55,6 +57,7 @@ __all__ = [
     "ChatEntry",
     "ChatGraph",
     "ChatState",
+    "Review",
     "Reviewer",
     "RunPermissions",
     "TextPiece",

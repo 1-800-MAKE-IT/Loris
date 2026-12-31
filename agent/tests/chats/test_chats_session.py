@@ -41,7 +41,7 @@ async def last(updates: AsyncIterator[ChatUpdate]) -> ChatUpdate:
 
 def approval_of(update: ChatUpdate) -> dict[str, Any]:
     assert isinstance(update, ApprovalNeeded)
-    return {request["tool_call_identifier"]: YES for request in update.requests}
+    return {request["question_identifier"]: YES for request in update.requests}
 
 
 def texts(request: Any) -> list[str]:
