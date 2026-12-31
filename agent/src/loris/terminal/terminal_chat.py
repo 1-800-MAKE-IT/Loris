@@ -60,6 +60,8 @@ class TerminalChat:
         if turns := await self._session.turns():
             self._screen.show_turn(turns[-1])
 
+        self._context_tokens = (await self._session.status()).context_tokens
+        self._begin_response()  # What the screen still has is from another chat.
         wants_to_leave = False
 
         while True:
@@ -120,7 +122,7 @@ class TerminalChat:
     def _status_line(self) -> StyleAndTextTuples:
         """Return the line under the prompt."""
         options = self._session.options
-        bar = context_bar(self._context_tokens, options.compact_at_tokens, self._screen.look)
+        bar = context_bar(self._context_tokens, options.compact_at_tokens)
 
         return mode_line(options.approval_mode, bar)
 

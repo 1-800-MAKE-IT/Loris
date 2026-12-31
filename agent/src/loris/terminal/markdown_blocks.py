@@ -24,7 +24,7 @@ from typing import Final
 from markdown_it import MarkdownIt
 from rich.markdown import Markdown
 
-_FENCES: Final = ("```", "~~~")
+FENCES: Final = ("```", "~~~")
 
 # The parser that Rich uses itself, except that HTML is plain text.
 _PARSER: Final = MarkdownIt(options_update={"html": False}).enable(["strikethrough", "table"])
@@ -81,7 +81,7 @@ def _end_of_finished_blocks(text: str) -> int:
             # Only a line of the same marks, at least as many, closes a code block.
             if content.startswith(open_fence) and not content.strip(open_fence[0]):
                 open_fence = ""
-        elif content.startswith(_FENCES):
+        elif content.startswith(FENCES):
             open_fence = content[: len(content) - len(content.lstrip(content[0]))]
 
         follows_empty_line = not content

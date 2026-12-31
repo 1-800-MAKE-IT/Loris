@@ -208,6 +208,7 @@ class ChatSession:
   It is one object that every chat of the program shares, so a choice stays when they go to another chat. Its values
   travel in the run config (`RunPermissions`), which a worker inherits.
 - **Deleting** removes the record and every checkpoint, under the chat's lock, so never one that is open.
+- **`/model` refuses** a chat over the other provider's `compact_at_tokens`: shortening it there would first send all of it.
 
 ## 6. Compaction
 

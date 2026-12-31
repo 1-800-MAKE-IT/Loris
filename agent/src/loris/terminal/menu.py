@@ -3,8 +3,9 @@
 Contract
 --------
 ``async pick(rows, *, keys, start=0, input=None, output=None) -> Picked | None``:
-- shows ``rows`` below the cursor, at most ``VISIBLE_ROWS`` at a time, with the one at ``start``
-  marked, and a line with the keys. It is gone from the screen when it ends;
+- shows ``rows`` below the cursor, at most ``VISIBLE_ROWS`` at a time and fewer in a low window,
+  with the one at ``start`` marked, and a line with the keys. It is gone from the screen when it
+  ends;
 - Enter returns ``Picked(index, "enter")``. ``keys`` are letters with what they do, such as
   ``{"d": "delete"}``: one of them returns the marked row with that letter;
 - Esc, Ctrl+C and Ctrl+D return ``None``.
@@ -74,10 +75,12 @@ async def pick(
     # ---- What is shown ----
 
     def lines() -> StyleAndTextTuples:
-        first = max(0, min(marked - VISIBLE_ROWS // 2, len(rows) - VISIBLE_ROWS))
+        room = max(1, application.output.get_size().rows - 2)  # Below the prompt, above the keys.
+        height = min(VISIBLE_ROWS, room)
+        first = max(0, min(marked - height // 2, len(rows) - height))
         shown: StyleAndTextTuples = []
 
-        for index, row in list(enumerate(rows))[first : first + VISIBLE_ROWS]:
+        for index, row in list(enumerate(rows))[first : first + height]:
             is_marked = index == marked
             style, mark = ("bold ansicyan", ">") if is_marked else ("", " ")
             shown.append((style, f"{mark} {row}\n"))

@@ -28,7 +28,6 @@ from loris.application import Loris, load_configuration, open_loris
 from loris.conversation import ApprovalMode
 from loris.terminal.command_names import COMMANDS
 from loris.terminal.interactive_chat import chat_on_providers
-from loris.terminal.look import UNICODE
 from loris.terminal.screen import Screen
 from loris.terminal.trace_recorder import TraceRecorder
 from loris.terminal.user_input import UserInput
@@ -72,7 +71,7 @@ def chat(tmp_path: Path, project: Path) -> Chat:
             await chat_on_providers(
                 "anthropic",
                 open_harness,
-                screen=Screen(Console(file=shown, width=100), recorder, UNICODE),
+                screen=Screen(Console(file=shown, width=100), recorder),
                 user_input=UserInput(
                     history_file=tmp_path / "input_history",
                     commands=COMMANDS,

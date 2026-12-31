@@ -93,7 +93,7 @@ class ChatCommands:
         if self._is_open(record):
             await self._session.rename(title)
         else:
-            await self._harness.rename_chat(record, title)
+            await self._harness.storage.rename(record.chat_identifier, title)
 
     async def _delete(self, record: ChatRecord) -> None:
         """Remove the chat if the user is sure."""
@@ -104,7 +104,7 @@ class ChatCommands:
         question = f"Delete '{printable(record.title)}' for good? y = yes: "
 
         if (await self._user_input.read_line(question)).lower() in ("y", "yes"):
-            await self._harness.delete_chat(record)
+            await self._harness.storage.delete(record.chat_identifier)
 
     def _is_open(self, record: ChatRecord) -> bool:
         """Return whether ``record`` is the chat we are in."""

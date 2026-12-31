@@ -22,8 +22,9 @@ python -m loris run "Fix the failing test" --provider anthropic --mode auto    #
 
 To change model, type `/model`: the same chat goes on with the other one, which does not see the first one's
 reasoning. If that model cannot be opened, for example because its key is not set, you stay where you were. `local`
-holds less: `/compact` a chat above about 45,000 tokens before you go there. The server for `local` must already be
-running (`configs/providers/local.yaml`).
+holds less, so a chat above 40,000 tokens has to be shortened with `/compact` before it can go there. The same is true
+when you start with `local` and open such a chat from `/chats`. The server for `local` must already be running
+(`configs/providers/local.yaml`).
 
 ## Approvals
 
@@ -97,8 +98,6 @@ survives a crash or a closed window. One chat can be open in one terminal at a t
 - What runs now is at the bottom, with a clock, below the text as it is written.
 - `✓` done, `✗` failed, `⊘` refused, `?` waits for you.
 - The bar shows how full the context is: at 100 % the conversation is shortened. It is under the prompt too.
-
-A terminal that is not UTF-8 gets plain letters instead.
 
 ## Subagents
 

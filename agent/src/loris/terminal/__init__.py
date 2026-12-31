@@ -6,8 +6,8 @@ Modules:
 - ``one_shot.py``: one task, one answer, for scripts;
 - ``interactive_chat.py``: the chat a person has, from the first prompt to the last;
 - ``terminal_chat.py``: one open chat;
-- ``command_names.py``, ``slash_commands.py`` and ``chat_commands.py``: the commands, with
-  ``menu.py`` to pick from a list and ``next_step.py`` for what follows;
+- ``command_names.py``, ``slash_commands.py``, ``chat_commands.py`` and ``model_command.py``: the
+  commands, with ``menu.py`` to pick from a list and ``next_step.py`` for what follows;
 - ``user_input.py``: reads messages and approvals from the keyboard;
 - ``screen.py``: shows everything, with ``banner.py``, and ``markdown_blocks.py`` and
   ``tool_text.py`` for the text;

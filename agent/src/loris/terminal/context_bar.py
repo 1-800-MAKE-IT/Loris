@@ -2,7 +2,7 @@
 
 Contract
 --------
-``context_bar(tokens, limit, look) -> list[tuple[str, str]]``: the pieces of the bar, each with its
+``context_bar(tokens, limit) -> list[tuple[str, str]]``: the pieces of the bar, each with its
 colour: ``dim``, or ``green``, ``yellow`` from 70 % and ``red`` from 90 %. At 100 % the conversation
 is shortened. With a ``limit`` of ``None``, as when auto-compact is off, only the tokens.
 
@@ -14,14 +14,14 @@ This module does NOT draw or count tokens.
 
 from typing import Final
 
-from loris.terminal.look import Look
+from loris.terminal import look
 
 _CELLS: Final = 10
 _WARNING_SHARE: Final = 0.7
 _URGENT_SHARE: Final = 0.9
 
 
-def context_bar(tokens: int, limit: int | None, look: Look) -> list[tuple[str, str]]:
+def context_bar(tokens: int, limit: int | None) -> list[tuple[str, str]]:
     """Return the pieces of the bar, each with its colour."""
     if limit is None:
         return [(f"context {tokens:,} tokens", "dim")]
@@ -32,7 +32,7 @@ def context_bar(tokens: int, limit: int | None, look: Look) -> list[tuple[str, s
 
     return [
         ("context ", "dim"),
-        (look.full * full, colour),
-        (look.empty * (_CELLS - full), "dim"),
+        (look.FULL * full, colour),
+        (look.EMPTY * (_CELLS - full), "dim"),
         (f" {share:.0%}", colour),
     ]

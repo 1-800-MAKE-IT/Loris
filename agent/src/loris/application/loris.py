@@ -14,7 +14,6 @@ Contract
   - ``open_chat(record, options)``: an async context manager that yields a ``ChatSession``, locked
     to this process. ``record`` of ``None`` starts a new chat. A stored chat goes on with this
     provider, whichever it had;
-  - ``rename_chat(record, title)`` and ``delete_chat(record)``: for a chat that is not open;
   - ``init_request() -> str``: the message that asks for an ``AGENTS.md``;
   - ``chats() -> tuple[ChatRecord, ...]``: those of this workspace, last changed first.
 
@@ -54,7 +53,6 @@ from loris.chats import (
     TurnLimits,
     new_chat_record,
     open_chat_storage,
-    title_from,
 )
 from loris.conversation import ApprovalMode, ChatDependencies
 from loris.tools import coding_tools
@@ -115,15 +113,6 @@ class Loris:
     async def chats(self) -> tuple[ChatRecord, ...]:
         """Return the chats of this workspace."""
         return await self.storage.chats_of(self.dependencies.workspace.root)
-
-    async def rename_chat(self, record: ChatRecord, title: str) -> None:
-        """Give a chat another title."""
-        with self.storage.lock(record.chat_identifier):
-            await self.storage.save(record.model_copy(update={"title": title_from(title)}))
-
-    async def delete_chat(self, record: ChatRecord) -> None:
-        """Remove a chat for good."""
-        await self.storage.delete(record.chat_identifier)
 
     def init_request(self) -> str:
         """Return the message that asks for the project's instruction file."""

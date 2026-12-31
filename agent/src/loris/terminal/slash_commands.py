@@ -10,18 +10,20 @@ Contract
 and changes nothing. Library errors propagate.
 
 This module does NOT open chats or change the provider (``interactive_chat.py`` and ``cli.py``
-do), and leaves everything about chats to ``chat_commands.py``.
+do), and leaves everything about chats to ``chat_commands.py`` and ``/model`` to
+``model_command.py``.
 """
 
 from collections.abc import Awaitable, Callable, Mapping
 
-from loris.application import SMALLEST_COMPACT_AT_TOKENS, Loris, shipped_main_models
+from loris.application import SMALLEST_COMPACT_AT_TOKENS, Loris
 from loris.chats import ChatSession
 from loris.conversation import APPROVAL_MODES
 from loris.terminal.chat_commands import ChatCommands
 from loris.terminal.command_names import COMMANDS, help_rows
 from loris.terminal.interrupts import run_interruptible
 from loris.terminal.mode_line import MODE_MEANINGS
+from loris.terminal.model_command import change_model, model_text
 from loris.terminal.next_step import Leave, NextChat, OpenChat, Say
 from loris.terminal.screen import Screen
 from loris.terminal.user_input import UserInput
@@ -85,26 +87,13 @@ class SlashCommands:
 
     async def _model(self, argument: str) -> OpenChat | None:
         """Go on with this chat on another provider."""
-        models = shipped_main_models()
-        names = list(models)
-        current = self._harness.provider_name
-
-        if not argument:
-            picked = await self._user_input.pick(
-                [f"{name:<10} {model}" for name, model in models.items()],
-                keys={},
-                start=names.index(current) if current in names else 0,
-            )
-            argument = names[picked.index] if picked else current
-
-        if argument == current:
-            self._screen.show_note(f"Model: {self._model_text()}.")
-        elif argument not in names:
-            self._screen.show_note(f"There is no {argument}; there are {', '.join(names)}.")
-        else:
-            return OpenChat(self._session.record, provider=argument)
-
-        return None
+        return await change_model(
+            argument,
+            session=self._session,
+            harness=self._harness,
+            screen=self._screen,
+            user_input=self._user_input,
+        )
 
     async def _mode(self, argument: str) -> None:
         """Change what needs approval."""
@@ -169,18 +158,12 @@ class SlashCommands:
         self._screen.show_table(
             [
                 ("Chat", self._session.record.title or "new"),
-                ("Model", self._model_text()),
+                ("Model", model_text(self._harness)),
                 ("Context", f"{status.context_tokens:,} tokens. {self._auto_compact_text()}"),
                 ("Cost", f"${status.estimated_cost:.4f} for this chat"),
                 ("Mode", self._session.options.approval_mode),
             ]
         )
-
-    def _model_text(self) -> str:
-        """Return the model and who serves it."""
-        model = self._harness.settings.main_model.model_identifier
-
-        return f"{model} ({self._harness.provider_name})"
 
     def _auto_compact_text(self) -> str:
         """Say when a conversation is shortened by itself."""

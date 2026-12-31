@@ -2,8 +2,7 @@
 
 Contract
 --------
-``Screen(console, recorder, look)``:
-- ``look``: its marks and colours;
+``Screen(console, recorder)``:
 - ``response``: the ``ResponseView``, which shows a response while it is made;
 - ``show_banner(model, mode, folder)``: the greeting of a new chat;
 - ``show_request(request, position, total)``: all of a call that needs approval;
@@ -27,8 +26,8 @@ from base_harness.errors import HarnessError
 from base_harness.types import text_of_message, tool_calls_in_message
 from loris.chats.chat_history import Turn
 from loris.conversation import ApprovalRequest
+from loris.terminal import look
 from loris.terminal.banner import banner
-from loris.terminal.look import Look
 from loris.terminal.markdown_blocks import terminal_markdown
 from loris.terminal.response_view import ResponseView
 from loris.terminal.tool_text import (
@@ -43,10 +42,9 @@ from loris.terminal.trace_recorder import TraceRecorder
 class Screen:
     """The terminal, as something to show a chat on."""
 
-    def __init__(self, console: Console, recorder: TraceRecorder, look: Look) -> None:
+    def __init__(self, console: Console, recorder: TraceRecorder) -> None:
         self._console = console
-        self.look = look
-        self.response = ResponseView(console, recorder, look)
+        self.response = ResponseView(console, recorder)
 
     def show_banner(self, *, model: str, mode: str, folder: str) -> None:
         """Greet the user at the start of a new chat."""
@@ -87,7 +85,7 @@ class Screen:
                     self._console.print(terminal_markdown(printable(text)))
 
                 for call in tool_calls_in_message(entry["message"]):
-                    icon = self.look.tools.get(call.tool_name, self.look.other_tool)
+                    icon = look.TOOLS.get(call.tool_name, look.OTHER_TOOL)
                     self._console.print(Text(f"{icon} {tool_call_line(call)}"))
 
     def show_table(self, rows: Iterable[Sequence[str]]) -> None:

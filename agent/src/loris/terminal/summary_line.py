@@ -2,7 +2,7 @@
 
 Contract
 --------
-``summary_line(trace, look, *, seconds, cost, context_tokens, context_limit) -> Text``, for example
+``summary_line(trace, *, seconds, cost, context_tokens, context_limit) -> Text``, for example
 ``18.0s · 3 agent turns · 2 tool calls · 1 subagent · $0.0121 · context ███░░░░░░░ 28%``.
 - The counts cover every agent. What is zero is left out, the cost of a local model too.
 
@@ -12,13 +12,11 @@ This module does NOT measure anything (``trace_recorder.py`` and ``response_view
 from rich.text import Text
 
 from loris.terminal.context_bar import context_bar
-from loris.terminal.look import Look
 from loris.terminal.trace import Trace
 
 
 def summary_line(
     trace: Trace,
-    look: Look,
     *,
     seconds: float,
     cost: float,
@@ -36,7 +34,7 @@ def summary_line(
     ]
     line = Text(" · ".join(part for part in parts if part) + " · ", "dim")
 
-    for text, colour in context_bar(context_tokens, context_limit, look):
+    for text, colour in context_bar(context_tokens, context_limit):
         line.append(text, colour)
 
     return line

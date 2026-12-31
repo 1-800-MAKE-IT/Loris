@@ -2,111 +2,57 @@
 
 Contract
 --------
-- ``Look``: a frozen, slotted dataclass with the marks of one character set: an icon for each kind
-  of step, a mark for each outcome, the guide lines of a branch, and the bar.
-- ``UNICODE`` and ``PLAIN``: the two sets. ``look_for(encoding) -> Look`` picks ``PLAIN`` when the
-  terminal's encoding cannot show the other.
-- ``agent_style(name) -> str``: the colour of an agent. ``OUTCOME_STYLES``: those of the outcomes.
+- An icon for each kind of step: ``AGENT``, ``SUBAGENTS`` and ``TOOLS`` by name, ``OTHER_TOOL`` and
+  ``REVIEW``. ``OUTCOMES``: a mark for each outcome.
+- ``GUIDE`` and ``GUIDE_END``: the lines of a branch. ``ARROW``. ``FULL`` and ``EMPTY``: the bar.
+  ``SPINNER``: the name of Rich's spinner.
+- ``OUTCOME_STYLES`` and ``agent_style(name) -> str``: the colours.
 
 The rule behind it: **colour says who, icon says what, mark says how it went**. Nothing is said by
-colour alone, so it also reads without colours.
+colour alone, so it also reads without colours. The program always writes UTF-8 (``cli.py``), so
+one set of characters is enough.
 
 This module does NOT draw anything (``trace_view.py`` and ``screen.py`` do).
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Final
 
 from loris.terminal.trace import Outcome
 
-
-@dataclass(frozen=True, slots=True)
-class Look:
-    """The marks of one character set."""
-
-    agent: str
-    subagents: Mapping[str, str]
-    tools: Mapping[str, str]
-    other_tool: str
-    review: str
-    outcomes: Mapping[Outcome, str]
-    guide: str
-    guide_end: str
-    arrow: str
-    full: str
-    empty: str
-    spinner: str
-
-
-UNICODE: Final = Look(
-    agent="◆",
-    subagents=MappingProxyType({"worker": "◈", "explorer": "◇"}),
-    tools=MappingProxyType(
-        {
-            "bash": "$",
-            "read_file": "▤",
-            "search_files": "⌕",
-            "web_search": "⊕",
-            "edit_file": "✎",
-            "write_file": "✚",
-            "load_skill": "✦",
-        }
-    ),
-    other_tool="●",
-    review="⚖",
-    outcomes=MappingProxyType(
-        {
-            "running": "…",
-            "done": "✓",
-            "failed": "✗",
-            "refused": "⊘",
-            "waiting": "?",
-            "stopped": "■",
-        }
-    ),
-    guide="│ ",
-    guide_end="╰ ",
-    arrow="→",
-    full="█",
-    empty="░",
-    spinner="dots",
+AGENT: Final = "◆"
+SUBAGENTS: Final[Mapping[str, str]] = MappingProxyType({"worker": "◈", "explorer": "◇"})
+TOOLS: Final[Mapping[str, str]] = MappingProxyType(
+    {
+        "bash": "$",
+        "read_file": "▤",
+        "search_files": "⌕",
+        "web_search": "⊕",
+        "edit_file": "✎",
+        "write_file": "✚",
+        "load_skill": "✦",
+    }
+)
+OTHER_TOOL: Final = "●"
+REVIEW: Final = "⚖"
+OUTCOMES: Final[Mapping[Outcome, str]] = MappingProxyType(
+    {
+        "running": "…",
+        "done": "✓",
+        "failed": "✗",
+        "refused": "⊘",
+        "waiting": "?",
+        "stopped": "■",
+    }
 )
 
-PLAIN: Final = Look(
-    agent="*",
-    subagents=MappingProxyType({"worker": "W", "explorer": "E"}),
-    tools=MappingProxyType(
-        {
-            "bash": "$",
-            "read_file": "r",
-            "search_files": "s",
-            "web_search": "w",
-            "edit_file": "e",
-            "write_file": "+",
-            "load_skill": "k",
-        }
-    ),
-    other_tool="-",
-    review="=",
-    outcomes=MappingProxyType(
-        {
-            "running": "...",
-            "done": "ok",
-            "failed": "x",
-            "refused": "no",
-            "waiting": "?",
-            "stopped": "stopped",
-        }
-    ),
-    guide="| ",
-    guide_end="` ",
-    arrow=">",
-    full="#",
-    empty="-",
-    spinner="line",
-)
+GUIDE: Final = "│ "
+GUIDE_END: Final = "╰ "
+ARROW: Final = "→"
+FULL: Final = "█"
+EMPTY: Final = "░"
+SPINNER: Final = "dots"
 
 OUTCOME_STYLES: Final[Mapping[Outcome, str]] = MappingProxyType(
     {
@@ -122,26 +68,6 @@ OUTCOME_STYLES: Final[Mapping[Outcome, str]] = MappingProxyType(
 _AGENT_STYLES: Final[Mapping[str, str]] = MappingProxyType(
     {"": "cyan", "worker": "magenta", "explorer": "blue"}
 )
-
-
-def look_for(encoding: str) -> Look:
-    """Return the richest set that a terminal with ``encoding`` can show."""
-    marks = (
-        UNICODE.agent,
-        *UNICODE.subagents.values(),
-        *UNICODE.tools.values(),
-        *UNICODE.outcomes.values(),
-        UNICODE.review,
-        UNICODE.guide_end,
-        UNICODE.full,
-    )
-
-    try:
-        "".join(marks).encode(encoding)
-    except (UnicodeEncodeError, LookupError):
-        return PLAIN
-
-    return UNICODE
 
 
 def agent_style(name: str) -> str:

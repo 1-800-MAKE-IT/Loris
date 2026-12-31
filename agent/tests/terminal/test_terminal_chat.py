@@ -87,6 +87,18 @@ async def test_a_question_left_open_is_asked_again(chat: Chat, project: Path) ->
     assert (project / "made.txt").read_text(encoding="utf-8") == "1\n"
 
 
+async def test_the_screen_forgets_the_response_of_another_chat(chat: Chat) -> None:
+    replies = [bash("echo asked"), bash("echo other"), text_reply("B."), text_reply("A.")]
+    typed = ["a", CONTROL_C + "/new", "/mode auto", "b", "/mode ask", "/chats 2", "", "y", "/trace"]
+
+    with FakeModelServer(ScriptedPolicy(replies)) as server:
+        shown = await chat(server, "".join(line + ENTER for line in typed) + LEAVE)
+
+    after = shown[shown.rindex("B.") :]
+    assert "echo other" not in after
+    assert "1 agent turn · 1 tool call" in after
+
+
 async def test_control_c_stops_the_work_and_not_the_program(chat: Chat, project: Path) -> None:
     replies = [bash("echo > started; sleep 20; echo > late"), text_reply("Going on.")]
 

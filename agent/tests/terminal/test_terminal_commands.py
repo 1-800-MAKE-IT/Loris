@@ -4,7 +4,8 @@ Contract under test (``slash_commands.py``, ``chat_commands.py``, ``menu.py``, `
 ``interactive_chat.py``):
 - each command does what ``/help`` says, and a wrong argument is explained;
 - the menu of chats opens, renames and deletes, and never deletes the open chat;
-- another provider goes on with the same chat, and one that cannot be opened changes nothing;
+- another provider goes on with the same chat; one that cannot be opened changes nothing, and one
+  that the chat is too long for is not opened;
 - auto-compact is set for every chat from then on;
 - ``/init`` sends the request for an ``AGENTS.md``.
 """
@@ -79,12 +80,14 @@ async def test_the_title_and_the_first_message(chat: Chat) -> None:
 async def test_another_provider_goes_on_with_the_chat(chat: Chat, monkeypatch: Any) -> None:
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     replies = [text_reply("Reply 1."), text_reply("Reply 2.")]
-    typed = lines("one", "/model openai", "/model nope", "/model", "", "/model local", "two")
+    typed = lines("one", "/compact auto off", "/model openai", "/status", "/model nope", "/model")
+    typed += lines("", "/model local", "two")
 
     with FakeModelServer(ScriptedPolicy(replies)) as server:
         shown = await chat(server, typed + lines("/status", "/exit"), mode="edits")
 
     assert re.search("Error: .*key", shown)
+    assert "tokens. Auto-compact is off" in shown  # Still, after the provider without a key.
     assert "There is no nope; there are anthropic" in shown
     assert "Model: claude-sonnet-5-6 (anthropic)." in shown
     second = server.journal.requests[1]
@@ -92,6 +95,16 @@ async def test_another_provider_goes_on_with_the_chat(chat: Chat, monkeypatch: A
     assert "Reply 1." in str(second.messages)
     assert "qwen4-35b (local)" in shown
     assert "Mode     edits" in shown
+
+
+async def test_a_long_chat_stays_with_its_model(chat: Chat) -> None:
+    reply = text_reply("Long.", usage={"input_tokens": 60_000, "output_tokens": 10})
+
+    with FakeModelServer(ScriptedPolicy([reply])) as server:
+        shown = await chat(server, lines("one", "/model local", "/status", "/exit"))
+
+    assert "local takes chats up to 40,000 tokens, and this has 60,010." in shown
+    assert "claude-sonnet-5-6 (anthropic)" in shown
 
 
 async def test_auto_compact_and_the_mode_are_kept(chat: Chat) -> None:

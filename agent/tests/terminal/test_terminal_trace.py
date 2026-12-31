@@ -1,7 +1,7 @@
 """The trace of a response: events in, lines of text out.
 
 Contract under test (``trace.py``, ``trace_view.py``, ``summary_line.py``, ``context_bar.py``,
-``look.py``, ``banner.py``):
+``look.py``, ``banner.py``, ``live_region.py``, ``response_view.py``):
 - events of nested agents become one tree, also when a call stops for the user and goes on;
 - a call without a start was refused, and a command that failed is shown as failed;
 - each line has its icon, its guide and its ending at any width, in both character sets;
@@ -9,10 +9,13 @@ Contract under test (``trace.py``, ``trace_view.py``, ``summary_line.py``, ``con
 - the summary counts every agent and warns when the context is nearly full.
 """
 
+import io
 import json
 from typing import Any
 
 import pytest
+from rich.console import Console
+from rich.text import Text
 
 from base_harness.observability import EventScope
 from base_harness.observability.events import (
@@ -24,7 +27,8 @@ from base_harness.observability.events import (
 )
 from base_harness.types import TokenUsage
 from loris.terminal.banner import banner
-from loris.terminal.look import PLAIN, UNICODE, look_for
+from loris.terminal.live_region import live_region
+from loris.terminal.response_view import ResponseView
 from loris.terminal.summary_line import summary_line
 from loris.terminal.trace import Trace
 from loris.terminal.trace_recorder import TraceRecorder
@@ -95,7 +99,7 @@ def story() -> Story:
 
 
 def test_the_whole_trace_reads_as_a_tree(story: Story) -> None:
-    lines = [line.plain for line in trace_lines(story.recorder.trace, UNICODE, width=80)]
+    lines = [line.plain for line in trace_lines(story.recorder.trace, width=80)]
 
     assert lines == [
         "◆  2.0s  1,000 → 50 tokens",
@@ -110,15 +114,10 @@ def test_the_whole_trace_reads_as_a_tree(story: Story) -> None:
 
 
 def test_a_narrow_window_keeps_the_ending(story: Story) -> None:
-    lines = trace_lines(story.recorder.trace, PLAIN, width=32)
+    lines = trace_lines(story.recorder.trace, width=32)
 
     assert max(line.cell_len for line in lines) <= 32
-    assert lines[4].plain.endswith("  x 1.0s")
-
-
-def test_the_character_set_follows_the_terminal() -> None:
-    assert look_for("utf-8") is UNICODE
-    assert look_for("cp1252") is PLAIN
+    assert lines[4].plain.endswith("  ✗ 1.0s")
 
 
 @pytest.mark.parametrize(
@@ -131,7 +130,6 @@ def test_the_character_set_follows_the_terminal() -> None:
 def test_the_summary_counts_every_agent(story: Story, tokens: int, limit: int, ending: str) -> None:
     line = summary_line(
         story.recorder.trace,
-        UNICODE,
         seconds=18.0,
         cost=0.0121,
         context_tokens=tokens,
@@ -143,9 +141,7 @@ def test_the_summary_counts_every_agent(story: Story, tokens: int, limit: int, e
 
 
 def test_a_free_response_without_calls_has_a_short_summary() -> None:
-    line = summary_line(
-        Trace(), UNICODE, seconds=1.0, cost=0.0, context_tokens=1, context_limit=100
-    )
+    line = summary_line(Trace(), seconds=1.0, cost=0.0, context_tokens=1, context_limit=100)
 
     assert line.plain == "1.0s · context ░░░░░░░░░░ 1%"
 
@@ -158,3 +154,40 @@ def test_the_banner_fits_the_window(width: int, has_picture: bool) -> None:
     assert max(len(line) for line in text.splitlines()) <= width
     assert "qwen4-35b" in text
     assert text.isascii()
+
+
+def test_steps_are_printed_once_and_never_control_the_terminal() -> None:
+    shown = io.StringIO()
+    story = Story()
+    view = ResponseView(Console(file=shown, width=100), story.recorder)
+    view.begin(context_tokens=0, context_limit=1_000)
+
+    story.start(MAIN, "delegate_to_worker", task="Fix it", context="c")
+    story.turn(WORKER, "Done.")
+    story.turn(WORKER, '{"approved": true}')
+    story.verdict(WORKER, approved=True)
+    story.end(MAIN, "delegate_to_worker", "Done.")
+    story.end(MAIN, "x\n\x1b[2J", ok=False)
+
+    assert [line.rstrip() for line in shown.getvalue().splitlines()] == [
+        "◈ worker  Fix it",
+        "│ ◆ Done.  2.0s  1,000 → 50 tokens",
+        "│ ⚖ review  ✓ 2.0s",
+        "╰ ✓ 5.0s",
+        "● x \\x1b[2J  ⊘ 0.0s",
+    ]
+
+
+@pytest.mark.parametrize("opening", ["", "```python\n"])
+def test_a_long_text_shows_its_end_and_leaves_room(opening: str) -> None:
+    text = opening + "".join(f"- line {number}\n" for number in range(5_000))
+    shown = io.StringIO()
+    console = Console(file=shown, width=80, height=12)
+
+    region = live_region(console, Trace(), text=text, summary=Text("now"), now=0.0)
+    console.print(region)
+
+    lines = shown.getvalue().splitlines()
+    assert len(lines) < 12
+    assert "line 4999" in shown.getvalue()
+    assert "line 4900" not in shown.getvalue()

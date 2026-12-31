@@ -48,9 +48,9 @@ def parse_command(text: str) -> tuple[str, str] | None:
     if not re.match(r"/[a-z]+(\s|$)", text):
         return None
 
-    name, _, argument = text.partition(" ")
+    name, *rest = text.split(maxsplit=1)
 
-    return ALIASES.get(name, name), argument.strip()
+    return ALIASES.get(name, name), " ".join(rest).strip()
 
 
 def help_rows() -> Iterator[tuple[str, str, str]]:

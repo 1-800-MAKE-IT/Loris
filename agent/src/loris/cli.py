@@ -44,7 +44,6 @@ from loris.application import (
 from loris.conversation import APPROVAL_MODES, ApprovalMode
 from loris.terminal.command_names import ALIASES, COMMANDS
 from loris.terminal.interactive_chat import chat_on_providers
-from loris.terminal.look import look_for
 from loris.terminal.mode_line import MODE_MEANINGS
 from loris.terminal.one_shot import run_once
 from loris.terminal.provider_choice import choose_provider
@@ -114,8 +113,8 @@ def chat(provider: str | None, settings_path: Path | None, mode: ApprovalMode | 
         raise click.UsageError("--settings names the models of one provider; add --provider.")
 
     async def do_chat(chosen_provider: str) -> None:
-        console, recorder = Console(), TraceRecorder()
-        screen = Screen(console, recorder, look_for(console.encoding))
+        recorder = TraceRecorder()
+        screen = Screen(Console(), recorder)
         user_input = UserInput(
             history_file=_data_folder() / "input_history", commands={**COMMANDS, **ALIASES}
         )

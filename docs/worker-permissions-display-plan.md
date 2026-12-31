@@ -179,8 +179,7 @@ At the end the subagent's branch is closed with its outcome (`╰ ✓ 8.0s`), an
 | The check of a subagent's work | its colour | `⚖` |
 | Done, failed, refused, waits for you | green, red, yellow, yellow | `✓` `✗` `⊘` `?` |
 
-- **Colour says who, icon says what, mark says how it went.** Never colour alone. All of it is in `look.py`, with a plain
-  set for a terminal that is not UTF-8.
+- **Colour says who, icon says what, mark says how it went.** Never colour alone. All of it is in `look.py`.
 - **More than Claude Code:** the subagents' own steps, and for every agent turn its time and tokens in and out.
 - **Streaming:** the reply's unfinished block is drawn live, and printed as final Markdown when it is complete.
 - **Context bar:** full means the point where the conversation is shortened. Yellow from 70 %, red from 90 %. It is in
@@ -220,7 +219,7 @@ library events ──→ TraceRecorder ──→ Trace (plain data) ──→ tr
 ### C4. Tests
 
 `test_terminal_trace.py`: events to the exact lines, a refused and a failed call, nested agents, a call that stops for the
-user, a narrow window, no Unicode, control characters. `test_terminal_chat.py`: whole chats with approvals and Ctrl+C. The
+user, a narrow window, control characters. `test_terminal_chat.py`: whole chats with approvals and Ctrl+C. The
 pictures were looked at in a real Windows console with the local model.
 
 ## 6. Order of work

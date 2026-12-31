@@ -46,13 +46,17 @@ async def chat_on_providers(
 ) -> None:
     """Chat until the user leaves, on one provider after another."""
     last_provider: str | None = None
+    options: ChatOptions | None = None  # Of that provider.
     start: OpenChat | None = None
 
     while True:
         try:
             async with open_harness(provider) as harness:
+                if options is None or provider != last_provider:
+                    mode = options.approval_mode if options else approval_mode
+                    options = harness.chat_options(mode)
+
                 last_provider = provider
-                options = harness.chat_options(approval_mode)
                 next_chat = await chat_in_terminal(
                     harness, start, screen=screen, user_input=user_input, options=options
                 )
@@ -68,7 +72,7 @@ async def chat_on_providers(
         if isinstance(next_chat, Leave):
             return
 
-        start, approval_mode = next_chat, options.approval_mode
+        start = next_chat
         provider = next_chat.provider or provider
 
 
