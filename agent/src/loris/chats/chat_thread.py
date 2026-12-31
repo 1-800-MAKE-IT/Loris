@@ -37,6 +37,7 @@ from loris.conversation import (
     with_permissions,
 )
 from loris.conversation.chat_graph import REQUEST_APPROVAL, RUN_TOOL
+from loris.conversation.model_view import context_size
 
 
 class ChatThread:
@@ -66,7 +67,7 @@ class ChatThread:
         else:
             phase = ChatPhase.READY if is_turn_over(state["entries"]) else ChatPhase.CUT_OFF
 
-        return ChatStatus(phase, requests, state["context_tokens"], state["estimated_cost"])
+        return ChatStatus(phase, requests, context_size(state), state["estimated_cost"])
 
     async def _open_questions(self, snapshot: StateSnapshot) -> tuple[ApprovalRequest, ...]:
         """Return what the user is asked now.

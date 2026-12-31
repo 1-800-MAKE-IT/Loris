@@ -14,7 +14,14 @@ import re
 from collections.abc import Callable, Coroutine
 from typing import Any
 
-from base_harness.testing import FakeModelServer, ScriptedPolicy, text_reply
+from base_harness.testing import (
+    FakeModelServer,
+    ScriptedPolicy,
+    SimulatedReply,
+    rate_limited,
+    text_reply,
+    tool_use_reply,
+)
 
 type Chat = Callable[..., Coroutine[Any, Any, str]]
 
@@ -105,6 +112,20 @@ async def test_a_long_chat_stays_with_its_model(chat: Chat) -> None:
 
     assert "local takes chats up to 40,000 tokens, and this has 60,010." in shown
     assert "claude-sonnet-5-6 (anthropic)" in shown
+
+
+async def test_a_result_after_the_last_reply_counts_too(chat: Chat) -> None:
+    usage = {"input_tokens": 38_000, "output_tokens": 10}
+    command = {"command": "printf 'word %.0s' $(seq 3000)"}
+    replies: list[SimulatedReply] = [
+        tool_use_reply("bash", command, usage=usage),
+        rate_limited(),
+    ]
+
+    with FakeModelServer(ScriptedPolicy(replies)) as server:
+        shown = await chat(server, lines("one", "/model local", "/exit"), mode="auto")
+
+    assert re.search(r"local takes chats up to 40,000 tokens, and this has 4\d,\d{3}\.", shown)
 
 
 async def test_auto_compact_and_the_mode_are_kept(chat: Chat) -> None:

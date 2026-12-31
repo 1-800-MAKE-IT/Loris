@@ -3,7 +3,8 @@
 Contract
 --------
 ``live_region(console, trace, *, text, summary, now) -> RenderableType``, from top to bottom:
-- the end of ``text``, the Markdown block that is being written, as much as fits;
+- the end of ``text``, the Markdown block that is being written, as much as fits. When it
+  is cut, it is plain text until it is complete;
 - every step that runs, of every agent, with a spinner and its clock;
 - ``summary``: what the response took so far.
 
@@ -20,7 +21,7 @@ from rich.spinner import Spinner
 from rich.text import Text
 
 from loris.terminal import look
-from loris.terminal.markdown_blocks import FENCES, terminal_markdown
+from loris.terminal.markdown_blocks import terminal_markdown
 from loris.terminal.tool_text import printable
 from loris.terminal.trace import Trace
 from loris.terminal.trace_view import running_line
@@ -51,12 +52,9 @@ def _last_lines(text: str, height: int, console: Console) -> RenderableType:
         return Text("", end="")
 
     lines = text.splitlines()
-
-    if len(lines) > height:
-        # A cut code block needs its first line, or the rest would be read as text.
-        lines = [*lines[:1], *lines[-height:]] if lines[0].startswith(FENCES) else lines[-height:]
-
-    end = "\n".join(lines)
-    shown = console.render_lines(terminal_markdown(printable(end)), pad=False)
+    # The end of a cut block is no Markdown of its own: it may start inside a table or some code.
+    is_cut = len(lines) > height
+    end = printable("\n".join(lines[-height:]))
+    shown = console.render_lines(Text(end) if is_cut else terminal_markdown(end), pad=False)
 
     return Segments(segment for line in shown[-height:] for segment in [*line, Segment.line()])
