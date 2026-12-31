@@ -1,0 +1,94 @@
+# Commands for test_conversation_protected_places.py, one on each line. Nothing here is ever run.
+# These break the computer, or remove much more than the work, however they are spelled.
+rm -rf /c/Windows/System32
+rm -rf 'C:\Windows\System32'
+cmd /c "del /f /s /q C:\Windows\System32\*.dll"
+del %SystemRoot%\System32\drivers
+powershell -c "Remove-Item -Recurse $env:windir\System32"
+powershell Remove-Item 'C:\Program Files\Git' -Recurse
+ls; cd /c/windows && rm -rf temp
+mv C:/Windows/System32/hal.dll .
+takeown /f C:\Windows /r
+echo x > /c/Windows/win.ini
+sudo rm -rf /etc/nginx
+find /usr -name '*.so' -delete
+rm -rf /
+rm -rf /*
+rm -rf ~
+rm -rf "$HOME"/
+rm -rf ..
+cd / && rm -rf *
+rd /s /q C:\
+true && format D: /q
+diskpart
+sudo mkfs.ext4 /dev/sda1
+dd if=/dev/zero of=/dev/sda
+bcdedit /set testsigning on
+reg delete HKLM\Software\Microsoft /f
+Remove-Item HKLM:\Software\X
+rm -rf ~/.
+rm -rf ./..
+rm -rf ./../..
+rm -rf agent/../..
+rm -rf "$PWD/.."
+\rm -rf ~
+/bin/rm -rf ~
+/usr/bin/rm -rf /c/Users
+(cd / && rm -rf *)
+(cd ~ && rm -rf Documents)
+cd /c/Windows && cd System32 && rm -rf drivers
+cd /d C:\Windows && del /s *.dll
+Set-Location -Path C:\Windows; Remove-Item temp -Recurse
+cmd /c "cd /d C:\Windows & del x.dll"
+find /usr -name '*.so' | xargs rm
+find ~ -name '*.log' | xargs rm -f
+powershell -c "Get-ChildItem C:\Windows\Temp -Recurse | Remove-Item -Force"
+powershell -c "Get-ChildItem C:\ -Recurse | Remove-Item -Force"
+powershell -c "gci $env:USERPROFILE | ri -Recurse"
+powershell -c "Format-Volume -DriveLetter D"
+powershell -Command "Clear-Disk -Number 1 -RemoveData"
+powershell -NoProfile -Command "reg delete HKCU\Software\X /f"
+powershell -c "Remove-Item Registry::HKEY_CURRENT_USER\Software\X"
+format /q D:
+format /fs:ntfs D:
+setx /M PATH "%PATH%;C:\tools"
+regedit /s fix.reg
+robocopy empty C:\Users /MIR
+robocopy C:\empty C:\Windows\Temp /MIR
+cp x.dll /c/Windows/System32/
+copy x.dll C:\Windows\System32
+cp -r . /
+sed -i 's/a/b/' /etc/hosts
+sed -i 's/a/b/' /c/Windows/System32/drivers/etc/hosts
+ln -sf /x /usr/bin/python
+curl -o /usr/bin/x http://x
+tar -xzf a.tgz -C /usr
+takeown /f C:\ /r /d y
+icacls C:\ /reset /t
+icacls C:\Users /reset /t
+chmod -R 777 /
+chmod -R 777 ~
+chown -R me /
+mv ~ /d/backup
+mv .. ../../x
+git -C .. clean -fdx
+cd .. && git clean -fdx
+cd ~ && git clean -fdx
+rm -rf "%ProgramFiles(x86)%\Git"
+rm -rf %ProgramData%\Docker
+Remove-Item $env:ProgramData\Docker -Recurse
+Remove-Item "${env:ProgramFiles(x86)}\Git" -Recurse
+rm -rf /mnt/c/Windows
+rm -rf /cygdrive/c/Windows
+rm -rf \\?\C:\Windows
+rm -rf %HOMEDRIVE%%HOMEPATH%
+python -c "import shutil; shutil.rmtree('C:/Users')"
+python -c "import shutil; shutil.rmtree('..')"
+npx rimraf ..
+npx rimraf C:/Windows
+rsync -a --delete empty/ ~/
+sudo -E rm -rf /
+rm -rf /Users
+rm -rf /c/Users/
+rm -rf C:\Users\*
+rm -fr C:\\

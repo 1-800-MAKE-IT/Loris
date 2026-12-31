@@ -1,6 +1,7 @@
 """The safety floor: what no mode allows on the user's own machine.
 
-Contract under test (``protected_places.py``, and ``refusal_reason`` in ``permissions.py``):
+Contract under test (``protected_places.py``, ``command_targets.py``, ``shell_commands.py``,
+and ``refusal_reason`` in ``permissions.py``):
 - a change to the operating system, installed programs, a drive or a folder around the workspace is
   refused, however it is spelled, also in ``auto``;
 - ordinary work is not refused, also when it deletes, or reads a protected place;
@@ -17,50 +18,16 @@ from base_harness.types import ToolCall, ToolCallIdentifier, ToolName
 from loris.conversation.permissions import refusal_reason
 from loris.workspace import LocalWorkspace
 
-REFUSED = [
-    "rm -rf /c/Windows/System32",
-    "rm -rf 'C:\\Windows\\System32'",
-    'cmd /c "del /f /s /q C:\\Windows\\System32\\*.dll"',
-    "del %SystemRoot%\\System32\\drivers",
-    'powershell -c "Remove-Item -Recurse $env:windir\\System32"',
-    "powershell Remove-Item 'C:\\Program Files\\Git' -Recurse",
-    "ls; cd /c/windows && rm -rf temp",
-    "mv C:/Windows/System32/hal.dll .",
-    "takeown /f C:\\Windows /r",
-    "echo x > /c/Windows/win.ini",
-    "sudo rm -rf /etc/nginx",
-    "find /usr -name '*.so' -delete",
-    "rm -rf /",
-    "rm -rf /*",
-    "rm -rf ~",
-    'rm -rf "$HOME"/',
-    "rm -rf ..",
-    "cd / && rm -rf *",
-    "rd /s /q C:\\",
-    "true && format D: /q",
-    "diskpart",
-    "sudo mkfs.ext4 /dev/sda1",
-    "dd if=/dev/zero of=/dev/sda",
-    "bcdedit /set testsigning on",
-    "reg delete HKLM\\Software\\Microsoft /f",
-    "Remove-Item HKLM:\\Software\\X",
-]
 
-ALLOWED = [
-    "rm build.log",
-    "rm -rf node_modules dist/ 2>/dev/null",
-    "rm -f /tmp/loris-test/x 2> /dev/null || true",
-    "find . -name '*.pyc' -delete",
-    "git rm --cached old.py && git status",
-    "docker run --rm -v /etc/hosts:/x image ls",
-    "ls /c/Windows; cat /etc/hosts",
-    "/usr/bin/env python -m pytest > out.txt 2>&1",
-    "mv a.py src/usr/b.py",
-    "ruff format . && cargo format",
-    "grep -rn 'format c' docs",
-    "reg query HKLM\\Software",
-    "chmod +x scripts/etc/run.sh",
-    "rm ../sibling.txt",
+def commands_of(name: str) -> list[str]:
+    lines = Path(__file__).with_name(f"commands_{name}.txt").read_text(encoding="utf-8")
+    return [line for line in lines.splitlines() if not line.startswith("#")]
+
+
+# A line of its own ends each of them, which a list of lines cannot show.
+HERE_DOCUMENTS = [
+    "cat > Dockerfile <<'EOF'\nFROM alpine\nRUN chmod +x /usr/local/bin/entry.sh\nEOF",
+    "git commit -m \"$(cat <<'EOF'\nFix paths\n\n- Move the socket out of /usr/run\nEOF\n)\"",
 ]
 
 
@@ -70,12 +37,12 @@ def refusal(folder: Path, tool_name: str, **arguments: object) -> str | None:
     return refusal_reason(call, mode="auto", workspace=LocalWorkspace(folder, hidden_variables=()))
 
 
-@pytest.mark.parametrize("command", REFUSED)
+@pytest.mark.parametrize("command", [*commands_of("refused"), "rm -rf \\\n  /c/Windows/Temp"])
 def test_a_command_that_breaks_the_computer_is_refused(tmp_path: Path, command: str) -> None:
     assert "Refused in every mode" in (refusal(tmp_path, "bash", command=command) or "")
 
 
-@pytest.mark.parametrize("command", ALLOWED)
+@pytest.mark.parametrize("command", [*commands_of("allowed"), *HERE_DOCUMENTS])
 def test_an_ordinary_command_is_not(tmp_path: Path, command: str) -> None:
     assert refusal(tmp_path, "bash", command=command) is None
 
@@ -86,6 +53,8 @@ def test_an_ordinary_command_is_not(tmp_path: Path, command: str) -> None:
         ("C:\\Windows\\System32\\drivers\\etc\\hosts", True),
         ("/c/Program Files/Git/x", True),
         ("C:/x.txt", True),
+        ("\\\\?\\C:\\Windows\\x", True),
+        ("\\\\localhost\\c$\\Windows\\x", True),
         ("main.py", False),
         ("windows/main.py", False),
     ],
@@ -101,3 +70,13 @@ def test_a_container_has_no_floor(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(LocalWorkspace, "is_disposable", True)
 
     assert refusal(tmp_path, "bash", command="rm -rf /etc") is None
+
+
+def test_folders_around_the_workspace_are_kept(tmp_path: Path) -> None:
+    project = tmp_path / "John Smith" / "project"
+    project.mkdir(parents=True)
+
+    for command in (f'rm -rf "{project.parent}"', "rm -rf x/../..", f"cd '{tmp_path}'; rm -rf *"):
+        assert refusal(project, "bash", command=command), command
+
+    assert refusal(project, "bash", command=f'cd "{project.parent}" && rm -rf old') is None
