@@ -65,6 +65,7 @@ final and is not reviewed again.
 | `agent_loop.py` | The engine: builds tools, prompt and graph once, then runs tasks |
 | `graph_builder.py` | The LangGraph nodes and edges drawn above |
 | `model_node.py`, `tools_node.py`, `gate_node.py` | One node each |
+| `gate_call.py` | `ask_verifier`: the one model call that judges finished work, for any graph with a gate |
 | `agent_state.py` | What the graph remembers during one task |
 | `agent_settings.py` | `AgentSettings` and `GateSettings`, the YAML of an agent |
 | `emit_output.py`, `gate.py` | The output tool; the reviewer's verdict |

@@ -11,7 +11,8 @@ JSON>)``:
    cleared (a text reply does not reach the gate again), and the revised
    emit goes straight to END, so the gate ran exactly once; every request starts with the
    whole conversation so far, unchanged;
-3. a verdict that does not match its schema ends the run: the gate never fails open.
+3. a reply that is no verdict is asked for once more, and a second one ends the run: the gate
+   never fails open; a verdict in a code fence counts.
 """
 
 import json
@@ -151,7 +152,7 @@ async def test_a_rejection_is_fed_back_and_the_revised_emit_skips_the_gate(
     root_config: RunnableConfig,
     agent_settings: SettingsFactory,
 ) -> None:
-    verdict = json.dumps({"approved": False, "feedback": "Recount."})
+    verdict = "```json\n" + json.dumps({"approved": False, "feedback": "Recount."}) + "\n```"
     result, journal = await run_gated_agent(
         open_agent_dependencies,
         root_config,
@@ -162,16 +163,16 @@ async def test_a_rejection_is_fed_back_and_the_revised_emit_skips_the_gate(
             text_reply("Recounting."),
             emit_output_reply({"total": 3}),
         ],
-        [text_reply(verdict)],
+        [text_reply("Hmm."), text_reply(verdict)],
     )
 
-    assert len(verifier_requests(journal)) == 1
+    assert len(verifier_requests(journal)) == 2
     conversation = [request.messages for request in journal.requests if request.tool_names]
     assert [len(messages) for messages in conversation] == [1, 3, 5, 7]
     assert conversation[3][:5] == conversation[2]
 
     assert "[earlier transcript truncated]" in str(verifier_requests(journal)[0].messages)
-    [rejection] = journal.requests[3].last_tool_results
+    [rejection] = journal.requests[4].last_tool_results
     assert rejection["is_error"] is True
     assert rejection["content"] == (
         "A reviewer rejected this output. Feedback: Recount.\n"
@@ -191,5 +192,5 @@ async def test_an_invalid_verdict_ends_the_run(
             root_config,
             agent_settings("counter"),
             [emit_output_reply({"total": 3})],
-            [text_reply("Looks good.")],
+            [text_reply("Looks good.")] * 2,
         )

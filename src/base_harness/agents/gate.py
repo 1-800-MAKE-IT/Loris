@@ -11,10 +11,10 @@ Public names:
   RenderedPrompt}``. ``GatedReactAgent`` builds it, rendering ``system_prompt`` once
   with the reviewed agent's ``agent_name`` and ``description``.
 
-Invariants: the verifier is one single model call, not an agent: no tools, no loop and
-no retry; run overrides never apply to it.
+Invariants: the verifier is one single model call, not an agent: no tools and no loop;
+run overrides never apply to it. Only a reply that is no verdict is asked for once more.
 
-This module does NOT call the verifier (``gate_node.py`` does).
+This module does NOT call the verifier (``gate_call.py`` does).
 """
 
 from dataclasses import dataclass
