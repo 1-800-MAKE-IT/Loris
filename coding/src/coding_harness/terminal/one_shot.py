@@ -5,7 +5,8 @@ Contract
 - ``OneShotResult``: ``{chat_identifier, reply, estimated_cost, model_calls, context_tokens}``: a
   Pydantic model, so that it can be printed as JSON.
 - ``async run_once(session, task, *, report) -> OneShotResult``: sends ``task`` and follows the
-  turn to its end. ``report`` gets a line for each tool call and each failure.
+  turn to its end. ``report`` gets a line for each tool call that starts and each one that
+  fails. The second names its call, because a refused call never started.
   - Nobody is there to approve anything, so a call that needs approval is refused, and the model
     is told why and goes on without it. ``--mode auto`` is for work that needs such calls.
 
@@ -70,6 +71,7 @@ async def _follow(
         if isinstance(last, ToolStarted):
             report(tool_call_line(last.call))
         elif isinstance(last, ToolFinished) and last.is_error:
-            report(f"  failed: {printable(last.content.splitlines()[0])}")
+            reason = printable(last.content.splitlines()[0])
+            report(f"  failed: {tool_call_line(last.call)}: {reason}")
 
     return last

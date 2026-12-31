@@ -303,6 +303,37 @@ refuses. There is no default provider: nobody should pay one they did not pick. 
 flickers. Each tool call is one line (`● bash  pytest -q  ✓ 3.2s`), with at most five lines of a failure.
 Edits show a coloured diff. A spinner shows the time while the model works. A last line gives the cost and context size.
 
+**Display, next version (asked for by the user on 2026-12-31; not built yet).** It should look and feel like
+Claude Code:
+
+- **Streaming.** Text appears as the model writes it, not a paragraph at a time. The block being written is
+  drawn live and becomes final Markdown when it ends.
+- **Time.** A running clock while the model works, and at the end the time the whole response took, beside its
+  cost.
+- **The trace.** Each response shows its chain of steps, drawn as a tree: every model call and tool call in
+  order, with its time, its tokens and whether it failed. The explorer's own steps hang under the call that
+  started it. It grows while the turn runs and stays on the screen afterwards.
+- **Graphics.** A bar for how full the context is, up to the point where it is shortened. Colours and symbols
+  mean the same thing everywhere.
+
+```
+● Fix the failing test
+├─ ◆ model          3.1s   2,140 in    96 out
+├─ ● read_file      0.1s   sums.py                    ✓
+├─ ● explorer      12.4s   Where is add used?         ✓
+│  ├─ ◆ model       4.0s   1,020 in    60 out
+│  └─ ● search_files 0.2s  add\(                      ✓
+├─ ● edit_file      0.1s   sums.py  +1 -1             ✓
+└─ ◆ model          2.2s   2,480 in    40 out
+18.0s · $0.0121 · context ███░░░░░░░ 31%
+```
+
+How: Rich draws it (`Live`, `Tree`), with one live region for the text, the trace and the clock, because two
+would overwrite each other. `chats/` reports what is missing today: the end of each model call with its time and
+tokens, the explorer's steps, and the time of the turn. `terminal/` only draws. A long trace scrolls away as
+finished lines, so the live region never grows past the window. What a model or command wrote still goes
+through `printable`. Ctrl+C, approvals and a narrow window each get a test.
+
 **Approval.** The command or the diff, then `y` yes, `a` always for this exact command, `n` no with an optional reason.
 
 ## 10. Edge cases, each with a test
@@ -432,6 +463,7 @@ One commit or more per row, each green and pushed. An adversarial reviewer check
 | 7 | `chats/` |
 | 8 | `application/`, prompts, the explorer, the `run` command |
 | 9 | `terminal/` |
+| 9b | The next version of the display (section 9): streaming, times, the trace, the context bar. Comes before row 12 |
 | 10 | `evals/` |
 | 11 | README and contracts, checked against the code |
 | 12 | One small live chat, then the practice task. **Each needs the user's OK** |

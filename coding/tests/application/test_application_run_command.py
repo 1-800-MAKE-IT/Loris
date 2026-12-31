@@ -103,6 +103,7 @@ def test_a_call_that_needs_approval_is_refused(project: Path) -> None:
         done = run_command(project, server.base_url_for(WireSurface.ANTHROPIC), "do it")
 
     assert (done.returncode, done.stdout) == (0, "I could not.\n")
+    assert "failed: bash  echo 1 > made.txt: " in done.stderr
     assert "Nobody can approve" in str(server.journal.requests[1].messages)
     assert not (project / "made.txt").exists()
 
