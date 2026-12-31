@@ -1,4 +1,4 @@
-"""What a run may do, carried in its config so that every subagent has the same limits.
+"""What a run may do on its own, carried in its config so that every subagent has the same limits.
 
 Contract
 --------
@@ -9,6 +9,7 @@ Contract
   - ``"auto"``: nothing is asked about. For a container, or a folder that can be lost.
 - ``RunPermissions``: a frozen, slotted dataclass:
   - ``mode``;
+  - ``compact_at_tokens``: the size at which a conversation is shortened, or ``None`` for never;
   - ``allowed_commands``: the exact commands that the user always allows in this chat;
   - ``decisions``: the user's answers to what was asked last, by ``question_identifier``.
 - ``with_permissions(config, permissions) -> RunnableConfig``: a new config that carries them.
@@ -43,6 +44,7 @@ class RunPermissions:
     """The limits of one run, the same for the agent and its subagents."""
 
     mode: ApprovalMode
+    compact_at_tokens: int | None
     allowed_commands: tuple[str, ...] = ()
     decisions: Mapping[str, ApprovalDecision] = field(default_factory=dict)
 

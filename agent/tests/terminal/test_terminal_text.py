@@ -1,18 +1,18 @@
 """The text functions of the terminal.
 
-Contract under test (``markdown_blocks.py``, ``tool_text.py``, ``slash_commands.is_command``):
+Contract under test (``markdown_blocks.py``, ``tool_text.py``, ``command_names.py``):
 - a reply comes back in whole blocks, whatever pieces it arrives in, and nothing is lost;
 - a code block and a list item with several paragraphs stay whole;
 - control characters are made visible, so a command cannot hide a part of itself;
 - an edit is shown as a diff, a new file as added lines, anything else as nothing;
-- a path at the start of a message is not a command.
+- a path at the start of a message is not a command, and an alias stands for one.
 """
 
 import pytest
 
 from base_harness.types import ToolCall, ToolCallIdentifier, ToolName
+from loris.terminal.command_names import ALIASES, COMMANDS, parse_command
 from loris.terminal.markdown_blocks import MarkdownBlocks
-from loris.terminal.slash_commands import is_command
 from loris.terminal.tool_text import change_lines, printable, tool_call_line
 
 BLOCKS = [
@@ -59,7 +59,13 @@ def test_an_edit_is_shown_as_a_diff() -> None:
 
 @pytest.mark.parametrize(
     ("text", "expected"),
-    [("/help", True), ("/chats 2", True), ("/etc/hosts is wrong", False), ("fix /help", False)],
+    [
+        ("/help", ("/help", "")),
+        ("/resume  2 ", ("/chats", "2")),
+        ("/etc/hosts is wrong", None),
+        ("fix /help", None),
+    ],
 )
-def test_a_command_is_one_word_after_a_slash(text: str, expected: bool) -> None:
-    assert is_command(text) is expected
+def test_a_command_is_one_word_after_a_slash(text: str, expected: tuple[str, str] | None) -> None:
+    assert parse_command(text) == expected
+    assert set(ALIASES.values()) <= set(COMMANDS)

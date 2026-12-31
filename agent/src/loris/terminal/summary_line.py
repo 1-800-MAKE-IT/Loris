@@ -23,7 +23,7 @@ def summary_line(
     seconds: float,
     cost: float,
     context_tokens: int,
-    context_limit: int,
+    context_limit: int | None,
 ) -> Text:
     """Return what the response took."""
     counts = trace.counts()

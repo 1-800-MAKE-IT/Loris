@@ -32,7 +32,7 @@ PROVIDERS = sorted(
 
 async def fixed_part(harness: Loris) -> str:
     """Return the system prompt and the tool descriptions as one text."""
-    async with harness.open_chat(None, approval_mode="ask") as session:
+    async with harness.open_chat(None, harness.chat_options()) as session:
         state = await session._thread.state()  # what the model gets is not public
     tools = [
         (tool.name, tool.description, dict(tool.input_schema))

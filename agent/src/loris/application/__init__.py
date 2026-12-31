@@ -3,7 +3,7 @@
 Contract
 --------
 Re-exports, from its modules:
-- ``loris_settings.py``: ``LorisSettings``;
+- ``loris_settings.py``: ``LorisSettings`` and ``SMALLEST_COMPACT_AT_TOKENS``;
 - ``config_files.py``: ``load_configuration``, ``shipped_main_models`` and ``secret_variables``;
 - ``loris.py``: ``Loris`` and ``open_loris``.
 
@@ -19,9 +19,10 @@ from loris.application.config_files import (
     shipped_main_models,
 )
 from loris.application.loris import Loris, open_loris
-from loris.application.loris_settings import LorisSettings
+from loris.application.loris_settings import SMALLEST_COMPACT_AT_TOKENS, LorisSettings
 
 __all__ = [
+    "SMALLEST_COMPACT_AT_TOKENS",
     "Loris",
     "LorisSettings",
     "load_configuration",

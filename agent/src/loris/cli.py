@@ -42,13 +42,13 @@ from loris.application import (
     shipped_main_models,
 )
 from loris.conversation import APPROVAL_MODES, ApprovalMode
-from loris.terminal.interactive_chat import chat_in_terminal
+from loris.terminal.command_names import ALIASES, COMMANDS
+from loris.terminal.interactive_chat import chat_on_providers
 from loris.terminal.look import look_for
 from loris.terminal.mode_line import MODE_MEANINGS
 from loris.terminal.one_shot import run_once
 from loris.terminal.provider_choice import choose_provider
 from loris.terminal.screen import Screen
-from loris.terminal.slash_commands import COMMANDS
 from loris.terminal.tool_text import printable
 from loris.terminal.trace_recorder import TraceRecorder
 from loris.terminal.user_input import UserInput
@@ -91,9 +91,7 @@ def run(
     async def do_task() -> None:
         async with (
             _opened_harness(provider, settings_path) as harness,
-            harness.open_chat(
-                None, approval_mode=mode or harness.settings.approval_mode
-            ) as session,
+            harness.open_chat(None, harness.chat_options(mode)) as session,
         ):
             result = await run_once(session, task, report=lambda line: click.echo(line, err=True))
 
@@ -117,16 +115,20 @@ def chat(provider: str | None, settings_path: Path | None, mode: ApprovalMode | 
 
     async def do_chat(chosen_provider: str) -> None:
         console, recorder = Console(), TraceRecorder()
+        screen = Screen(console, recorder, look_for(console.encoding))
+        user_input = UserInput(
+            history_file=_data_folder() / "input_history", commands={**COMMANDS, **ALIASES}
+        )
 
-        async with _opened_harness(chosen_provider, settings_path, recorder) as harness:
-            await chat_in_terminal(
-                harness,
-                screen=Screen(console, recorder, look_for(console.encoding)),
-                user_input=UserInput(
-                    history_file=_data_folder() / "input_history", command_names=list(COMMANDS)
-                ),
-                approval_mode=mode or harness.settings.approval_mode,
-            )
+        await chat_on_providers(
+            chosen_provider,
+            lambda name: _opened_harness(
+                name, settings_path if name == chosen_provider else None, recorder
+            ),
+            screen=screen,
+            user_input=user_input,
+            approval_mode=mode,
+        )
 
     with _readable_errors():
         asyncio.run(do_chat(provider or choose_provider(shipped_main_models())))

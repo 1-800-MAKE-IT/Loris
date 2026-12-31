@@ -25,6 +25,7 @@ from base_harness.providers import ProviderSettingsDocument, build_model_provide
 from base_harness.runtime import RunBudgetSettings, RunSettings
 from base_harness.testing import FakeModelServer, WireSurface
 from loris.chats import (
+    ChatOptions,
     ChatRecord,
     ChatSession,
     TurnLimits,
@@ -54,7 +55,7 @@ def open_session(tmp_path: Path) -> Callable[..., AbstractAsyncContextManager[Ch
         record: ChatRecord | None = None,
         *,
         mode: ApprovalMode = "ask",
-        compact_at_tokens: int = 75_000,
+        compact_at_tokens: int | None = 75_000,
         **caps: Any,
     ) -> AsyncIterator[ChatSession]:
         provider = {
@@ -89,7 +90,6 @@ def open_session(tmp_path: Path) -> Callable[..., AbstractAsyncContextManager[Ch
                 workspace=workspace,
                 events=events,
                 compaction_request="Summarise.",
-                compact_at_tokens=compact_at_tokens,
             )
             chat = record or new_chat_record(
                 workspace=workspace.root,
@@ -102,7 +102,7 @@ def open_session(tmp_path: Path) -> Callable[..., AbstractAsyncContextManager[Ch
                 dependencies=dependencies,
                 system_prompt="prompt" if record is None else "another prompt",
                 limits=TurnLimits(RunSettings(), RunBudgetSettings(**caps)),
-                approval_mode=mode,
+                options=ChatOptions(mode, compact_at_tokens),
             )
 
     return opened

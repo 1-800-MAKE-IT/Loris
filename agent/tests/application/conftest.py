@@ -60,7 +60,7 @@ def open_program(tmp_path: Path) -> Opener:
         ) as harness:
             record = (await harness.chats())[0] if again else None
 
-            async with harness.open_chat(record, approval_mode=mode) as session:
+            async with harness.open_chat(record, harness.chat_options(mode)) as session:
                 yield session
 
     return opened

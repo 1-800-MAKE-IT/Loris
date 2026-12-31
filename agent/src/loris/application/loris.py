@@ -9,8 +9,13 @@ Contract
   closed at the end. ``skill_folders`` are added to the shipped skills. ``event_sinks`` get every
   event of every agent.
 - ``Loris``:
-  - ``open_chat(record, *, approval_mode)``: an async context manager that yields a
-    ``ChatSession``, locked to this process. ``record`` of ``None`` starts a new chat;
+  - ``chat_options(approval_mode=None) -> ChatOptions``: what the settings file says, with another
+    mode if one is given;
+  - ``open_chat(record, options)``: an async context manager that yields a ``ChatSession``, locked
+    to this process. ``record`` of ``None`` starts a new chat. A stored chat goes on with this
+    provider, whichever it had;
+  - ``rename_chat(record, title)`` and ``delete_chat(record)``: for a chat that is not open;
+  - ``init_request() -> str``: the message that asks for an ``AGENTS.md``;
   - ``chats() -> tuple[ChatRecord, ...]``: those of this workspace, last changed first.
 
 Errors: ``ConfigurationError`` for a model the provider does not list, a missing Tavily key, or a
@@ -37,17 +42,19 @@ from base_harness.providers import ProviderSettings, build_model_provider
 from base_harness.runtime import RunSettings
 from base_harness.skills import LoadSkillTool, Skill, load_skill_catalogue
 from base_harness.tools import AgentTool
-from base_harness.types import SkillName
+from base_harness.types import PromptName, SkillName
 from loris.application.agents import main_dependencies, system_prompt
 from loris.application.config_files import TAVILY_KEY_VARIABLE
 from loris.application.loris_settings import LorisSettings
 from loris.chats import (
+    ChatOptions,
     ChatRecord,
     ChatSession,
     ChatStorage,
     TurnLimits,
     new_chat_record,
     open_chat_storage,
+    title_from,
 )
 from loris.conversation import ApprovalMode, ChatDependencies
 from loris.tools import coding_tools
@@ -69,16 +76,29 @@ class Loris:
     prompts: PromptLibrary
     skills: Mapping[SkillName, Skill]
 
+    def chat_options(self, approval_mode: ApprovalMode | None = None) -> ChatOptions:
+        """Return what a chat starts with."""
+        settings = self.settings
+
+        return ChatOptions(
+            approval_mode or settings.approval_mode,
+            settings.compact_at_tokens if settings.auto_compact else None,
+        )
+
     @asynccontextmanager
     async def open_chat(
-        self, record: ChatRecord | None, *, approval_mode: ApprovalMode
+        self, record: ChatRecord | None, options: ChatOptions
     ) -> AsyncIterator[ChatSession]:
         """Open a stored chat, or a new one."""
         workspace = self.dependencies.workspace
-        chat = record or new_chat_record(
-            workspace=workspace.root,
-            provider_name=self.provider_name,
-            model_identifier=self.settings.main_model.model_identifier,
+        model = {
+            "provider_name": self.provider_name,
+            "model_identifier": self.settings.main_model.model_identifier,
+        }
+        chat = (
+            new_chat_record(workspace=workspace.root, **model)
+            if record is None
+            else record.model_copy(update=model)
         )
         text = await system_prompt("main_system", self.prompts, workspace, self.skills)
 
@@ -89,12 +109,25 @@ class Loris:
                 dependencies=self.dependencies,
                 system_prompt=text,
                 limits=TurnLimits(RunSettings(), self.settings.turn_budget),
-                approval_mode=approval_mode,
+                options=options,
             )
 
     async def chats(self) -> tuple[ChatRecord, ...]:
         """Return the chats of this workspace."""
         return await self.storage.chats_of(self.dependencies.workspace.root)
+
+    async def rename_chat(self, record: ChatRecord, title: str) -> None:
+        """Give a chat another title."""
+        with self.storage.lock(record.chat_identifier):
+            await self.storage.save(record.model_copy(update={"title": title_from(title)}))
+
+    async def delete_chat(self, record: ChatRecord) -> None:
+        """Remove a chat for good."""
+        await self.storage.delete(record.chat_identifier)
+
+    def init_request(self) -> str:
+        """Return the message that asks for the project's instruction file."""
+        return self.prompts.render(PromptName("init_request"), {}).text
 
 
 @asynccontextmanager

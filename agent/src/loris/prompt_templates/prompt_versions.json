@@ -12,6 +12,10 @@
       "fingerprint": "002714b2c6f91e9f44601362d8cca27df97ed78f943e4b9d1f415d4b76d16a3f",
       "version": 2
     },
+    "init_request": {
+      "fingerprint": "2da29efe59764c1806751e76428d5b7bc0c29f16df3dac4a415653e8e4d4dbca",
+      "version": 1
+    },
     "main_system": {
       "fingerprint": "203c9d07f533cdf0118ede33ab1d8a3e5cbf2147d9aa0c33a556c4ff4ba05f42",
       "version": 2

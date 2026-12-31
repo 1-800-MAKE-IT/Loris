@@ -26,11 +26,13 @@ from base_harness.errors import HarnessError
 from loris.application import Loris
 from loris.chats import ApprovalNeeded, ChatPhase, ChatSession, ChatUpdate
 from loris.conversation import ApprovalDecision, ApprovalRequest
+from loris.terminal.command_names import parse_command
 from loris.terminal.context_bar import context_bar
 from loris.terminal.interrupts import Interrupted, run_interruptible
 from loris.terminal.mode_line import mode_line, next_mode
+from loris.terminal.next_step import Leave, NextChat, Say
 from loris.terminal.screen import Screen
-from loris.terminal.slash_commands import Leave, NextChat, SlashCommands, is_command
+from loris.terminal.slash_commands import SlashCommands
 from loris.terminal.user_input import UserInput
 
 _WAITING_NOTES = {
@@ -48,9 +50,10 @@ class TerminalChat:
         self._session = session
         self._screen = screen
         self._user_input = user_input
-        self._commands = SlashCommands(session, harness=harness, screen=screen)
+        self._commands = SlashCommands(
+            session, harness=harness, screen=screen, user_input=user_input
+        )
         self._context_tokens = 0
-        self._context_limit = harness.settings.compact_at_tokens
 
     async def run(self, draft: str) -> NextChat:
         """Take messages until the user goes to another chat or leaves."""
@@ -81,14 +84,8 @@ class TerminalChat:
             wants_to_leave, draft = False, ""
 
             try:
-                if is_command(text):
-                    if next_chat := await self._commands.run(text):
-                        return next_chat
-                elif text:
-                    self._begin_response()
-                    await self._work(self._session.send(text))
-                else:
-                    await self._go_on()
+                if next_chat := await self._act_on(text):
+                    return next_chat
             except EOFError:
                 return Leave()
             except (Interrupted, KeyboardInterrupt):
@@ -97,22 +94,43 @@ class TerminalChat:
                 self._screen.response.pause("stopped")
                 self._screen.show_error(error)
 
+    async def _act_on(self, text: str) -> NextChat | None:
+        """Do what the user typed: a command, a message, or nothing, which goes on."""
+        if command := parse_command(text):
+            next_step = await self._commands.run(*command)
+
+            if not isinstance(next_step, Say):
+                return next_step
+
+            text = next_step.text
+
+        if text:
+            self._begin_response()
+            await self._work(self._session.send(text))
+        else:
+            await self._go_on()
+
+        return None
+
     def _go_to_next_mode(self) -> None:
         """Change what needs approval."""
-        self._session.approval_mode = next_mode(self._session.approval_mode)
+        options = self._session.options
+        options.approval_mode = next_mode(options.approval_mode)
 
     def _status_line(self) -> StyleAndTextTuples:
         """Return the line under the prompt."""
-        bar = context_bar(self._context_tokens, self._context_limit, self._screen.look)
+        options = self._session.options
+        bar = context_bar(self._context_tokens, options.compact_at_tokens, self._screen.look)
 
-        return mode_line(self._session.approval_mode, bar)
+        return mode_line(options.approval_mode, bar)
 
     # ---- A turn ----
 
     def _begin_response(self) -> None:
         """Get the screen ready for a new response."""
         self._screen.response.begin(
-            context_tokens=self._context_tokens, context_limit=self._context_limit
+            context_tokens=self._context_tokens,
+            context_limit=self._session.options.compact_at_tokens,
         )
 
     async def _show_waiting_note(self) -> None:

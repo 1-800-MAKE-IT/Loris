@@ -14,6 +14,7 @@ gate_model:
   effort: low
 worker_max_replies: 40
 approval_mode: auto  # Each task runs in a container of its own, with nobody to ask.
+auto_compact: true
 compact_at_tokens: 75000
 turn_budget:
   max_model_calls: 200

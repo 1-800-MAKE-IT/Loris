@@ -8,7 +8,6 @@ A frozen, slotted dataclass:
 - ``workspace: Workspace``: the one the tools work in; approvals judge paths by it;
 - ``events: EventDispatcher``: the library's logging and traces;
 - ``compaction_request: str``: how the model is asked for a summary;
-- ``compact_at_tokens: int``: the size at which a conversation is shortened;
 - ``reviewer: Reviewer | None``: who judges the finished work of a subagent. Without one, as for
   the main agent, the work is over when the model says so;
 - ``maximum_replies: int | None``: a subagent stops, unfinished, after this many replies. The
@@ -47,7 +46,6 @@ class ChatDependencies:
     workspace: Workspace
     events: EventDispatcher
     compaction_request: str
-    compact_at_tokens: int
     reviewer: Reviewer | None = None
     maximum_replies: int | None = None
 

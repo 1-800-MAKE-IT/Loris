@@ -65,12 +65,13 @@ class ResponseView:
         self._seconds = 0.0  # Of the stretches of work that are over.
         self._started_at = 0.0
         self._shown_requests: set[str] = set()
-        self._context_tokens, self._context_limit = 0, 1
+        self._context_tokens = 0
+        self._context_limit: int | None = None
         recorder.watch(self._show_step)
 
     # ---- The course of a response ----
 
-    def begin(self, *, context_tokens: int, context_limit: int) -> None:
+    def begin(self, *, context_tokens: int, context_limit: int | None) -> None:
         """Start a new response."""
         self._recorder.begin()
         self._seconds = 0.0

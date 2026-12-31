@@ -55,7 +55,6 @@ def main_dependencies(
         workspace=workspace,
         events=events,
         compaction_request=prompts.render(PromptName("compaction_request"), {}).text,
-        compact_at_tokens=settings.compact_at_tokens,
     )
     reviewer = subagent_reviewer(
         settings.gate_model,
