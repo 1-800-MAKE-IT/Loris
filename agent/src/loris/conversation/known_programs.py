@@ -3,12 +3,13 @@
 Contract
 --------
 Tables only, for ``command_targets.py``:
-- ``REMOVERS``, ``CHANGERS``, ``RIGHTS``, ``MOVERS``, ``WRITERS``, ``COPIERS``, ``INTERPRETERS``: names
-  of programs of bash, ``cmd`` and PowerShell, in lower case;
+- ``REMOVERS``, ``CHANGERS``, ``RIGHTS``, ``MOVERS``, ``WRITERS``, ``COPIERS`` and
+  ``INTERPRETERS``: names of programs of bash, ``cmd`` and PowerShell, in lower case;
 - ``SLASH_OPTIONS`` and ``SLASH_OPTION``: the programs whose options begin with ``/``, and those;
 - ``WHOLE_FOLDER`` and ``MIRRORS``: the options that make a command change all that is in a folder;
 - ``OPTIONS_WITH_VALUE``: by program, the options whose value is not a path that changes;
-- ``DESTINATION``: by program, the options that say where the result goes.
+- ``DESTINATION``: by program, the options that say where the result goes;
+- ``REMOVED_IN_CODE``: a path that a line of Python or JavaScript removes.
 
 This module does NOT hold any rule.
 """
@@ -55,3 +56,5 @@ DESTINATION: Final[Mapping[str, re.Pattern[str]]] = {
     "copy-item": re.compile(r"-destination", re.I),
     "expand-archive": re.compile(r"-destinationpath", re.I),
 }
+
+REMOVED_IN_CODE: Final = re.compile(r"(?:rmtree|os\.remove|unlink|rmdir)\(\s*r?['\"]([^'\"]+)['\"]")

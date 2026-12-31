@@ -27,6 +27,7 @@ from loris.conversation.known_programs import (
     MIRRORS,
     MOVERS,
     OPTIONS_WITH_VALUE,
+    REMOVED_IN_CODE,
     REMOVERS,
     RIGHTS,
     SLASH_OPTION,
@@ -44,11 +45,6 @@ class Targets:
 
     changed: tuple[str, ...] = ()
     written_into: tuple[str, ...] = ()
-
-
-_REMOVED_IN_CODE: Final = re.compile(
-    r"(?:rmtree|os\.remove|unlink|rmdir)\(\s*r?['\"]([^'\"]+)['\"]"
-)
 
 
 # ---- The question ----
@@ -148,7 +144,7 @@ def _cleaned(command: ShellCommand) -> Targets:
 
 
 def _removed_in_code(command: ShellCommand) -> Targets:
-    return Targets(changed=tuple(_REMOVED_IN_CODE.findall(" ".join(command.words))))
+    return Targets(changed=tuple(REMOVED_IN_CODE.findall(" ".join(command.words))))
 
 
 _RULES: Final[Sequence[tuple[frozenset[str], Callable[[ShellCommand], Targets]]]] = (

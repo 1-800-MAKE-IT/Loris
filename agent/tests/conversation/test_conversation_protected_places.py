@@ -1,8 +1,8 @@
 """The safety floor: what no mode allows on the user's own machine.
 
 Contract under test (``protected_places.py``, ``command_targets.py``, ``system_commands.py``,
-``known_programs.py``, ``shell_commands.py``, ``shell_words.py``, ``folder_track.py``, and ``refusal_reason`` in
-``permissions.py``):
+``known_programs.py``, ``shell_commands.py``, ``shell_words.py``, ``folder_track.py``,
+and ``refusal_reason`` in ``permissions.py``):
 - a change to the operating system, installed programs, a drive or a folder around the workspace is
   refused, however it is spelled, also in ``auto``;
 - ordinary work is not refused, also when it deletes, or reads a protected place;
