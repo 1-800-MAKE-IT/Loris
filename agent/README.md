@@ -1,7 +1,7 @@
-# The coding harness
+# Loris, the agent
 
-A lean coding agent for the terminal: it reads, changes and runs the code in the folder you start it in. The
-design and its reasons are in [the plan](../docs/loris-plan.md).
+A lean agent for the terminal: it reads, changes and runs what is in the folder you start it in. It is made for code
+first, and does other work with files as well. The design and its reasons are in [the plan](../docs/loris-plan.md).
 
 ## Commands
 
@@ -20,10 +20,10 @@ python -m loris run "Fix the failing test" --provider anthropic --mode auto    #
 | `--mode` | What needs your approval (below), instead of `approval_mode` in the settings file |
 | `--json` | Only for `run`: the answer with its cost, model calls and chat identifier |
 
-To change model, leave with `/exit` and start again. `/chats` still opens your earlier chats, whichever model they
-were with; the new model does not see the old one's reasoning. `local` holds less: `/compact` a chat above about
-45,000 tokens (`/status` shows it) before you leave the bigger model. The server for `local` must already be running
-(`configs/providers/local.yaml`).
+To change model, type `/model`: the same chat goes on with the other one, which does not see the first one's
+reasoning. If that model cannot be opened, for example because its key is not set, you stay where you were. `local`
+holds less: `/compact` a chat above about 45,000 tokens before you go there. The server for `local` must already be
+running (`configs/providers/local.yaml`).
 
 ## Approvals
 
@@ -52,17 +52,53 @@ chat. In `run` nobody can answer, so a call that needs approval is refused and t
 Enter sends. Alt+Enter adds a line. Ctrl+C stops the work, and Enter alone then goes on from there; twice at an
 empty prompt, or Ctrl+D, leaves.
 
-| Command | Does |
-|---|---|
-| `/new`, `/chats`, `/chats 2` | Starts a chat; lists this folder's chats; opens the second |
-| `/history`, `/history 3` | Lists your messages; shows the third and what followed |
-| `/branch 3` | Goes back to your third message, to change it, in a new chat. Files stay as they are |
-| `/compact` | Shortens the conversation now. It also happens by itself at `compact_at_tokens` |
-| `/mode`, `/mode edits` | Lists the approval modes; changes the mode |
-| `/status`, `/help`, `/exit` | |
+Type `/` to see the commands. In a menu, the arrow keys move, Enter picks and Esc leaves.
+
+| Command | Also | Does |
+|---|---|---|
+| `/new` | `/clear` | Starts a new chat. This one is kept |
+| `/chats`, `/chats 2` | `/resume` | A menu of this folder's chats: Enter opens one, `r` renames it, `d` deletes it for good. With a number: opens that one |
+| `/rename TITLE` | | Gives this chat a title; without one it is your first message |
+| `/history`, `/history 3` | | Lists your messages; shows the third and what followed |
+| `/branch 3` | `/rewind` | Goes back to your third message, to change it, in a new chat. Files stay as they are |
+| `/model`, `/model local` | | Goes on with another model |
+| `/mode`, `/mode edits` | `/permissions` | Changes what needs your approval |
+| `/compact` | | Shortens the conversation now |
+| `/compact auto on`, `off`, `60000` | | Sets when that happens by itself (below) |
+| `/status` | `/context`, `/cost` | Title, model, context, cost and mode |
+| `/trace` | | Shows every step of the last response again, subagents included |
+| `/init` | | Has an `AGENTS.md` written for this folder |
+| `/help`, `/exit` | `/quit` | |
+
+**Long conversations** are shortened by themselves at `compact_at_tokens`, if `auto_compact` is on in the settings file.
+`/compact auto` changes that for every chat until you leave the program or change the model, and it goes for the worker
+too. With it off, a chat that fills the model's context stops with an error until you use `/compact`.
 
 Everything is saved at each step in `~/.loris` (or the folder `LORIS_HOME` names), so a chat
 survives a crash or a closed window. One chat can be open in one terminal at a time.
+
+## What you see
+
+```
+> Fix add in sums.py
+◆  3.1s  3,697 → 63 tokens
+◈ worker  Fix add in sums.py
+│ ◆ I look first.  2.4s  1,020 → 60 tokens
+│ ✎ edit_file  sums.py  +1 -1  ✓ 0.1s
+│ $ bash  pytest -q  ✓ 1.0s
+│ ⚖ review  ✓ 2.0s
+╰ ✓ 8.0s
+
+18.0s · 3 agent turns · 2 tool calls · 1 subagent · $0.0121 · context ███░░░░░░░ 28%
+```
+
+- Every step of every agent is a line, printed when it ends, with its time; an agent's turn (`◆`) also has the tokens it
+  read and wrote. A subagent's steps are under its own coloured guide.
+- What runs now is at the bottom, with a clock, below the text as it is written.
+- `✓` done, `✗` failed, `⊘` refused, `?` waits for you.
+- The bar shows how full the context is: at 100 % the conversation is shortened. It is under the prompt too.
+
+A terminal that is not UTF-8 gets plain letters instead.
 
 ## Subagents
 
@@ -80,7 +116,7 @@ model call, which sends clearly insufficient work back once.
 ## Settings and cost
 
 `configs/settings/<provider>.yaml` names the three models (one works, a cheaper one searches, one checks what subagents
-did), how many replies a worker has for one task, when a
+did), how many replies a worker has for one task, whether and when a
 conversation is shortened, the approval mode a chat starts in, and the caps of a turn. A turn that reaches a cap stops, and your next message starts
 a new one. `web_search: true` adds a web search; it needs `TAVILY_API_KEY`.
 
@@ -96,7 +132,7 @@ Imports go downwards only; a test enforces it. Each file starts with its contrac
 | 1 | `workspace/` | Files and programs, on this machine or elsewhere |
 | 2 | `tools/` | `bash`, `read_file`, `edit_file`, `write_file`, `search_files`, `web_search` |
 | 3 | `conversation/` | The state and graph of one turn: model, approvals, tools, shortening |
-| 4 | `chats/` | Stored chats: send, stop, repair, go on, branch |
+| 4 | `chats/` | Stored chats: send, stop, repair, go on, branch, rename, delete |
 | 5 | `application/` | Settings, prompts, the explorer; puts everything together |
 | 6 | `terminal/`, `cli.py` | The screen, the keyboard and the commands |
 

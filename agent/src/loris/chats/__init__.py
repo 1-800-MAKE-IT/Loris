@@ -3,7 +3,8 @@
 Contract
 --------
 Re-exports, from its modules:
-- ``chat_record.py``: ``ChatRecord`` and ``new_chat_record``;
+- ``chat_record.py``: ``ChatRecord``, ``new_chat_record`` and ``title_from``;
+- ``chat_options.py``: ``ChatOptions``;
 - ``chat_storage.py``: ``ChatStorage`` and ``open_chat_storage``;
 - ``chat_session.py``: ``ChatSession``;
 - ``turn_limits.py``: ``TurnLimits``;

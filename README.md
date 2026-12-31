@@ -1,10 +1,12 @@
 # loris
 
-A lean terminal coding agent with the core features of Claude Code. It is a fork of
+A slow, careful and lean agent for the terminal, for code first and other work too, with the core
+features of Claude Code: subagents that are always checked, approvals, stored chats and a live trace of
+every step. It runs on Claude, OpenAI, DeepSeek or a model on your own computer. It is a fork of
 [`base_harness`](https://github.com/1-800-MAKE-IT/base_harness), and the base that later research
 harnesses are compared with.
 
-**Status:** built and tested. It has fixed a small bug with a local Qwen4; the benchmark has not run on a
+**Status:** built and tested. It has fixed a small bug and renamed a setting across eight files with a local Qwen4; the benchmark has not run on a
 real Docker yet. [The plan](docs/loris-plan.md) lists the build order and what is next.
 
 ## Use it

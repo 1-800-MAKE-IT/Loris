@@ -1,6 +1,6 @@
 # Plan: the worker subagent, permission modes and the live trace
 
-Date: 2026-12-31. Status: parts A and B are built, C is not. It extends [the main plan](loris-plan.md) and is build rows
+Date: 2026-12-31. Status: built. It extends [the main plan](loris-plan.md) and is build rows
 9b to 9d there. Build exactly this. If something is missing or wrong, change this file first.
 
 Order: **A. permissions**, **B. worker**, **C. display**. The worker relies on the permissions, and the display shows
@@ -128,7 +128,7 @@ interruption, saving, cut-off replies and shortening work the same way, and no s
 |---|---|
 | `conversation/approval_node.py`, `chats/chat_session.py` | Decisions through the config |
 | `conversation/chat_graph.py` | `checkpointer` may be `None`: it then saves with its parent |
-| `application/worker.py` (new) | `WorkerTool(dependencies, *, system_prompt)`: starts the graph and returns the report |
+| `application/worker.py` (new) | `WorkerTool(dependencies, *, reviewer, maximum_replies, system_prompt)`: starts the graph and returns the report |
 | `application/subagent_brief.py` (new) | `SubagentBrief{task, context, done_when}`, for the explorer too |
 | `application/subagent_gate.py`, `conversation/review_node.py` (new) | The gate |
 | `application/agents.py` (new) | Puts the main agent and its two subagents together |
@@ -154,81 +154,74 @@ offered the subagent tools; its limit.
 
 ### C1. What it looks like
 
-While it works. The last line of each running branch moves:
+Changed while building: the first design drew the whole tree again and again. A step is now **printed once, when it
+ends**, and only what still changes is drawn live. So the picture cannot outgrow the window, nothing flickers, and the
+terminal's own scrolling keeps the whole trace.
 
 ```
 > Fix the failing test
-
-◆ agent
-├─ ◆ thought                      3.1s   2,140 → 96
-├─ ⌕ search_files  "def add"      0.1s   ✓
-├─ ◈ worker  Fix add in sums.py   ⠹ 14.2s                      (magenta)
-│  ├─ ◆ thought                   2.4s   1,020 → 60
-│  ├─ ▤ read_file  sums.py        0.1s   ✓
-│  ├─ ✎ edit_file  sums.py        0.1s   ✓  +1 -1
-│  └─ ❯ bash  pytest -q           ⠹ 3.0s
+◆  3.1s  2,140 → 96 tokens                                     printed for good
+⌕ search_files  "def add"  ✓ 0.1s
+◈ worker  Fix add in sums.py                                   (magenta, its steps under its guide)
+│ ◆ I look first.  2.4s  1,020 → 60 tokens
+│ ✎ edit_file  sums.py  +1 -1  ✓ 0.1s
+◈ worker  Fix add in sums.py  ⠹ 14.2s                          the live region: what runs now
+│ $ bash  pytest -q  ⠹ 3.0s
+14.2s · 3 agent turns · 3 tool calls · 1 subagent · context ███░░░░░░░ 28%
 ```
 
-Afterwards it stays in the window, above the answer's last line:
+At the end the subagent's branch is closed with its outcome (`╰ ✓ 8.0s`), and the summary line is printed with the cost.
 
-```
-18.0s · 6 agent turns · 5 tool calls · 1 subagent · $0.0121 · context ███░░░░░░░ 31%
-```
+| Who or what | Colour | Icon |
+|---|---|---|
+| Main agent, worker, explorer | cyan, magenta, blue | `◆` for a turn, `◈` and `◇` for the subagents |
+| A tool | the colour of its agent | one each, such as `$` for `bash` and `✎` for `edit_file` |
+| The check of a subagent's work | its colour | `⚖` |
+| Done, failed, refused, waits for you | green, red, yellow, yellow | `✓` `✗` `⊘` `?` |
 
-| Who or what | Colour | Icon | Without Unicode |
-|---|---|---|---|
-| Main agent | cyan | `◆` | `*` |
-| Worker | magenta | `◈` | `W` |
-| Explorer | blue | `◇` | `E` |
-| `bash` | the colour of its agent | `❯` | `$` |
-| Read, search, web | the same | `▤` `⌕` `⊕` | `r` `s` `w` |
-| Edit, write | the same | `✎` `✚` | `e` `+` |
-| Skill | the same | `✦` | `k` |
-| Done, failed, refused, waits for you | green, red, yellow, yellow | `✓` `✗` `⊘` `?` | `ok` `x` `no` `?` |
-
-- **Colour says who, icon says what, mark says how it went.** Never colour alone, so it also reads without colour.
-- **Animation:** the running step of each agent has a spinner and a clock, and a subagent's branch is lit while it works
-  and dims when it is done. At most 10 redraws a second.
+- **Colour says who, icon says what, mark says how it went.** Never colour alone. All of it is in `look.py`, with a plain
+  set for a terminal that is not UTF-8.
 - **More than Claude Code:** the subagents' own steps, and for every agent turn its time and tokens in and out.
-- **Streaming:** the reply's unfinished block is drawn live, then printed as final Markdown when it is complete.
-- **Context bar:** full means the point where the conversation is shortened. Yellow from 70%, red from 90%.
-- **`/trace`** draws the last response's whole trace again.
+- **Streaming:** the reply's unfinished block is drawn live, and printed as final Markdown when it is complete.
+- **Context bar:** full means the point where the conversation is shortened. Yellow from 70 %, red from 90 %. It is in
+  the summary and under the prompt. With auto-compact off there is only a number.
+- **`/trace`** prints the last response's whole trace again.
+- **A new chat** starts with a picture of a loris, the model, the mode and the folder. A narrow window gets the words only.
 
 ### C2. How
 
 ```
-library events ──→ TraceRecorder ──→ Trace (plain data) ──→ trace_view ──→ LiveRegion ──→ terminal
- (every agent)       (an EventSink)                            (pure)      text + trace + clock
+library events ──→ TraceRecorder ──→ Trace (plain data) ──→ trace_view (lines) ──→ ResponseView ──→ terminal
+ (every agent)       (an EventSink)                                                 printed, or in the live region
 ```
 
-- The recorder is passed to `open_loris` and joins the `EventDispatcher`. The events already have the agent's
-  path, tokens, cost, times and success, so the library does not change. LangGraph's stream still brings the reply text.
-- **One live region** holds the text, the trace and the clock. Two would overwrite each other.
-- **It never grows past the window.** Finished steps are printed above it for good; only open branches stay in it. When
-  a branch is still too long, its middle becomes `… 12 more steps`, and `/trace` has them all.
+- The recorder is passed to `open_loris` and joins the `EventDispatcher`. The events already have the agent's path,
+  tokens, cost, times and success, so the library does not change. LangGraph's stream still brings the reply text.
+- **One live region** at the bottom: the end of the unfinished text, the running steps and the summary so far. It is
+  always lower than the window.
 - At an approval the region is closed, the question asked, and a new one opened.
-- The trace is for display. It is kept in memory, not in the chat file, so after a restart a stored turn shows its tool
-  calls without times.
+- The trace is for display. It holds the last response only, in memory and not in the chat file, so after a restart a
+  stored turn shows its tool calls without times.
 - `run` keeps its plain lines: they go to scripts.
 - Everything a model, file or command wrote goes through `printable` first.
 
 ### C3. Files
 
-| File | Holds |
+| File in `terminal/` | Holds |
 |---|---|
-| `terminal/trace.py` (new) | `TraceStep`, `Trace`, `TraceRecorder`: events to a tree. No drawing |
-| `terminal/trace_view.py` (new) | `trace_tree(trace, *, width, height, now) -> rich.tree.Tree`, pure |
-| `terminal/look.py` (new) | Every colour and icon, and the plain set |
-| `terminal/live_region.py` (new) | The only user of `rich.live.Live` |
-| `terminal/screen.py` | Shrinks: the spinner and the one-line tool calls move out |
-| `application/loris.py` | Takes the extra event sinks |
+| `trace.py`, `trace_recorder.py` | The steps as plain data; from events to steps |
+| `trace_view.py` | A step as a line of text, pure |
+| `summary_line.py`, `context_bar.py` | The last line and the bar, pure |
+| `live_region.py` | What still changes, as something to draw |
+| `response_view.py` | When something is printed. The only user of `rich.live.Live` |
+| `look.py`, `banner.py` | Every colour and icon; the greeting |
+| `screen.py` | Everything else that is shown |
 
 ### C4. Tests
 
-Recorder: a worker with a failed command and an explorer inside the same turn becomes the right tree. View: exact text at
-80 and 40 columns, too many steps for the window, no Unicode, control characters in a task. A whole chat: text arrives
-before the reply ends; approval in the middle; Ctrl+C leaves a clean screen. Then one real run in Windows Terminal, as
-the pictures cannot be judged by a test.
+`test_terminal_trace.py`: events to the exact lines, a refused and a failed call, nested agents, a call that stops for the
+user, a narrow window, no Unicode, control characters. `test_terminal_chat.py`: whole chats with approvals and Ctrl+C. The
+pictures were looked at in a real Windows console with the local model.
 
 ## 6. Order of work
 
