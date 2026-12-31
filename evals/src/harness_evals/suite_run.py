@@ -2,7 +2,7 @@
 
 Contract
 --------
-- ``SuiteRun``: a frozen, slotted dataclass with all a run needs: ``benchmark_folder``, ``docker``,
+- ``SuiteRun``: a frozen, slotted dataclass with all a run needs: ``benchmark_file``, ``docker``,
   ``evaluation``, ``provider_settings``, ``record`` (a ``RunRecord``), ``folder``,
   ``keeps_images`` and ``report``, which gets a line of progress.
 - ``async run_suite(run) -> tuple[TaskResult, ...]``. A stopped run goes on where it was: a task
@@ -24,10 +24,10 @@ from pathlib import Path
 
 from base_harness.errors import ConfigurationError
 from base_harness.providers import ProviderSettings
-from harness_evals.benchmark_tasks import BenchmarkTask, load_task, short_name
+from harness_evals.benchmark_tasks import BenchmarkTask, load_tasks, short_name
 from harness_evals.docker import Docker
 from harness_evals.evaluation_settings import EvaluationSettings
-from harness_evals.grading import grade
+from harness_evals.grading import grade, prepare_judge
 from harness_evals.run_records import (
     ATTEMPT_FILE,
     RESULT_FILE,
@@ -47,7 +47,7 @@ from harness_evals.solving import solve
 class SuiteRun:
     """Everything a run needs."""
 
-    benchmark_folder: Path
+    benchmark_file: Path
     docker: Docker
     evaluation: EvaluationSettings
     provider_settings: ProviderSettings
@@ -60,7 +60,7 @@ class SuiteRun:
         """Load and check every task of the suite before anything is paid for."""
         identifiers = self.evaluation.suites[self.record.suite]
 
-        return [load_task(self.benchmark_folder, identifier) for identifier in identifiers]
+        return load_tasks(self.benchmark_file, identifiers, self.evaluation.benchmark_sha256)
 
 
 async def run_suite(run: SuiteRun) -> tuple[TaskResult, ...]:
@@ -73,6 +73,7 @@ async def run_suite(run: SuiteRun) -> tuple[TaskResult, ...]:
     tasks = run.tasks()
     _open_run_folder(run)
     await run.docker.require_running()
+    await prepare_judge(run.docker)
 
     for task in tasks:
         folder = run.folder / short_name(task.identifier)

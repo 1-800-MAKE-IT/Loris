@@ -55,7 +55,7 @@ async def test_a_stopped_attempt_is_kept_counted_and_made_again(make_run: RunMak
     )
 
 
-@pytest.mark.parametrize("broken", ["test.sh", '"cp"'])
+@pytest.mark.parametrize("broken", ["eval.sh", '"--interactive", "--network"', '^."build"'])
 async def test_a_fault_while_grading_is_not_a_failure_and_costs_nothing(
     make_run: RunMaker, fix: str, docker_home: Path, broken: str
 ) -> None:

@@ -52,7 +52,7 @@ async def solve(
     """Let the harness work on ``task``."""
     (folder / "instruction.md").write_text(task.instruction, encoding="utf-8", newline="\n")
 
-    async with docker.container(task, has_network=False) as container:
+    async with docker.container(task.image, has_network=False) as container:
         workspace = await open_repository(container)
         start = await snapshot(container, workspace.root)
 

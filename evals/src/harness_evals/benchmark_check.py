@@ -13,7 +13,7 @@ This module does NOT solve tasks (``suite_run.py`` does).
 """
 
 from harness_evals.benchmark_tasks import short_name
-from harness_evals.grading import grade
+from harness_evals.grading import grade, prepare_judge
 from harness_evals.suite_run import SuiteRun
 
 
@@ -21,12 +21,13 @@ async def check_suite(run: SuiteRun) -> bool:
     """Return whether every reference patch passes and every empty one fails."""
     tasks = run.tasks()
     await run.docker.require_running()
+    await prepare_judge(run.docker)
     is_sound = True
 
     for task in tasks:
         folder = run.folder / "check" / short_name(task.identifier)
         folder.mkdir(parents=True, exist_ok=True)
-        reference = (task.folder / "solution" / "gold_patch.diff").read_bytes()
+        reference = task.patch.encode("utf-8")
         minutes = run.evaluation.grade_minutes
 
         await run.docker.pull(task.image)

@@ -87,6 +87,7 @@ files = [
     "conftest.py",
 ]
 explicit_package_bases = true
+exclude = ["evals/src/harness_evals/judge/"]  # Its imports exist only in its container.
 warn_unreachable = true
 
 [tool.pydantic-mypy]

@@ -3,9 +3,10 @@
 Contract
 --------
 - ``EvaluationSettings(HarnessSettings)``, strict and frozen, from ``configs/evaluation.yaml``:
+  - ``benchmark_sha256``: of the file with the tasks, as ``fetch`` writes it;
   - ``suites``: the task identifiers of each suite. They were chosen before any run;
   - ``scored_suites``: those that may not be diagnosed while the harness is being changed;
-  - ``grade_minutes``: the benchmark's limit for grading. Solving has none: the caps of the coding
+  - ``grade_minutes``: the limit for the tests of one task. Solving has none: the caps of the coding
     settings end it, so a slow model is measured by what it does and not by its speed;
   - ``suite_cost_limit``: in USD; no task starts that could pass it;
   - ``diagnosis_model`` and ``diagnosis_budget``: for one failure.
@@ -32,9 +33,10 @@ BENCHMARK_CODING_SETTINGS: Final = _CONFIG_FOLDER / "coding_haiku.yaml"
 class EvaluationSettings(HarnessSettings):
     """The suites, and the limits of a run."""
 
+    benchmark_sha256: str = Field(description="The tasks that the suites were chosen from.")
     suites: dict[str, tuple[str, ...]] = Field(description="Task identifiers per suite.")
     scored_suites: tuple[str, ...] = Field(description="Not to be diagnosed during tuning.")
-    grade_minutes: float = Field(gt=0, description="The benchmark's limit for grading.")
+    grade_minutes: float = Field(gt=0, description="The limit for the tests of one task.")
     suite_cost_limit: float = Field(gt=0, description="USD for a whole suite.")
     diagnosis_model: ModelSettings = Field(description="The model that explains failures.")
     diagnosis_budget: RunBudgetSettings = Field(description="The caps for one failure.")

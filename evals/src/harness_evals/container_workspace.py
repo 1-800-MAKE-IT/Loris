@@ -4,8 +4,8 @@ Contract
 --------
 - ``ContainerWorkspace(container, root)``: a ``Workspace`` whose files and programs are all in
   the container. The harness, its model calls and its key stay outside.
-- ``async open_repository(container) -> ContainerWorkspace``: over the task's repository, which is
-  ``/app`` in most images and ``/testbed`` in some.
+- ``async open_repository(container) -> ContainerWorkspace``: over the task's repository, in
+  ``/testbed``.
 
 It behaves like ``LocalWorkspace``: no input, one output with errors in order, a time limit that
 kills all of a program, at most ``_MAXIMUM_OUTPUT_BYTES`` of output, and a program ends when it
@@ -170,12 +170,10 @@ def _reason(result: CommandResult) -> str:
 
 async def open_repository(container: Container) -> ContainerWorkspace:
     """Return the workspace over the task's repository."""
-    find = (
-        "for folder in /app /testbed; do [ -d $folder/.git ] && echo $folder && exit; done; exit 1"
-    )
+    find = "[ -d /testbed/.git ] && echo /testbed"
     result = await container.run(["bash", "-c", find], timeout_seconds=_QUICK_SECONDS)
 
     if result.exit_code != 0:
-        raise DockerError(f"The image has no repository in /app or /testbed. {_reason(result)}")
+        raise DockerError(f"The image has no repository in /testbed. {_reason(result)}")
 
     return ContainerWorkspace(container, result.output.decode("utf-8").strip())

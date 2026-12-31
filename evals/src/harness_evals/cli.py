@@ -2,13 +2,14 @@
 
 Contract
 --------
-- ``run --suite NAME --benchmark FOLDER --label NAME [--provider NAME] [--settings FILE]
+- ``fetch --benchmark FILE``: downloads the tasks into this file, about 9 MB.
+- ``run --suite NAME --benchmark FILE --label NAME [--provider NAME] [--settings FILE]
   [--check] [--keep-images]``: solves and grades a suite into ``<runs>/<label>``, then prints its
   report. ``--check`` grades the reference and empty patches instead, and calls no model.
-- ``diagnose --label NAME --benchmark FOLDER [--provider NAME] [--harness-is-frozen]``.
+- ``diagnose --label NAME --benchmark FILE [--provider NAME] [--harness-is-frozen]``.
 - ``report --label NAME [--against NAME]``.
 
-``--benchmark`` is the ``v2`` folder of a clone. Runs are kept in ``evals/runs`` of this
+``--benchmark`` is the file that ``fetch`` wrote. Runs are kept in ``evals/runs`` of this
 repository, which git ignores. Keys come from the environment.
 
 ``run`` refuses to start when the harness has changes that are not committed: a result must
@@ -31,6 +32,7 @@ from base_harness.config import load_settings
 from base_harness.errors import ConfigurationError, HarnessError
 from base_harness.prompts import git_commit_of
 from harness_evals.benchmark_check import check_suite
+from harness_evals.benchmark_tasks import download_tasks
 from harness_evals.diagnosis import diagnose_run
 from harness_evals.docker import Docker
 from harness_evals.evaluation_settings import (
@@ -44,17 +46,23 @@ from loris.application import LorisSettings, load_configuration
 
 _REPOSITORY: Final = Path(__file__).parents[3]
 _RUNS: Final = _REPOSITORY / "evals" / "runs"
-_FOLDER = click.Path(exists=True, file_okay=False, path_type=Path)
 _FILE = click.Path(exists=True, dir_okay=False, path_type=Path)
 
-_benchmark_option = click.option("--benchmark", required=True, type=_FOLDER, help="The v2 folder.")
+_benchmark_option = click.option("--benchmark", required=True, type=_FILE, help="The tasks.")
 _label_option = click.option("--label", required=True, help="The name of the run.")
 _provider_option = click.option("--provider", default="anthropic", show_default=True)
 
 
 @click.group()
 def main() -> None:
-    """Measure the coding harness on SWE-bench Pro V2."""
+    """Measure the coding harness on SWE-bench Verified."""
+
+
+@main.command()
+@click.option("--benchmark", required=True, type=click.Path(path_type=Path), help="A new file.")
+def fetch(benchmark: Path) -> None:
+    """Download the tasks."""
+    _run_readably(download_tasks(benchmark, load_evaluation_settings().benchmark_sha256))
 
 
 @main.command()
@@ -80,7 +88,7 @@ def run(
     async def do_run() -> None:
         provider_settings, _ = load_configuration(provider, settings)
         suite_run = SuiteRun(
-            benchmark_folder=benchmark,
+            benchmark_file=benchmark,
             docker=Docker(),
             evaluation=load_evaluation_settings(),
             provider_settings=provider_settings,
@@ -116,7 +124,7 @@ def diagnose(label: str, benchmark: Path, provider: str, *, harness_is_frozen: b
     async def do_diagnose() -> None:
         await diagnose_run(
             _RUNS / label,
-            benchmark_folder=benchmark,
+            benchmark_file=benchmark,
             evaluation=load_evaluation_settings(),
             provider_settings=load_configuration(provider, BENCHMARK_CODING_SETTINGS)[0],
             harness_is_frozen=harness_is_frozen,

@@ -31,7 +31,7 @@ slashes, on Windows too: uv drops backslashes from it. The agent works in the fo
 ```
 src/base_harness/      the library: agents, tools, prompts, providers, budgets (src/README.md)
 agent/                 the agent itself (agent/README.md)
-evals/                 the benchmark: SWE-bench Pro V2 (evals/README.md)
+evals/                 the benchmark: SWE-bench Verified (evals/README.md)
 docs/                  the plan, the library's design and its contracts
 tests/, */tests/       offline tests: they never reach a real provider
 ```

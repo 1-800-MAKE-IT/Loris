@@ -7,10 +7,10 @@ every new container of that image; ``<home>/containers/<number>/`` is a containe
 stays there after ``rm``, for a test to look at. Every command
 is added to ``<home>/log.txt``, one JSON list a line.
 
-It knows ``info``, ``pull``, ``image rm``, ``run``, ``exec``, ``cp`` and ``rm``, as
-``harness_evals.docker`` uses them. The folders ``/app``, ``/testbed``, ``/tests``, ``/logs`` and
-``/tmp`` in arguments and copied scripts become folders of the container, so the real shell code
-of the package runs, in the machine's own bash.
+It knows ``info``, ``pull``, ``build``, ``image rm``, ``run``, ``exec`` and ``rm``, as
+``harness_evals`` uses them. The folders ``/testbed`` and ``/tmp`` in arguments, and in a script
+that ends the tests, become folders of the container, so the real shell code of the package runs,
+in the machine's own bash. The judge is a stand-in: "all passed" in the log is a pass.
 
 A command whose JSON matches the regular expression in ``<home>/broken.txt`` fails instead.
 
@@ -27,7 +27,7 @@ from pathlib import Path
 from loris.workspace.local_workspace import _find_bash
 
 HOME = Path(sys.argv[1])
-CONTAINER_FOLDERS = re.compile(r"(?<![\w.])/(app|testbed|tests|logs|tmp)\b")
+CONTAINER_FOLDERS = re.compile(r"(?<![\w.])/(testbed|tmp)\b")
 
 
 def on_this_machine(text: str, container: Path) -> str:
@@ -58,19 +58,17 @@ def execute(name: str, arguments: list[str]) -> int:
     if arguments[0] in ("bash", "mkdir"):
         arguments = [_find_bash(), "-c", 'exec "$@"', "run", *arguments]
 
-    return subprocess.run(arguments, cwd=container, check=False).returncode
+    given = sys.stdin.buffer.read()
+    if b"End Test Output" in given:
+        given = on_this_machine(given.decode("utf-8"), container).encode("utf-8")
+
+    return subprocess.run(arguments, cwd=container, input=given, check=False).returncode
 
 
-def copy(source: str, target: str) -> None:
-    """Copy a folder's content into a container."""
-    name, _, folder = target.partition(":")
-    container = HOME / "containers" / name
-    copied = Path(on_this_machine(folder, container))
-    shutil.copytree(source, copied, dirs_exist_ok=True)
-
-    for script in copied.glob("*.sh"):
-        text = on_this_machine(script.read_text(encoding="utf-8"), container)
-        script.write_text(text, encoding="utf-8", newline="\n")
+def judge() -> None:
+    """Print a report for the log on the standard input, as the official code does."""
+    log = json.load(sys.stdin)["log"]
+    print(json.dumps({"resolved": "all passed" in log}))
 
 
 def main() -> int:
@@ -86,12 +84,12 @@ def main() -> int:
         print("the daemon does not answer", file=sys.stderr)
         return 1
 
-    if command == "run":
+    if command == "run" and "--detach" in arguments:
         start(arguments)
+    elif command == "run":
+        judge()
     elif command == "exec":
         return execute(arguments[1], arguments[2:])
-    elif command == "cp":
-        copy(*arguments)
 
     return 0
 

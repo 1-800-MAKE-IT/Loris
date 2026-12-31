@@ -19,7 +19,7 @@ compared with, starting with StateTape.
 | Subagents | The base's `ReactAgent` and `DelegationTool`, unchanged | 7 |
 | A few simple tools | Six, plus the skill and subagent tools | 7 |
 | Polished, reliable CLI | Every edge case has a stated behaviour and a test | 9, 10 |
-| A benchmark run that diagnoses failures | `evals/` becomes a wrapper around SWE-bench Pro | 11 |
+| A benchmark run that diagnoses failures | `evals/` becomes a wrapper around SWE-bench Verified | 11 |
 
 **Out:** MCP, plugins, hooks, background tasks, parallel tool calls, images, editor integration,
 long-term memory, a command classifier (beyond the safety floor), tool-result clearing, model switching inside a chat.
@@ -367,13 +367,18 @@ chosen provider's SDK, the display keeps only the last response, and a chat is r
 
 ## 11. The benchmark: `evals/`
 
-`harness_evals` wraps SWE-bench Pro V2 at commit `66f9276`, cloned with `core.autocrlf=false` (Windows line endings
-break every grading script) and checked against its `SHA256SUMS`. Each task is one public image and one script
-that writes 0 or 1, so the wrapper needs only the Docker command line.
+`harness_evals` wraps [SWE-bench Verified](https://www.swebench.com/verified.html): 500 real issues of Python projects,
+each with its own container image and test script. It replaced SWE-bench Pro V2 on 2026-12-31: the benchmark must run
+beside a local model on a laptop with 32 GB, and compiling Pro's projects needed the memory and 11 minutes a grading.
+Here a container takes about 0.1 GB and a grading often seconds.
+
+What it cannot tell: models have probably seen these projects and fixes in training. So the score says whether the
+harness lets a model finish real work, and compares two versions of the harness. It is no comparison with other models.
 
 ```
-harness-evals run      --suite development --benchmark V2 --label NAME   # solve and grade; --check calls no model
-harness-evals diagnose --label NAME --benchmark V2                       # explain the failures
+harness-evals fetch    --benchmark FILE                                   # the tasks, checked against a pinned hash
+harness-evals run      --suite development --benchmark FILE --label NAME  # solve and grade; --check calls no model
+harness-evals diagnose --label NAME --benchmark FILE                      # explain the failures
 harness-evals report   --label NAME [--against NAME]                      # compare two runs, free
 ```
 
@@ -383,9 +388,10 @@ harness-evals report   --label NAME [--against NAME]                      # comp
    a local model is slow, and its speed is not what is measured.
 3. Save the patch: the difference between a snapshot of all files taken at the start and one taken now, each made with
    an index of its own. So new files and the agent's own commits count, and files the image already had do not.
-   Write `attempt.json`. The paid part ends here. The repository is at `/app` or `/testbed`.
-4. Grade in a **fresh** container, with network as the benchmark specifies: apply the patch, run the task's own `tests/test.sh`, read the score.
-   The tests run even if the patch applied only partly, as in the official protocol.
+   Write `attempt.json`. The paid part ends here.
+4. Grade in a **fresh** container, with network: apply the patch and run the task's own script, unchanged. The tests run
+   even if the patch applied only partly, as in the official protocol. The official `swebench` package then reads what
+   they printed. It needs Linux and many packages, so it has a small image of its own (`judge/`).
 5. Write `result.json`. Remove the image. The conversation, the patch and all output are kept.
 
 It stops before a task that could pass the $5 suite cap, counting every attempt. A stopped run continues where it left
@@ -405,17 +411,18 @@ class FailureDiagnosis(HarnessDataModel):
     general_fix: str | None                        # None when no fix would help other tasks
 ```
 
-### The sets, chosen before any run. No repository is both scored and tuned on
+### The sets, chosen before any run. No project is both scored and tuned on
+
+The rule: tasks whose reference solution changes two or more files, that the dataset rates "15 min - 1 hour", in the
+order of their identifiers. One-file fixes are left out because finishing a change everywhere is what matters here.
 
 | Set | Tasks | Used for |
 |---|---|---|
-| **Development** (6) | `flipt-2ca5dfb`, `flipt-3d5a345`, `navidrome-69e0a26`, `navidrome-874b17b`, `vuls-5af1a22`, `NodeBB-8168c6c` | Improving the harness |
-| **Practice** (1) | `vuls-ca3f6b1` | Checking the pipeline works |
-| **Scored** (10) | `ansible-` `b748ede`, `d33bedc`, `d72025b`, `de5858f`; `openlibrary-` `53d376b`, `630221a`, `6e889f4`, `7cbfb81`, `b67138b`; `qutebrowser-c09e143` | Measuring it: once before tuning, twice after |
+| **Development** (6) | the first 3 each of `pylint` and `sphinx` | Improving the harness |
+| **Practice** (1) | the only one of `astropy` | Checking the pipeline works |
+| **Scored** (10) | the first 2 each of `django`, `matplotlib`, `xarray`, `pytest` and `sympy` | Measuring it: once before tuning, twice after |
 
-All are from the official Hard list and change two or more source files. **Scored:** every such Python task
-but one (`openlibrary-322d7a4`, first by identifier in the largest group), which is not used.
-**Development:** from the four smallest-looking other repositories, the first by identifier, at most two each.
+`configs/evaluation.yaml` has the identifiers.
 
 ### The improvement loop
 
@@ -440,14 +447,9 @@ but one (`openlibrary-322d7a4`, first by identifier in the largest group), which
 - The reference patches and hidden tests never enter a container the agent uses.
 - At most 6 rounds. Two rounds in a row without a gain also ends it.
 
-**Done when** at least 10 of the 20 final scored runs pass (10 tasks, twice). The run before tuning is only the baseline. Haiku 5.5 is
-[reported](https://arxiv.org/abs/2610.24206) to solve 52.9% of Hard. Ours is a subset, so this is a rough mark, not
-proof of parity.
+**Done when** at least 10 of the 20 final scored runs pass (10 tasks, twice). The run before tuning is only the baseline.
 
-**Estimated cost**, to be replaced by the practice task's real figure: $0.08-0.11 a run, so about $0.50-0.70 a
-development round plus a few cents a diagnosis, $0.80-1.10 for the first scored pass and $1.50-2.25 for the final two. **About $6-9 in total.**
-The final two also serve as the base side of the StateTape comparison.
-Every paid step waits for the user's OK on that step's estimate.
+**Cost:** nothing with the local model, only time. With a paid model, every step waits for the user's OK on its estimate.
 
 ## 12. Tests
 

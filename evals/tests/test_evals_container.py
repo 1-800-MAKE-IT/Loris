@@ -4,8 +4,8 @@ Contract under test (``container_workspace.py``, ``docker.py``, ``benchmark_task
 - a script runs exactly as written, from the repository, and its exit code comes back;
 - time and output limits stop a program; what runs in the background does not hold it up;
 - files are read and written as bytes, and a failure is an error the model can act on;
-- a container gets no network when told so, the task's limits, and nothing of our environment;
-- a task whose files were changed is refused.
+- a container gets no network when told so, its limits, and nothing of our environment;
+- changed or missing tasks are refused.
 """
 
 import time
@@ -16,7 +16,7 @@ import pytest
 
 from base_harness.errors import ConfigurationError, ToolExecutionError
 from harness_evals import container_workspace
-from harness_evals.benchmark_tasks import load_task
+from harness_evals.benchmark_tasks import load_tasks
 from harness_evals.container_workspace import open_repository
 from harness_evals.docker import Docker
 
@@ -26,7 +26,7 @@ async def test_programs_and_files(
 ) -> None:
     monkeypatch.setattr(container_workspace, "_MAXIMUM_OUTPUT_BYTES", 1_000)
 
-    async with docker.container(load_task(benchmark, "one"), has_network=False) as container:
+    async with docker.container("registry/image:tag", has_network=False) as container:
         workspace = await open_repository(container)
 
         # ---- Programs ----
@@ -61,7 +61,7 @@ async def test_a_container_is_closed_off_and_removed(
     benchmark: Path, docker: Docker, docker_log: Callable[[], list[list[str]]]
 ) -> None:
     with pytest.raises(ZeroDivisionError):
-        async with docker.container(load_task(benchmark, "one"), has_network=False):
+        async with docker.container("registry/image:tag", has_network=False):
             raise ZeroDivisionError
 
     run, remove = docker_log()
@@ -71,10 +71,13 @@ async def test_a_container_is_closed_off_and_removed(
     assert remove[:2] == ["rm", "--force"]
 
 
-def test_a_changed_task_is_refused(benchmark: Path) -> None:
-    (benchmark / "tasks" / "one" / "tests" / "test.sh").write_bytes(b"echo\r\n")
+def test_changed_and_missing_tasks_are_refused(benchmark: Path, benchmark_sha256: str) -> None:
+    [task] = load_tasks(benchmark, ["two"], benchmark_sha256)
+    assert "Fix the answer." in task.instruction
 
-    with pytest.raises(ConfigurationError, match="not the published file"):
-        load_task(benchmark, "one")
-    with pytest.raises(ConfigurationError, match="has no tasks/three"):
-        load_task(benchmark, "three")
+    with pytest.raises(ConfigurationError, match="has no three"):
+        load_tasks(benchmark, ["one", "three"], benchmark_sha256)
+
+    benchmark.write_text("[]")
+    with pytest.raises(ConfigurationError, match="not the tasks"):
+        load_tasks(benchmark, ["one"], benchmark_sha256)

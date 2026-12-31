@@ -2,10 +2,11 @@
 
 Contract
 --------
-- ``benchmark`` -> ``Path``: a ``v2`` folder with the tasks ``one`` and ``two``. Each is solved when
+- ``benchmark`` -> ``Path``: a file with the tasks ``one`` and ``two``. Each is solved when
   ``answer.txt`` holds ``fixed`` and ``new.bin`` exists; the reference patch does both.
+- ``benchmark_sha256`` -> ``str``: of that file.
 - ``docker_home`` -> ``Path``: the folder of ``fake_docker.py``, with the image of the tasks: a
-  repository with ``answer.txt`` in ``/app``.
+  repository with ``answer.txt`` in ``/testbed``.
 - ``docker`` -> ``Docker`` over that fake.
 - ``make_run`` -> ``Callable[..., SuiteRun]``, called as ``(server, label="first", **changes)``: a
   run of both tasks. ``changes`` replace evaluation settings, and ``caps`` those of a turn.
@@ -35,18 +36,11 @@ from harness_evals.run_records import RunRecord
 from harness_evals.suite_run import SuiteRun
 from loris.application import load_configuration
 
-TASK_FILE = """
-[environment]
-docker_image = "registry/image:tag"
-cpus = 1
-memory_mb = 4096
-"""
 TEST_SCRIPT = """
-cd /app
+cd /testbed
 echo "answer: $(cat answer.txt)"
-echo "ran the tests" > /logs/verifier/run-script-stdout.txt
-if [ "$(cat answer.txt)" = fixed ] && [ -f new.bin ]; then score=1; else score=0; fi
-echo $score > /logs/verifier/reward.txt
+if [ "$(cat answer.txt)" = fixed ] && [ -f new.bin ]; then echo "all passed"; fi
+echo ">>>>> End Test Output"
 """
 FIX = (
     "echo fixed > answer.txt; git config user.email x; git config user.name x; "
@@ -65,7 +59,7 @@ def git(folder: Path, *arguments: str) -> bytes:
 @pytest.fixture
 def docker_home(tmp_path: Path) -> Path:
     home = tmp_path / "docker"
-    repository = home / "images" / "registry_image_tag" / "app"
+    repository = home / "images" / "registry_image_tag" / "testbed"
     repository.mkdir(parents=True)
     (repository / "answer.txt").write_bytes(b"broken\n")
     git(repository, "init", "--quiet")
@@ -92,42 +86,49 @@ def docker_log(docker_home: Path) -> Callable[[], list[list[str]]]:
 
 @pytest.fixture
 def benchmark(tmp_path: Path, docker_home: Path) -> Path:
-    repository = docker_home / "images" / "registry_image_tag" / "app"
+    repository = docker_home / "images" / "registry_image_tag" / "testbed"
     (repository / "answer.txt").write_bytes(b"fixed\n")
     (repository / "new.bin").write_bytes(b"\x00\xff\n")
     git(repository, "add", "-A")
     patch = git(repository, "diff", "--cached", "--binary")
     git(repository, "reset", "--quiet", "--hard")
 
-    folder = tmp_path / "v2"
-    files = {
-        "instruction.md": b"Fix the answer.\n",
-        "task.toml": TASK_FILE.encode(),
-        "tests/test.sh": TEST_SCRIPT.encode(),
-        "solution/gold_patch.diff": patch,
+    task = {
+        "repo": "a/b",
+        "version": "1",
+        "image": "registry/image:tag",
+        "problem_statement": "Fix the answer.",
+        "patch": patch.decode("utf-8"),
+        "eval_script": TEST_SCRIPT,
+        "eval_type": "pass_and_fail",
+        "log_parser": "any",
+        "FAIL_TO_PASS": [],
+        "PASS_TO_PASS": [],
+        "test_patch": "not used",
     }
-    sums = []
-    for name in ("one", "two"):
-        for path, content in files.items():
-            file = folder / "tasks" / name / path
-            file.parent.mkdir(parents=True, exist_ok=True)
-            file.write_bytes(content)
-            sums.append(f"{sha256(content).hexdigest()}  tasks/{name}/{path}\n")
-    (folder / "SHA256SUMS").write_text("".join(sums), encoding="utf-8", newline="\n")
-    return folder
+    file = tmp_path / "tasks.json"
+    file.write_text(json.dumps([{"instance_id": name} | task for name in ("one", "two")]))
+    return file
 
 
 @pytest.fixture
-def make_run(tmp_path: Path, benchmark: Path, docker: Docker) -> RunMaker:
+def benchmark_sha256(benchmark: Path) -> str:
+    return sha256(benchmark.read_bytes()).hexdigest()
+
+
+@pytest.fixture
+def make_run(tmp_path: Path, benchmark: Path, benchmark_sha256: str, docker: Docker) -> RunMaker:
     def make(server: FakeModelServer, label: str = "first", **changes: Any) -> SuiteRun:
         provider_settings, settings = load_configuration("anthropic", BENCHMARK_CODING_SETTINGS)
         address = server.base_url_for(WireSurface.ANTHROPIC)
         suites = {"development": ("one", "two")}
         budget = settings.turn_budget.model_copy(update=changes.pop("caps", {}))
         return SuiteRun(
-            benchmark_folder=benchmark,
+            benchmark_file=benchmark,
             docker=docker,
-            evaluation=load_evaluation_settings().model_copy(update={"suites": suites, **changes}),
+            evaluation=load_evaluation_settings().model_copy(
+                update={"benchmark_sha256": benchmark_sha256, "suites": suites, **changes}
+            ),
             provider_settings=provider_settings.model_copy(update={"base_url": address}),
             record=RunRecord(
                 label=label,

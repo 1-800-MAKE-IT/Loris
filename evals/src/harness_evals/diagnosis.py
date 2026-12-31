@@ -3,7 +3,7 @@
 Contract
 --------
 - ``FailureDiagnosis``: the agent's structured answer; the fields are described on the class.
-- ``async diagnose_run(run_folder, *, benchmark_folder, evaluation, provider_settings,
+- ``async diagnose_run(run_folder, *, benchmark_file, evaluation, provider_settings,
   harness_is_frozen, report)``: one agent for each failed task without a ``diagnosis.json``, one
   at a time. Each answer is written there.
 
@@ -18,7 +18,6 @@ failures while the harness is still being changed would tune it on the tasks tha
 This module does NOT change the harness or group the causes: that takes a person's judgement.
 """
 
-import shutil
 from collections.abc import Callable
 from pathlib import Path
 from typing import Final, Literal
@@ -39,7 +38,7 @@ from base_harness.providers import ProviderSettings, build_model_provider
 from base_harness.runtime import RunSettings, build_root_runnable_config
 from base_harness.tools import ToolBindingSettings, ToolRegistry
 from base_harness.types import PromptName, new_thread_id
-from harness_evals.benchmark_tasks import short_name
+from harness_evals.benchmark_tasks import load_tasks, short_name
 from harness_evals.evaluation_settings import EvaluationSettings
 from harness_evals.run_records import RUN_FILE, RunRecord, read_record, results_of, write_record
 from loris.tools import reading_tool_definitions
@@ -77,7 +76,7 @@ class FailureDiagnosis(HarnessDataModel):
 async def diagnose_run(
     run_folder: Path,
     *,
-    benchmark_folder: Path,
+    benchmark_file: Path,
     evaluation: EvaluationSettings,
     provider_settings: ProviderSettings,
     harness_is_frozen: bool,
@@ -103,8 +102,8 @@ async def diagnose_run(
             if result.passed or (folder / DIAGNOSIS_FILE).is_file():
                 continue
 
-            solution = benchmark_folder / "tasks" / result.identifier / "solution"
-            shutil.copyfile(solution / "gold_patch.diff", folder / "reference.patch")
+            [task] = load_tasks(benchmark_file, [result.identifier], evaluation.benchmark_sha256)
+            (folder / "reference.patch").write_bytes(task.patch.encode("utf-8"))
 
             try:
                 diagnosis = await _diagnose(folder, evaluation, model_client, events)

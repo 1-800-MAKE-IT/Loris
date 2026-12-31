@@ -7,11 +7,12 @@ Contract
   - ``async require_running()``: ``ConfigurationError`` when Docker is missing or not started;
   - ``async pull(image)`` and ``async remove_image(image)``. Cleaning up is an attempt only: a
     failure costs disk space, and must never cost a result;
-  - ``container(task, *, has_network)``: an async context manager that yields a ``Container`` of
-    the task's image, with the processors and memory the task asks for. It is always removed;
-    should even this program be killed, the container ends by itself after some hours.
+  - ``async build(folder, image)``: makes ``image`` from the folder's ``Dockerfile``;
+  - ``container(image, *, has_network)``: an async context manager that yields a ``Container`` with
+    one processor and 4 GB of memory. It is always removed; should even this program be killed,
+    the container ends by itself after some days.
 - ``Container``: ``async run(arguments, *, stdin=b"", timeout_seconds) -> CommandResult`` runs a
-  program inside, ``async copy_in(folder, target)`` copies a folder's content into it.
+  program inside.
 - ``CommandResult``: ``{exit_code, output, errors}``, the last two as bytes.
 - ``DockerError``: Docker itself failed, a command took too long, or a container did not start.
 
@@ -29,14 +30,17 @@ from pathlib import Path
 from typing import Final
 
 from base_harness.errors import ConfigurationError
-from harness_evals.benchmark_tasks import BenchmarkTask
 
 _PULL_SECONDS: Final = 3_600
 _QUICK_SECONDS: Final = 120
-_LIFETIME: Final = "4h"
+_LIFETIME: Final = "3d"  # A local model may need many hours for one task.
+
+# The images keep the Python of the repository in this environment, without activating it.
+_PYTHON: Final = "/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/bin"
 
 # No program waits for a person, and git accepts a folder that another user owns.
 _VARIABLES: Final = {
+    "PATH": f"{_PYTHON}:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
     "PAGER": "cat",
     "GIT_PAGER": "cat",
     "GIT_EDITOR": "true",
@@ -114,6 +118,12 @@ class Docker:
         """Fetch ``image``, unless it is already here."""
         await self._run_checked(["pull", "--quiet", image], timeout_seconds=_PULL_SECONDS)
 
+    async def build(self, folder: Path, image: str) -> None:
+        """Make ``image`` from the ``Dockerfile`` in ``folder``."""
+        await self._run_checked(
+            ["build", "--quiet", "--tag", image, str(folder)], timeout_seconds=_PULL_SECONDS
+        )
+
     async def remove_image(self, image: str) -> None:
         """Free the disk space of ``image``."""
         await self._clean_up(["image", "rm", image])
@@ -126,9 +136,7 @@ class Docker:
     # ---- Containers ----
 
     @asynccontextmanager
-    async def container(
-        self, task: BenchmarkTask, *, has_network: bool
-    ) -> AsyncIterator["Container"]:
+    async def container(self, image: str, *, has_network: bool) -> AsyncIterator["Container"]:
         """Start a container that waits for commands, and remove it at the end."""
         variables = [
             option for name, value in _VARIABLES.items() for option in ("--env", f"{name}={value}")
@@ -137,9 +145,9 @@ class Docker:
             [
                 *("run", "--detach", "--init", "--rm"),
                 *("--network", "bridge" if has_network else "none"),
-                *("--cpus", str(task.processors), "--memory", f"{task.memory_megabytes}m"),
+                *("--cpus", "1", "--memory", "4096m"),
                 *variables,
-                *("--entrypoint", "sleep", task.image, _LIFETIME),
+                *("--entrypoint", "sleep", image, _LIFETIME),
             ],
             timeout_seconds=_QUICK_SECONDS,
         )
@@ -166,14 +174,3 @@ class Container:
             stdin=stdin,
             timeout_seconds=timeout_seconds,
         )
-
-    async def copy_in(self, folder: Path, target: str) -> None:
-        """Copy the content of ``folder`` into the new folder ``target``."""
-        await self.run(["mkdir", "-p", target], timeout_seconds=_QUICK_SECONDS)
-        result = await self.docker.run(
-            ["cp", f"{folder}/.", f"{self.identifier}:{target}"], timeout_seconds=_QUICK_SECONDS
-        )
-
-        if result.exit_code != 0:
-            reason = result.errors.decode("utf-8", "replace").strip()
-            raise DockerError(f"{folder} could not be copied into the container: {reason}")

@@ -46,7 +46,7 @@ DIAGNOSIS = {
 async def diagnose(run: SuiteRun, *, scored: Sequence[str] = ()) -> None:
     await diagnose_run(
         run.folder,
-        benchmark_folder=run.benchmark_folder,
+        benchmark_file=run.benchmark_file,
         evaluation=run.evaluation.model_copy(update={"scored_suites": tuple(scored)}),
         provider_settings=run.provider_settings,
         harness_is_frozen=False,
@@ -81,9 +81,9 @@ async def test_a_suite_from_start_to_report(
     assert len(server.journal.requests) == 4
 
     networks = [entry[entry.index("--network") + 1] for entry in docker_log() if entry[0] == "run"]
-    assert networks == ["none", "bridge"] * 2
+    assert networks == ["none", "bridge", "none"] * 2  # Solve, test, judge.
     assert "--> bash" in (run.folder / "one" / "conversation.txt").read_text(encoding="utf-8")
-    assert "answer: broken" in (run.folder / "two" / "grader.txt").read_text(encoding="utf-8")
+    assert "answer: broken" in (run.folder / "two" / "tests.txt").read_text(encoding="utf-8")
     assert "It stopped" in (run.folder / "two" / "diagnosis.json").read_text(encoding="utf-8")
     assert not (run.folder / "one" / "diagnosis.json").exists()
     assert "1 of 2 passed" in report_text(run.folder)
@@ -111,7 +111,7 @@ async def test_a_task_that_reaches_its_cap_is_graded_and_costs_stop_a_suite(
 async def test_the_patch_is_only_what_the_agent_changed(
     make_run: RunMaker, fix: str, docker_home: Path
 ) -> None:
-    repository = docker_home / "images" / "registry_image_tag" / "app"
+    repository = docker_home / "images" / "registry_image_tag" / "testbed"
     (repository / "of the image.txt").write_text("not committed", encoding="utf-8")
     command = f"{fix}; git init -q scratch; git config diff.noprefix true"
     replies = [tool_use_reply("bash", {"command": command}), text_reply("Done."), text_reply("No.")]
@@ -131,7 +131,7 @@ async def test_the_benchmark_checks_itself(make_run: RunMaker, docker_home: Path
     with FakeModelServer(ScriptedPolicy([])) as server:
         run = make_run(server)
         assert await check_suite(run)
-        repository = docker_home / "images" / "registry_image_tag" / "app"
+        repository = docker_home / "images" / "registry_image_tag" / "testbed"
         (repository / "answer.txt").write_text("fixed", encoding="utf-8")
         (repository / "new.bin").touch()  # Now even an empty patch passes.
         assert not await check_suite(run)

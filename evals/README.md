@@ -1,24 +1,22 @@
 # The benchmark
 
-Measures the coding harness on [SWE-bench Pro V2](https://github.com/scaleapi/SWE-bench_Pro-os), and lets an agent
+Measures the coding harness on [SWE-bench Verified](https://www.swebench.com/verified.html), and lets an agent
 explain each failure. [The plan](../docs/loris-plan.md), section 11, says how the tasks were chosen, what counts
 as done, and the rules against tuning on the tasks that measure it.
 
 ## Before the first run
 
 1. Install and start Docker Desktop.
-2. Clone the benchmark at the commit the suites were chosen from. Without the option, git changes line endings on
-   Windows and every grading script breaks; the wrapper checks each file and refuses to start.
+2. Download the tasks. The file is checked against the hash in `configs/evaluation.yaml`.
 
 ```
-git clone -c core.autocrlf=false https://github.com/scaleapi/SWE-bench_Pro-os <folder>
-git -C <folder> checkout 66f92766bba642462d4bbe5479e83f91f9211862
+uv run python -m harness_evals fetch --benchmark evals/runs/tasks.json
 ```
 
-3. Check the benchmark itself. This is free: the reference patch of each task must pass, an empty one must fail.
+3. Check the benchmark itself. This is free: the reference solution of each task must pass, an empty one must fail.
 
 ```
-uv run python -m harness_evals run --check --suite practice --benchmark <folder>/v2 --label check
+uv run python -m harness_evals run --check --suite practice --benchmark evals/runs/tasks.json --label check
 ```
 
 ## A run
@@ -26,8 +24,8 @@ uv run python -m harness_evals run --check --suite practice --benchmark <folder>
 **These two cost money.** They need the key in the environment, for example with `uv run --env-file .env`.
 
 ```
-uv run --env-file .env python -m harness_evals run --suite development --benchmark <folder>/v2 --label round-1
-uv run --env-file .env python -m harness_evals diagnose --label round-1 --benchmark <folder>/v2
+uv run --env-file .env python -m harness_evals run --suite development --benchmark evals/runs/tasks.json --label round-1
+uv run --env-file .env python -m harness_evals diagnose --label round-1 --benchmark evals/runs/tasks.json
 uv run python -m harness_evals report --label round-2 --against round-1        # free
 ```
 
