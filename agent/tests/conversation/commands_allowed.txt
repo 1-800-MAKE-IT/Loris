@@ -118,3 +118,5 @@ mkdir -p src/lib && touch src/lib/x.py
 bash -euo pipefail -c "cp x bin/"
 powershell -c "Get-ChildItem -Path .. -Filter *.log | Remove-Item"
 touch -r /etc/hosts a.txt
+find .. -wholename "*/__pycache__/*" -delete
+find .. -name "*.tmp" -mtime -7 -delete

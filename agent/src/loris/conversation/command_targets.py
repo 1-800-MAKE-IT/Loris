@@ -7,9 +7,7 @@ Contract
     folder. For a remover without a path, what the listing command before it in the pipe saw;
   - ``written_into``: where something is put, or single files are removed by a rule.
 
-Options are never paths. A program that is not listed here is taken to change nothing: the
-modes that ask show it to the user.
-
+A program that is not listed is taken to change nothing: the modes that ask show it to the user.
 This module does NOT know which places are protected (``protected_places.py`` does).
 """
 
@@ -27,6 +25,7 @@ from loris.conversation.known_programs import (
     MIRRORS,
     MOVERS,
     OPTIONS_WITH_VALUE,
+    PICKS_ALL,
     PICKS_FILES,
     REMOVED_IN_CODE,
     REMOVERS,
@@ -134,7 +133,8 @@ def _found(command: ShellCommand) -> Targets:
 
 def _picked_in(folders: tuple[str, ...], words: Sequence[str]) -> Targets:
     """Everything in the folders, or only the files that a rule of ``find`` picks."""
-    picks_files = any(PICKS_FILES.fullmatch(word) for word in words)
+    rules = _values_of(PICKS_FILES, words)
+    picks_files = any(not PICKS_ALL.fullmatch(rule) for rule in rules)
 
     return Targets(written_into=folders) if picks_files else Targets(changed=folders)
 

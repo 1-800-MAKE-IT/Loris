@@ -131,3 +131,6 @@ powershell -c "New-Item -ItemType Directory -Force -ErrorAction SilentlyContinue
 powershell -c "'x' | Out-File -Append -Enc utf8 -FilePath C:\Windows\x"
 powershell -c "Get-ChildItem -path .. | Remove-Item -Recurse"
 cd .. && chmod 777 *
+powershell -c "Get-ChildItem -Path .. -Include * -Recurse | Remove-Item"
+powershell -c "Get-ChildItem .. -Filter *.* | Remove-Item"
+powershell -c "Get-ChildItem .. -Name -Recurse | Remove-Item"
