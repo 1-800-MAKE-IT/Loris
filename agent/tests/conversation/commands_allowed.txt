@@ -95,3 +95,16 @@ rm -rf ../Loris-worktree
 rm -rf ./lib ./bin
 rm -rf lib/ bin/
 reg query HKCU\Software
+cp report.pdf /tmp/
+tar -xzf a.tgz -C /tmp
+rm -rf /tmp/*
+cp x.txt D:/backup/
+cp -r dist /d/backup
+(cd /usr/lib && ls) && rm -rf build
+(cd /etc && cat hosts); rm build.log
+cd /usr/include && ls; cd - && rm -rf build
+pushd /etc; ls; popd; rm build.log
+powershell -c "Add-Content .gitignore '/dist'"
+powershell -c "Set-Content -Path a.txt -Value 'C:/Windows'"
+python -c "a=['/']; a.remove('/')"
+ln -s /usr/share/dict/words

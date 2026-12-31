@@ -58,8 +58,9 @@ outer graph only, where a worker cannot see them.
   its own calls are refused, and one that was waiting when the mode changed can still report what it did.
 - An answer belongs to one question (`question_identifier`: the step that asked, and the call). A server may give a
   later call the same identifier, and that call is asked about again.
-- The safety floor judges what a command acts on, not the words in it. `shell_commands.py` reads the script,
-  `command_targets.py` says what each program changes, and `protected_places.py` decides.
+- The safety floor judges what a command acts on, not the words in it. `shell_commands.py` reads the script
+  (with `shell_words.py` and `folder_track.py`), `command_targets.py` and `system_commands.py` say what each program
+  changes, and `protected_places.py` decides.
 
 ### A2. The safety floor: rules in code, in every mode
 

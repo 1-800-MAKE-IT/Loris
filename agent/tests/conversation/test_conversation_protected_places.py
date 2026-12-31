@@ -1,7 +1,8 @@
 """The safety floor: what no mode allows on the user's own machine.
 
-Contract under test (``protected_places.py``, ``command_targets.py``, ``shell_commands.py``,
-and ``refusal_reason`` in ``permissions.py``):
+Contract under test (``protected_places.py``, ``command_targets.py``, ``system_commands.py``,
+``shell_commands.py``, ``shell_words.py``, ``folder_track.py``, and ``refusal_reason`` in
+``permissions.py``):
 - a change to the operating system, installed programs, a drive or a folder around the workspace is
   refused, however it is spelled, also in ``auto``;
 - ordinary work is not refused, also when it deletes, or reads a protected place;
@@ -10,12 +11,15 @@ and ``refusal_reason`` in ``permissions.py``):
 Nothing here runs: every rule is a function of the command's text.
 """
 
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from base_harness.types import ToolCall, ToolCallIdentifier, ToolName
 from loris.conversation.permissions import refusal_reason
+from loris.conversation.protected_places import change_refusal, command_refusal
 from loris.workspace import LocalWorkspace
 
 
@@ -52,7 +56,7 @@ def test_an_ordinary_command_is_not(tmp_path: Path, command: str) -> None:
     [
         ("C:\\Windows\\System32\\drivers\\etc\\hosts", True),
         ("/c/Program Files/Git/x", True),
-        ("C:/x.txt", True),
+        ("C:/x.txt", False),
         ("\\\\?\\C:\\Windows\\x", True),
         ("\\\\localhost\\c$\\Windows\\x", True),
         ("main.py", False),
@@ -80,3 +84,30 @@ def test_folders_around_the_workspace_are_kept(tmp_path: Path) -> None:
         assert refusal(project, "bash", command=command), command
 
     assert refusal(project, "bash", command=f'cd "{project.parent}" && rm -rf old') is None
+
+
+@dataclass(frozen=True)
+class NamedFolder:
+    """A workspace of which only the name matters."""
+
+    root: str
+
+
+@pytest.mark.parametrize("root", ["D:/project", "/app", "/usr/src/app"])
+def test_everything_in_the_workspace_is_free_wherever_it_is(root: str) -> None:
+    workspace: Any = NamedFolder(root)
+
+    for command in ("cp ../x.txt .", "rm -f *", "git clean -fd", "chmod -R u+w .", "rm x"):
+        assert command_refusal(command, workspace=workspace) is None, command
+
+    assert change_refusal(f"{root}/a.py", workspace=workspace) is None
+    assert command_refusal("rm -rf ..", workspace=workspace)
+
+
+def test_the_home_folder_as_workspace_keeps_what_is_personal() -> None:
+    workspace: Any = NamedFolder(str(Path.home()))
+
+    for command in ("rm -rf *", "rm -rf Documents", "cd Downloads && rm -rf *"):
+        assert command_refusal(command, workspace=workspace), command
+
+    assert command_refusal("rm -rf scratch", workspace=workspace) is None

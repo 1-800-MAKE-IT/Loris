@@ -2,16 +2,17 @@
 
 Contract
 --------
-- ``change_refusal(path) -> str | None``: why a file at this absolute path may not be written;
-  ``None``: it may.
+- ``change_refusal(path, *, workspace) -> str | None``: why the file at this absolute path may not
+  be written; ``None``: it may.
 - ``command_refusal(command, *, workspace) -> str | None``: why a command may not run. Refused are:
   - removing, moving, or changing the rights of a protected place, or writing or copying into one;
-  - the same for a folder that holds much more than the work: one around the workspace, a drive,
-    the home folder, or a personal folder in it, such as Documents;
+  - the same for a folder that holds much more than the work: one around the workspace, a top
+    folder, the home folder, or a personal folder in it, such as Documents;
   - programs that format disks or change how the computer starts, and changes to the registry.
 
 Protected places are those of the operating system and of installed programs, on Windows, Linux
-and macOS, and the top folder of every drive. What is inside the workspace never is.
+and macOS, and every drive as such. What is inside the workspace never is, but for a personal
+folder when the workspace is the home folder.
 
 It judges what a command acts on, and not the words in it: naming a protected place, in a message
 or to read it, is fine.
@@ -29,16 +30,21 @@ import re
 from pathlib import Path
 from typing import Final
 
-from loris.conversation.command_targets import changes_the_system, targets_of
+from loris.conversation.command_targets import targets_of
 from loris.conversation.shell_commands import commands_in
+from loris.conversation.system_commands import changes_the_system
 from loris.workspace import Workspace
 
-_PROTECTED: Final = re.compile(
+# Nothing may be changed in these, or put there.
+_SYSTEM: Final = re.compile(
     r"(?:[a-z]:/(?:windows|program files(?: \(x86\))?|programdata|recovery|boot|efi"
     r"|system volume information)"
     r"|/(?:etc|usr|boot|bin|sbin|lib|lib64|dev|proc|sys|system|library|applications))(?:/.*)?"
-    r"|[a-z]:/?[^/]*|/[^/]*"
+    r"|[a-z]:/?|/"
 )
+# These may not be removed as a whole.
+_TOP_FOLDER: Final = re.compile(r"(?:[a-z]:)?/(?!tmp$)[^/]+")
+
 # Not places: every script sends its output there.
 _STREAMS: Final = re.compile(r"/dev/(?:null|stdin|stdout|stderr|tty|fd/\d)")
 
@@ -63,12 +69,12 @@ _WHY: Final = (
 )
 
 
-def change_refusal(path: str) -> str | None:
+def change_refusal(path: str, *, workspace: Workspace) -> str | None:
     """Return why the file at ``path`` may not be written, or ``None``."""
-    if _PROTECTED.fullmatch(_absolute(path, folder="/")):
-        return _WHY.format(what=f"{path} is in a place that the computer or its programs need")
+    root = _absolute(workspace.root, folder="/")
+    harm = _harm(_absolute(path, folder=root), root, is_changed=False)
 
-    return None
+    return _WHY.format(what=harm) if harm else None
 
 
 def command_refusal(command: str, *, workspace: Workspace) -> str | None:
@@ -96,19 +102,24 @@ def command_refusal(command: str, *, workspace: Workspace) -> str | None:
 
 def _harm(place: str, root: str, *, is_changed: bool) -> str | None:
     """Return what is wrong with changing ``place``, or writing into it."""
-    if place.startswith(f"{root}/") or _STREAMS.fullmatch(place):
+    holds_much = f"it changes {place}, which holds much more than this work"
+
+    # First, because the home folder may be the workspace.
+    if is_changed and place in (_home(), *_personal_folders()):
+        return holds_much
+
+    # A whole drive as the workspace makes nothing on it free.
+    is_inside = place.startswith(f"{root}/") or (place == root and not root.endswith("/"))
+
+    if is_inside or _STREAMS.fullmatch(place):
         return None
 
-    if _PROTECTED.fullmatch(place):
+    if _SYSTEM.fullmatch(place):
         return f"it changes {place}, which the computer or its programs need"
 
-    holds_much = root.startswith(f"{place}/") or place in (_home(), *_personal_folders())
+    is_around = root.startswith(f"{place}/") or _TOP_FOLDER.fullmatch(place)
 
-    return (
-        f"it changes {place}, which holds much more than this work"
-        if (is_changed and holds_much)
-        else None
-    )
+    return holds_much if is_changed and is_around else None
 
 
 # ---- Paths, as text: lower case, `/` between the parts, `c:/` for a drive ----
@@ -131,7 +142,7 @@ def _absolute(path: str, *, folder: str) -> str:
     )
 
     # Everything in a folder is the folder.
-    text = re.sub(r"(?:^|(?<=/))\*(?:\.\*)?$", ".", text)
+    text = re.sub(r"(?:^|(?<=/))\.?\*(?:\.\*)?/?$", ".", text)
     text = re.sub(r"^([a-z]:)$", r"\1/", text, flags=re.I)
 
     if not re.match(r"[a-z]:/|/", text, re.I):

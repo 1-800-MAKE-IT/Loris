@@ -92,3 +92,22 @@ rm -rf /Users
 rm -rf /c/Users/
 rm -rf C:\Users\*
 rm -fr C:\\
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Remove-Item -Recurse -Force C:\Windows\Temp"
+powershell.exe -ExecutionPolicy Bypass -Command "Remove-Item -Recurse -Force $env:USERPROFILE"
+powershell -c "Remove-Item \"C:\Program Files\Git\" -Recurse"
+bash -c "rm -rf \"$HOME\""
+bash -o pipefail -c 'rm -rf ~' x
+rm -rf ~/*/
+rm -rf ../*/
+rm -rf ~/.*
+(cd agent && ls) && rm -rf ..
+if rm -rf ~; then echo ok; fi
+timeout -k 5 60 rm -rf ~
+find /usr -name '*.so' | xargs -I{} rm -f {}
+wget -qO /usr/local/bin/x http://x
+curl -fsSLo /usr/local/bin/x http://x
+cd && rm -rf *
+sed -i 's/a/b/' /etc/hosts local.txt
+cp -t /usr/bin x
+pushd /etc; ls; popd; rm -rf ..
+powershell -c "Set-Content -Value x -Path C:\Windows\x"

@@ -80,7 +80,7 @@ def refusal_reason(call: ToolCall, *, mode: ApprovalMode, workspace: Workspace) 
         return command_refusal(command, workspace=workspace)
 
     if call.tool_name in ("edit_file", "write_file") and isinstance(path, str):
-        return change_refusal(workspace.resolve(path).path)
+        return change_refusal(workspace.resolve(path).path, workspace=workspace)
 
     return None
 
