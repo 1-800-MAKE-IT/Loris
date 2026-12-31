@@ -19,7 +19,8 @@ cd <your project>
 uv run --project <this folder> --env-file <this folder>/.env python -m coding_harness chat
 ```
 
-It asks which model to use, Claude or a local one among them.
+It asks which model to use, Claude or a local one among them. Write the `--env-file` path with forward
+slashes, on Windows too: uv drops backslashes from it. The agent works in the folder you start it from.
 
 [`coding/README.md`](coding/README.md) explains the chat, its commands, approvals and settings.
 
