@@ -24,12 +24,12 @@ from botocore.exceptions import (  # type: ignore[import-untyped]  # untyped
 
 from base_harness.errors import ModelAuthenticationError
 from base_harness.providers import (
-    BedrockProvider,
     BedrockProviderSettings,
     CompletionRequest,
     ModelEntry,
 )
 from base_harness.providers.bedrock_errors import translate_bedrock_error
+from base_harness.providers.bedrock_provider import BedrockProvider
 
 type Endpoint = Literal["mantle", "runtime"]
 

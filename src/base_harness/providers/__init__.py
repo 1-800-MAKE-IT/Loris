@@ -13,9 +13,11 @@ This package re-exports exactly, from its modules:
 - ``provider_settings.py``: ``AnthropicMessagesProviderSettings``,
   ``OpenAIResponsesProviderSettings``, ``BedrockProviderSettings``, ``ProviderSettings`` and
   ``ProviderSettingsDocument``;
-- ``anthropic_messages_provider.py``, ``openai_responses_provider.py``, ``bedrock_provider.py``:
-  ``AnthropicMessagesProvider``, ``OpenAIResponsesProvider`` and ``BedrockProvider``;
 - ``provider_factory.py``: ``build_model_provider``.
+
+Not re-exported, so that importing this package loads no SDK: ``anthropic_messages_provider.py``,
+``openai_responses_provider.py`` and ``bedrock_provider.py``, with ``AnthropicMessagesProvider``,
+``OpenAIResponsesProvider`` and ``BedrockProvider``. The factory imports the one it builds.
 
 Internal: ``anthropic_requests.py``, ``anthropic_replies.py`` and ``anthropic_call.py`` (the
 Anthropic Messages format), ``openai_requests.py`` and ``openai_replies.py`` (the OpenAI
@@ -25,13 +27,10 @@ Layer 2: it imports ``errors``, ``types``, ``config``, ``pydantic``, ``anthropic
 and ``botocore``.
 """
 
-from base_harness.providers.anthropic_messages_provider import AnthropicMessagesProvider
-from base_harness.providers.bedrock_provider import BedrockProvider
 from base_harness.providers.completion import CompletionReply, CompletionRequest
 from base_harness.providers.connection_settings import TimeoutSettings
 from base_harness.providers.model_provider import ModelProvider
 from base_harness.providers.model_table import ModelEntry, ModelPrice, ModelTable
-from base_harness.providers.openai_responses_provider import OpenAIResponsesProvider
 from base_harness.providers.provider_factory import build_model_provider
 from base_harness.providers.provider_settings import (
     AnthropicMessagesProviderSettings,
@@ -42,9 +41,7 @@ from base_harness.providers.provider_settings import (
 )
 
 __all__ = [
-    "AnthropicMessagesProvider",
     "AnthropicMessagesProviderSettings",
-    "BedrockProvider",
     "BedrockProviderSettings",
     "CompletionReply",
     "CompletionRequest",
@@ -52,7 +49,6 @@ __all__ = [
     "ModelPrice",
     "ModelProvider",
     "ModelTable",
-    "OpenAIResponsesProvider",
     "OpenAIResponsesProviderSettings",
     "ProviderSettings",
     "ProviderSettingsDocument",

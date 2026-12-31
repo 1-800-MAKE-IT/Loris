@@ -107,7 +107,8 @@ All are `HarnessSettings`. A field without a default is required.
   into `ModelAuthenticationError` without quoting their text.
 - `OpenAIResponsesProvider(settings)`: OpenAI and DeepSeek. Nothing is stored on their side
   (`store: false`).
-- `build_model_provider(settings) -> ModelProvider` matches on `kind`.
+- `build_model_provider(settings) -> ModelProvider` matches on `kind`, and imports only the module of the provider that it
+  builds: each brings its vendor's SDK, which takes time and memory.
 
 ### The Anthropic Messages format
 `anthropic_requests.py` builds the request, `anthropic_replies.py` reads the reply, and
@@ -145,7 +146,8 @@ A reply without any message, or one that is not JSON, is a `ModelResponseInvalid
 ### `__init__.py`
 Re-exports exactly: `ModelProvider`, `CompletionRequest`, `CompletionReply`, `ModelEntry`,
 `ModelPrice`, `ModelTable`, `TimeoutSettings`, the three settings classes, `ProviderSettings`,
-`ProviderSettingsDocument`, the three providers and `build_model_provider`.
+`ProviderSettingsDocument` and `build_model_provider`. The three provider classes are imported from
+their own modules, so that importing the package loads no SDK.
 
 Example provider files are in `agent/src/loris/configs/providers/`.
 
