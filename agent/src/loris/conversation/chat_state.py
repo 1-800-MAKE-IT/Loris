@@ -16,7 +16,8 @@ Contract
   - ``approvals``: the decisions about the current reply, by tool call identifier;
   - ``allowed_commands``: the commands the user always allows in this chat. Append-only: while a
     worker runs, several answers can add to it before the step around the worker is saved;
-  - ``replies``: how often the model was asked, replies that were discarded included;
+  - ``replies``: how often the model was asked, replies that were discarded included. It
+    grows by addition, which also makes it 0 in a chat stored before there was such a field;
   - ``review``: what the gate said about a subagent's work; ``None`` until then, and always for
     the main agent;
   - ``estimated_cost``: of every step of the chat that finished; 0 for a model without prices.
@@ -99,7 +100,7 @@ class ChatState(TypedDict):
     context_tokens: int
     approvals: dict[str, ApprovalDecision]
     allowed_commands: Annotated[list[str], add]
-    replies: int
+    replies: Annotated[int, add]
     review: Review | None
     estimated_cost: float
 

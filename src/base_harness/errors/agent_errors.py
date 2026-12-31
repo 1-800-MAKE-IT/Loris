@@ -43,4 +43,4 @@ class AgentReviewFailedError(AgentError):
 
     error_code = ErrorCode.AGENT_REVIEW_FAILED
     recoverable_by_model = True
-    default_hint = "Check the work yourself, or give the task again."
+    default_hint = "Its result was not passed on. Give the task again, or do it yourself."

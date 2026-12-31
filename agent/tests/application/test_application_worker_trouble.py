@@ -14,7 +14,7 @@ The model is scripted per agent (``conftest.py``).
 
 import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
-from contextlib import AbstractAsyncContextManager, suppress
+from contextlib import AbstractAsyncContextManager
 from dataclasses import replace
 from pathlib import Path
 
@@ -116,11 +116,9 @@ async def test_an_answer_does_not_hold_for_a_later_call_with_its_identifier(
     with FakeModelServer(script) as server:
         async with open_program(server) as session:
             await follow(session.send("go"))
+            assert isinstance(await answer(session, approved), ApprovalNeeded)
 
-            # The fake server, like the real one, may refuse the repeated identifier by itself.
-            with suppress(HarnessError):
-                assert isinstance(await answer(session, approved), ApprovalNeeded)
-
+    server.journal.assert_no_failures()
     written = tmp_path / "project" / "ran.txt"
     assert "unasked" not in (written.read_text(encoding="utf-8") if written.exists() else "")
 

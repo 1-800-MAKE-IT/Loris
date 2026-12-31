@@ -65,7 +65,7 @@ def build_chat_graph(
             return REQUEST_APPROVAL if open_requests(state, config, dependencies) else RUN_TOOL
 
         if is_turn_over(state["entries"]):
-            return REVIEW if reviewer is not None and state["review"] is None else END
+            return REVIEW if reviewer is not None and state.get("review") is None else END
 
         if maximum_replies is not None and state["replies"] >= maximum_replies:
             return END

@@ -10,6 +10,7 @@ Contract under test (``approval_node.py``, ``tool_node.py``):
 
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -99,3 +100,22 @@ async def test_a_refusal_counts_after_the_mode_was_changed(
 
     assert [path.name for path in tmp_path.iterdir()] == ["second.txt"]
     assert state["approvals"] == {}
+
+
+async def test_two_calls_with_one_identifier_are_two_questions(
+    open_chat: ChatOpener, tmp_path: Path
+) -> None:
+    calls = [("bash", {"command": f"echo 1 > {name}.txt"}) for name in ("refused", "approved")]
+    reply = multi_tool_use_reply(calls)
+    same = replace(reply, content=tuple({**block, "id": "call_0"} for block in reply.content))
+
+    with FakeModelServer(ScriptedPolicy([same, text_reply("Done.")])) as server:
+        async with open_chat(server) as chat:
+            await chat.run(FIRST_TURN, chat.config())
+            first, second = await requests_of(chat, chat.config())
+            names = (first["question_identifier"], second["question_identifier"])
+            decisions = answers(**{names[0]: (False, ""), names[1]: (True, "")})
+            await chat.run(RESUME, chat.config(decisions=decisions))
+
+    server.journal.assert_no_failures()
+    assert [path.name for path in tmp_path.iterdir()] == ["approved.txt"]
