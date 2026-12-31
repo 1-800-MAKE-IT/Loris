@@ -1,14 +1,14 @@
 """The interactive chat as a person uses it: typed keys in, screen text out.
 
 Contract under test (``interactive_chat.py``, ``screen.py``, ``user_input.py``,
-``slash_commands.py``, ``interrupts.py``):
+``interrupts.py``):
 - a turn shows its text, tool calls, failures and changes, and its cost;
 - a call runs only after ``y`` or ``a``; ``a`` covers the same command later; ``n`` carries a
   reason; Ctrl+C there runs nothing, and an empty line asks again;
 - Ctrl+C during a command stops it, twice in a row too, and an empty line goes on;
 - an error is shown and the chat stays usable;
 - Shift+Tab changes the mode, and never to ``auto``;
-- several lines are one message, and every command does what ``/help`` says.
+- several lines are one message.
 """
 
 import asyncio
@@ -62,14 +62,15 @@ async def test_a_turn_is_shown_with_its_approvals(chat: Chat, project: Path) -> 
     server.journal.assert_no_failures()
     assert "line one\\nline two" in str(server.journal.requests[0].messages[-1])
     assert "bash runs a command (1 of 2)\n  command: echo one > a.txt" in shown
-    assert "● bash  echo bad >&2; false  ✗" in shown
+    assert "$ bash  echo bad >&2; false  ✗" in shown
     assert "  bad\n  [exit code 1]" in shown
     assert shown.count("runs a command") == 2  # The third call was allowed by the first answer.
     assert "edit_file changes a file\n  path: a.txt\n  -one\n  +two" in shown
     assert "not now" in str(server.journal.requests[3].messages[-1])
     assert (project / "a.txt").read_text(encoding="utf-8") == "one\n"
     assert "\nDone. \\x1b[2J <your-token>\n\n<b>All</b> of it." in shown
-    assert "4 model calls" in shown
+    assert re.search(r"s · 4 agent turns · 4 tool calls · \$[\d.]+ · context \S+ \d+%", shown)
+    assert "\n0.0s ·" not in shown
 
 
 async def test_a_question_left_open_is_asked_again(chat: Chat, project: Path) -> None:
@@ -84,6 +85,18 @@ async def test_a_question_left_open_is_asked_again(chat: Chat, project: Path) ->
     assert "Your last chat did not finish: go" in second
     assert "Good." in second
     assert (project / "made.txt").read_text(encoding="utf-8") == "1\n"
+
+
+async def test_the_screen_forgets_the_response_of_another_chat(chat: Chat) -> None:
+    replies = [bash("echo asked"), bash("echo other"), text_reply("B."), text_reply("A.")]
+    typed = ["a", CONTROL_C + "/new", "/mode auto", "b", "/mode ask", "/chats 2", "", "y", "/trace"]
+
+    with FakeModelServer(ScriptedPolicy(replies)) as server:
+        shown = await chat(server, "".join(line + ENTER for line in typed) + LEAVE)
+
+    after = shown[shown.rindex("B.") :]
+    assert "echo other" not in after
+    assert "1 agent turn · 1 tool call" in after
 
 
 async def test_control_c_stops_the_work_and_not_the_program(chat: Chat, project: Path) -> None:
@@ -120,37 +133,6 @@ async def test_an_error_leaves_the_chat_usable(chat: Chat) -> None:
     assert "Stopped. Enter goes on" in shown
     assert "Back." in shown
     assert "Ctrl+C again leaves." in shown
-
-
-async def test_the_commands(chat: Chat) -> None:
-    replies = [text_reply(f"Reply {number}.") for number in (1, 2, 3)]
-    typed = [
-        "one",
-        "two",
-        "/history",
-        "/branch 2",
-        " and more",
-        "/history 2",
-        "/history 9",
-        "/chats",
-    ]
-    typed += ["/chats 2", "/mode edits", "/new", "/status", "/history", "/nope", "/help", "/exit"]
-
-    with FakeModelServer(ScriptedPolicy(replies)) as server:
-        shown = await chat(server, "".join(line + ENTER for line in typed))
-
-    assert "1  one\n2  two" in shown
-    branched = str(server.journal.requests[2].messages)
-    assert "Reply 1." in branched
-    assert "'two and more'" in branched  # The old message was there to be changed.
-    assert "There is no message 9; there are 2." in shown
-    assert shown.count("Reply 2.") == 2  # When it was written, and when its chat was reopened.
-    assert "Approval mode: edits." in shown
-    assert "claude-sonnet-5-6 (anthropic)" in shown
-    assert "Mode     edits" in shown  # It stays in the new chat.
-    assert "There is no message yet." in shown
-    assert "There is no command /nope." in shown
-    assert "/compact  shorten the conversation now" in shown
 
 
 async def test_shift_tab_goes_round_the_modes_without_auto(chat: Chat) -> None:

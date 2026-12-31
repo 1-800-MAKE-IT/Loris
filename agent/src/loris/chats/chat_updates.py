@@ -13,7 +13,7 @@ Frozen, slotted dataclasses:
 - ``ChatPhase``: ``READY`` for a new message; ``CUT_OFF``: the last turn did not end;
   ``AWAITING_APPROVAL``.
 - ``ChatStatus(phase, approval_requests, context_tokens, estimated_cost)``: where a chat stands.
-  The cost is of the whole chat.
+  ``context_tokens`` is about what the next call will send; the cost is of the whole chat.
 
 This module does NOT render anything or run a turn.
 """

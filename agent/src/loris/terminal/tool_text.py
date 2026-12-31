@@ -8,21 +8,26 @@ Contract
   that is up for approval, or set the terminal's title.
 - ``tool_call_line(call) -> str``: the tool's name and what it works on, on one line of at most
   ``_MAXIMUM_CHARACTERS``: ``bash  pytest -q``.
+- ``main_argument(arguments) -> str``: what a call works on, such as its path or command.
 - ``change_lines(tool_name, arguments) -> list[str]``: what an edit changes, as the lines of a
   diff, or the lines of a file that is written. Empty for every other tool.
+- ``coloured_changes(lines) -> Text``: those lines, green and red.
 - ``has_failed(finished) -> bool``: a tool error, or a command that did not exit with 0. The
   latter is a normal result to the model, so only the text says it.
 
-All are pure. This module does NOT print or colour anything.
+All are pure. This module does NOT print anything.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from difflib import unified_diff
 from typing import Final
 from unicodedata import bidirectional, category
 
+from rich.text import Text
+
 from base_harness.types import ToolCall
 from loris.conversation import ToolFinished
+from loris.terminal.trace import call_failed
 
 _MAXIMUM_CHARACTERS: Final = 100
 
@@ -63,13 +68,17 @@ def _is_control(character: str) -> bool:
 def tool_call_line(call: ToolCall) -> str:
     """Return a tool call on one line."""
     arguments = {} if isinstance(call.arguments, str) else call.arguments
-    main = next((arguments[name] for name in _MAIN_ARGUMENTS if arguments.get(name)), "")
-    line = printable(f"{call.tool_name}  {main}").replace("\n", " ")
+    line = printable(f"{call.tool_name}  {main_argument(arguments)}").replace("\n", " ")
 
     if len(line) <= _MAXIMUM_CHARACTERS:
         return line.rstrip()
 
     return line[: _MAXIMUM_CHARACTERS - 3] + "..."
+
+
+def main_argument(arguments: Mapping[str, object]) -> str:
+    """Return what a call works on."""
+    return next((str(arguments[name]) for name in _MAIN_ARGUMENTS if arguments.get(name)), "")
 
 
 def change_lines(tool_name: str, arguments: Mapping[str, object] | str) -> list[str]:
@@ -95,8 +104,13 @@ def change_lines(tool_name: str, arguments: Mapping[str, object] | str) -> list[
     ]
 
 
+def coloured_changes(changes: Sequence[str]) -> Text:
+    """Return the lines of a change in colour."""
+    styles = {"+": "green", "-": "red"}
+
+    return Text("\n").join(Text(line, styles.get(line[:1], "")) for line in changes)
+
+
 def has_failed(finished: ToolFinished) -> bool:
     """Return whether the call went wrong, as a person would see it."""
-    is_command = finished.call.tool_name == "bash"
-
-    return finished.is_error or (is_command and not finished.content.endswith("[exit code 0]"))
+    return call_failed(finished.call.tool_name, finished.content, is_error=finished.is_error)

@@ -11,7 +11,8 @@ call of the last reply that has no result.
   an unknown tool and an expected failure with an error the model can act on.
 
 The update is the result's entry, and ``estimated_cost`` grown by what the call cost: a subagent
-calls models. ``ToolStarted`` and ``ToolFinished`` go to the custom stream.
+calls models. ``ToolStarted`` and ``ToolFinished`` go to the custom stream. A call that does not
+run gives a ``ToolCallCompleted`` event without a start, so that a trace can show it.
 
 One call per step, so each result is saved before the next call starts and a crash can lose only
 the call that was running.
@@ -28,6 +29,7 @@ from collections.abc import Awaitable, Callable
 from langchain_core.runnables import RunnableConfig
 from langgraph.config import get_stream_writer
 
+from base_harness.observability import ToolCallCompleted
 from base_harness.runtime import read_run_context
 from base_harness.tools import execute_tool_calls
 from loris.conversation.chat_dependencies import ChatDependencies, event_scope
@@ -61,13 +63,25 @@ def build_tool_node(
         if refusal is None and decision is not None and not decision["approved"]:
             refusal = refusal_text(decision)
 
+        context = read_run_context(config)
+
         if refusal is not None:
+            dependencies.events.emit(
+                ToolCallCompleted(
+                    scope=event_scope(context),
+                    occurred_at=time.time(),
+                    tool_name=call.tool_name,
+                    tool_call_identifier=call.tool_call_identifier,
+                    succeeded=False,
+                    duration_seconds=0.0,
+                    output_preview=dependencies.events.preview(refusal),
+                )
+            )
             write(ToolFinished(call, refusal, is_error=True, duration_seconds=0.0))
 
             return {"entries": [tool_result_entry(call, refusal, is_error=True)]}
 
         # ---- 2. The call ----
-        context = read_run_context(config)
         cost_before = context.budget.estimated_cost
         started_at = time.perf_counter()
         write(ToolStarted(call))

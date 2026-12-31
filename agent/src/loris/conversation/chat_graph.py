@@ -11,9 +11,9 @@ Contract
   2. the turn is over, by ``is_turn_over``: ``review`` first when there is a reviewer who has not
      seen the work;
   3. a subagent that used its ``maximum_replies`` stops there;
-  4. otherwise the model is next: ``compact`` first when the conversation is over
-     ``compact_at_tokens``, else ``call_model``. After a summary it is always ``call_model``, so
-     shortening can never repeat without progress.
+  4. otherwise the model is next: ``compact`` first when the conversation is over the
+     ``compact_at_tokens`` of the run, else ``call_model``. After a summary it is always
+     ``call_model``, so shortening can never repeat without progress.
 - ``ChatGraph``: the type of the compiled graph.
 
 Because the rule reads only the state, a turn can start or go on from any saved state.
@@ -42,6 +42,7 @@ from loris.conversation.compaction_node import build_compaction_node
 from loris.conversation.model_node import build_model_node
 from loris.conversation.model_view import context_size
 from loris.conversation.review_node import build_review_node
+from loris.conversation.run_permissions import read_permissions
 from loris.conversation.tool_node import build_tool_node
 
 type ChatGraph = CompiledStateGraph[ChatState, None, ChatState, ChatState]
@@ -70,7 +71,8 @@ def build_chat_graph(
         if maximum_replies is not None and state["replies"] >= maximum_replies:
             return END
 
-        is_too_long = context_size(state) > dependencies.compact_at_tokens
+        limit = read_permissions(config).compact_at_tokens
+        is_too_long = limit is not None and context_size(state) > limit
         was_shortened = state["entries"][-1]["origin"] == "summary"
 
         return COMPACT if is_too_long and not was_shortened else CALL_MODEL

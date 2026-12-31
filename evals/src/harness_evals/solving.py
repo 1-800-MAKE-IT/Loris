@@ -101,7 +101,7 @@ async def _opened_chat(
             data_folder=folder / "home",
             skill_folders=[],
         ) as harness,
-        harness.open_chat(None, approval_mode=settings.approval_mode) as session,
+        harness.open_chat(None, harness.chat_options()) as session,
     ):
         yield session
 

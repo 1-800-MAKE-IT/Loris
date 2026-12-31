@@ -2,7 +2,7 @@
 
 Contract
 --------
-``ChatSession(record, *, storage, dependencies, system_prompt, limits, approval_mode)``. Hold
+``ChatSession(record, *, storage, dependencies, system_prompt, limits, options)``. Hold
 ``storage.lock`` while using it. ``system_prompt`` is for a chat without messages; an older chat
 keeps its own. ``limits`` are the caps of each turn (``turn_limits.py``).
 - ``send(text)``: a new turn. ``continue_turn()``: goes on with one that was cut off.
@@ -10,7 +10,7 @@ keeps its own. ``limits`` are the caps of each turn (``turn_limits.py``).
   by ``question_identifier`` and commands to allow from now on. Each yields ``ChatUpdate``s.
 - ``compact()``: shortens the conversation now. ``branch(number)``: stores a new chat with all
   before that turn, and returns its record. ``turns()`` and ``status()``: read the chat.
-- ``record``, and ``approval_mode``, which may be changed at any time.
+- ``rename(title)``. ``record``. ``options``: ``ChatOptions``, which may change at any time.
 
 A turn may be cancelled, or fail, at any moment: what was finished is stored. The next call first
 gives every interrupted tool call a result (``chat_thread.py``), so the chat is always usable.
@@ -31,7 +31,8 @@ from langgraph.types import Command
 from base_harness.errors import ConfigurationError
 from base_harness.runtime import read_run_context
 from loris.chats.chat_history import Turn, turns_of
-from loris.chats.chat_record import ChatRecord, new_chat_record, title_from
+from loris.chats.chat_options import ChatOptions
+from loris.chats.chat_record import ChatRecord, branch_of, title_from
 from loris.chats.chat_storage import ChatStorage
 from loris.chats.chat_thread import ChatThread
 from loris.chats.chat_updates import (
@@ -45,7 +46,6 @@ from loris.chats.chat_updates import (
 from loris.chats.turn_limits import TurnLimits, new_turn_config
 from loris.conversation import (
     ApprovalDecision,
-    ApprovalMode,
     ChatDependencies,
     RunPermissions,
     build_chat_graph,
@@ -67,10 +67,10 @@ class ChatSession:
         dependencies: ChatDependencies,
         system_prompt: str,
         limits: TurnLimits,
-        approval_mode: ApprovalMode,
+        options: ChatOptions,
     ) -> None:
         self.record = record
-        self.approval_mode = approval_mode
+        self.options = options
         self._storage = storage
         self._limits = limits
         self._graph = build_chat_graph(dependencies, storage.checkpointer)
@@ -93,7 +93,8 @@ class ChatSession:
 
         if not state["entries"]:
             graph_input = {**state, **graph_input}
-            self.record = self.record.model_copy(update={"title": title_from(text)})
+            title = self.record.title or title_from(text)
+            self.record = self.record.model_copy(update={"title": title})
 
         await self._storage.save(self.record)
         self._start_turn()
@@ -140,10 +141,8 @@ class ChatSession:
         if status.phase is ChatPhase.AWAITING_APPROVAL:
             yield ApprovalNeeded(status.approval_requests)
         else:
-            budget = read_run_context(config).budget
-            yield TurnFinished(
-                budget.estimated_cost, budget.model_call_count, status.context_tokens
-            )
+            spent = read_run_context(config).budget
+            yield TurnFinished(spent.estimated_cost, spent.model_call_count, status.context_tokens)
 
     # ---- Between turns ----
 
@@ -162,24 +161,25 @@ class ChatSession:
 
     async def branch(self, number: int) -> ChatRecord:
         """Store a new chat that holds everything before turn ``number``."""
-        record = new_chat_record(
-            workspace=self.record.workspace,
-            provider_name=self.record.provider_name,
-            model_identifier=self.record.model_identifier,
-            title=self.record.title,
-            parent_chat_identifier=self.record.chat_identifier,
-        )
+        record = branch_of(self.record)
         await self._thread.copy_before_turn(number, record.chat_identifier)
         await self._storage.save(record)
 
         return record
+
+    async def rename(self, title: str) -> None:
+        """Give the chat a title of the user's own."""
+        self.record = self.record.model_copy(update={"title": title_from(title)})
+
+        if await self.turns():  # An empty chat is in no list yet.
+            await self._storage.save(self.record)
 
     async def turns(self) -> tuple[Turn, ...]:
         """Return the chat's turns."""
         return turns_of((await self._thread.state())["entries"])
 
     async def status(self) -> ChatStatus:
-        """Return where the chat stands."""
+        """Return where it stands."""
         return await self._thread.status()
 
     # ---- Config ----
@@ -195,6 +195,6 @@ class ChatSession:
     ) -> RunnableConfig:
         """Return this turn's config with what it may do now."""
         allowed = (*allowed_commands, *self._newly_allowed)
-        permissions = RunPermissions(self.approval_mode, allowed, decisions)
+        mode, limit = self.options.approval_mode, self.options.compact_at_tokens
 
-        return with_permissions(self._turn_config, permissions)
+        return with_permissions(self._turn_config, RunPermissions(mode, limit, allowed, decisions))

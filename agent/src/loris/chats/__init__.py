@@ -4,6 +4,7 @@ Contract
 --------
 Re-exports, from its modules:
 - ``chat_record.py``: ``ChatRecord`` and ``new_chat_record``;
+- ``chat_options.py``: ``ChatOptions``;
 - ``chat_storage.py``: ``ChatStorage`` and ``open_chat_storage``;
 - ``chat_session.py``: ``ChatSession``;
 - ``turn_limits.py``: ``TurnLimits``;
@@ -17,6 +18,7 @@ This package does NOT build what a chat works with (``application`` does) or sho
 """
 
 from loris.chats.chat_history import Turn
+from loris.chats.chat_options import ChatOptions
 from loris.chats.chat_record import ChatRecord, new_chat_record
 from loris.chats.chat_session import ChatSession
 from loris.chats.chat_storage import ChatStorage, open_chat_storage
@@ -32,6 +34,7 @@ from loris.chats.turn_limits import TurnLimits
 
 __all__ = [
     "ApprovalNeeded",
+    "ChatOptions",
     "ChatPhase",
     "ChatRecord",
     "ChatSession",

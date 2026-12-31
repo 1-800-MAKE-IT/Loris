@@ -1,4 +1,4 @@
-# Base coding harness: the plan
+# Loris: the plan
 
 Date: 2026-12-30. Status: reviewed; the review's findings are fixed here. This is the
 specification: build exactly this. If something is missing or wrong, change this file first.
@@ -184,6 +184,8 @@ class ChatSession:
     async def answer(self, decisions, *, allowed_commands=()) -> AsyncIterator[ChatUpdate]
     async def compact(self) -> Compacted
     async def branch(self, turn_number: int) -> ChatRecord
+    async def rename(self, title: str) -> None
+    options: ChatOptions                                                  # approval mode, auto-compact
     async def turns(self) -> tuple[Turn, ...]                             # history, for browsing
     async def status(self) -> ChatStatus                                  # READY, CUT_OFF or AWAITING_APPROVAL
 ```
@@ -200,10 +202,18 @@ class ChatSession:
   It is never run again by itself. Then the user can continue the turn or type something new.
 - **One terminal per chat**, by an operating-system file lock, which a crash releases by itself.
 - **A chat keeps its own workspace.** `/chats` lists those of the current folder.
+- **A chat goes on with any provider.** A reply of another provider is sent on in the library's own format, without its
+  reasoning. The record then names the new model.
+- **`ChatOptions`** is what the user can change while they chat: the approval mode, and the size for auto-compact or none.
+  It is one object that every chat of the program shares, so a choice stays when they go to another chat. Its values
+  travel in the run config (`RunPermissions`), which a worker inherits.
+- **Deleting** removes the record and every checkpoint, under the chat's lock, so never one that is open.
+- **`/model` refuses** a chat over the other provider's `compact_at_tokens`: shortening it there would first send all of it.
 
 ## 6. Compaction
 
-Over `compact_at_tokens` (default 75,000), or on `/compact`:
+With `auto_compact` on, over `compact_at_tokens` (shipped as 75,000; 40,000 for the local model); or on `/compact`. The
+user changes both in the chat: `/compact auto on`, `off` or a size of at least 20,000.
 
 Haiku 5.5 costs five times more past 100,000 tokens, and one reply can add several large results before the next
 check, hence the margin.
@@ -314,26 +324,21 @@ loris run "TASK" --provider anthropic --mode auto [--json]
 `--provider` takes a shipped name or a file. Without it `chat` asks which one at every start, and `run`
 refuses. There is no default provider: nobody should pay one they did not pick. `chat` opens a new chat in the current folder, or offers the last one if it was cut off.
 
-| Command | Does |
-|---|---|
-| `/new`, `/chats` | Start a chat; list this folder's chats and open one by number |
-| `/history` | The chat's turns, numbered; `/history 3` shows one in full |
-| `/branch 3` | New chat from before user message 3 |
-| `/compact` | Compact now |
-| `/mode ask` | Change the approval mode |
-| `/status` | Model, context size, cost, mode, chat |
-| `/help`, `/exit` | |
+The commands are in `terminal/command_names.py`, with the names that people know from Claude Code as aliases, and in the
+table of [agent/README.md](../agent/README.md). Without an argument, `/chats`, `/model` and `/mode` are a small menu
+(`menu.py`).
 
-**Display.** Text appears a finished paragraph or code block at a time, rendered as Markdown, so nothing
-flickers. Each tool call is one line (`● bash  pytest -q  ✓ 3.2s`), with at most five lines of a failure.
-Edits show a coloured diff. A spinner shows the time while the model works. A last line gives the cost and context size.
+- **`/model`** ends the program's part for one provider and opens it for another with the same chat (`interactive_chat.py`).
+  If that fails, the old one is opened again.
+- **`/init`** sends a prompt of its own (`init_request.md.j2`) as if the user had typed it.
 
-**Display, next version (required by the user on 2026-12-31; not built yet).** Like Claude Code, but showing more of what
-happens: text that streams, the time of each response, and a trace of the agent's steps drawn as a tree in the chat
-window. Subagents are animated and colour-coded, their own steps hang under them, and agent turns and tool calls have
-icons. Design: [worker-permissions-display-plan.md](worker-permissions-display-plan.md), part C.
+**Display.** Streaming text, a live trace of every agent, times and a context bar: part C of
+[worker-permissions-display-plan.md](worker-permissions-display-plan.md). Edits show a coloured diff, a failure at most
+five lines.
 
-**Approval.** The command or the diff, then `y` yes, `a` always for this exact command, `n` no with an optional reason.
+**Memory.** The program takes about 140 MB with Claude or a local model and 110 MB with OpenAI, nearly all of it
+libraries, and stays there: over 24 turns with 120 results of 20 KB it grew by 6 MB. So the factory imports only the
+chosen provider's SDK, the display keeps only the last response, and a chat is read from its file.
 
 ## 10. Edge cases, each with a test
 

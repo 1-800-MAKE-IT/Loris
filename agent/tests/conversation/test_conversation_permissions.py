@@ -75,7 +75,7 @@ def test_each_rule(
     for mode, reason in expected.items():
         found = approval_reason(
             call(tool_name, arguments),
-            permissions=RunPermissions(mode, allowed_commands=("git status",)),
+            permissions=RunPermissions(mode, None, allowed_commands=("git status",)),
             workspace=workspace,
         )
         assert (found is None) if reason is None else (reason in (found or ""))
@@ -91,7 +91,7 @@ def test_every_tool_has_a_rule_and_an_unknown_one_is_not_asked_about(
         calls,
         decided=(),
         tool_names=names,
-        permissions=RunPermissions("ask"),
+        permissions=RunPermissions("ask", None),
         workspace=workspace,
         agent_name="",
         asking_step="step",

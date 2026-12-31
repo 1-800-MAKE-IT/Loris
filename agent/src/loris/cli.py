@@ -33,6 +33,7 @@ import click
 from rich.console import Console
 
 from base_harness.errors import HarnessError
+from base_harness.observability import EventSink
 from loris.application import (
     Loris,
     load_configuration,
@@ -41,13 +42,14 @@ from loris.application import (
     shipped_main_models,
 )
 from loris.conversation import APPROVAL_MODES, ApprovalMode
-from loris.terminal.interactive_chat import chat_in_terminal
+from loris.terminal.command_names import ALIASES, COMMANDS
+from loris.terminal.interactive_chat import chat_on_providers
 from loris.terminal.mode_line import MODE_MEANINGS
 from loris.terminal.one_shot import run_once
 from loris.terminal.provider_choice import choose_provider
 from loris.terminal.screen import Screen
-from loris.terminal.slash_commands import COMMANDS
 from loris.terminal.tool_text import printable
+from loris.terminal.trace_recorder import TraceRecorder
 from loris.terminal.user_input import UserInput
 from loris.workspace import LocalWorkspace
 
@@ -88,9 +90,7 @@ def run(
     async def do_task() -> None:
         async with (
             _opened_harness(provider, settings_path) as harness,
-            harness.open_chat(
-                None, approval_mode=mode or harness.settings.approval_mode
-            ) as session,
+            harness.open_chat(None, harness.chat_options(mode)) as session,
         ):
             result = await run_once(session, task, report=lambda line: click.echo(line, err=True))
 
@@ -113,15 +113,21 @@ def chat(provider: str | None, settings_path: Path | None, mode: ApprovalMode | 
         raise click.UsageError("--settings names the models of one provider; add --provider.")
 
     async def do_chat(chosen_provider: str) -> None:
-        async with _opened_harness(chosen_provider, settings_path) as harness:
-            await chat_in_terminal(
-                harness,
-                screen=Screen(Console()),
-                user_input=UserInput(
-                    history_file=_data_folder() / "input_history", command_names=list(COMMANDS)
-                ),
-                approval_mode=mode or harness.settings.approval_mode,
-            )
+        recorder = TraceRecorder()
+        screen = Screen(Console(), recorder)
+        user_input = UserInput(
+            history_file=_data_folder() / "input_history", commands={**COMMANDS, **ALIASES}
+        )
+
+        await chat_on_providers(
+            chosen_provider,
+            lambda name: _opened_harness(
+                name, settings_path if name == chosen_provider else None, recorder
+            ),
+            screen=screen,
+            user_input=user_input,
+            approval_mode=mode,
+        )
 
     with _readable_errors():
         asyncio.run(do_chat(provider or choose_provider(shipped_main_models())))
@@ -138,7 +144,9 @@ def _data_folder() -> Path:
 
 
 @asynccontextmanager
-async def _opened_harness(provider: str, settings_path: Path | None) -> AsyncIterator[Loris]:
+async def _opened_harness(
+    provider: str, settings_path: Path | None, *event_sinks: EventSink
+) -> AsyncIterator[Loris]:
     """Open the harness for the current folder."""
     provider_settings, settings = load_configuration(provider, settings_path)
     folder = Path.cwd()
@@ -150,6 +158,7 @@ async def _opened_harness(provider: str, settings_path: Path | None) -> AsyncIte
         workspace=LocalWorkspace(folder, hidden_variables=secret_variables(provider_settings)),
         data_folder=_data_folder(),
         skill_folders=[project_skills] if project_skills.is_dir() else [],
+        event_sinks=event_sinks,
     ) as harness:
         yield harness
 

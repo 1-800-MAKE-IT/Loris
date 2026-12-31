@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from langgraph.checkpoint.base import empty_checkpoint
 
 from base_harness.errors import ConfigurationError
 from loris.chats import ChatRecord, new_chat_record, open_chat_storage
@@ -38,9 +39,8 @@ asyncio.run(main())
 
 
 def record(workspace: str, title: str) -> ChatRecord:
-    return new_chat_record(
-        workspace=workspace, provider_name="p", model_identifier="m", title=title
-    )
+    new = new_chat_record(workspace=workspace, provider_name="p", model_identifier="m")
+    return new.model_copy(update={"title": title})
 
 
 async def test_records_are_listed_by_folder_and_last_change(tmp_path: Path) -> None:
@@ -90,3 +90,26 @@ async def test_two_processes_may_create_the_file_together(tmp_path: Path) -> Non
     processes = [await asyncio.create_subprocess_exec(*arguments) for _ in range(4)]
 
     assert [await process.wait() for process in processes] == [0, 0, 0, 0]
+
+
+async def test_a_deleted_chat_leaves_nothing_behind(tmp_path: Path) -> None:
+    kept, deleted = record("a", "kept"), record("a", "deleted")
+
+    async with open_chat_storage(tmp_path) as storage:
+        for saved in (kept, deleted):
+            await storage.save(saved)
+            config = {"configurable": {"thread_id": saved.chat_identifier, "checkpoint_ns": ""}}
+            await storage.checkpointer.aput(config, empty_checkpoint(), {}, {})  # type: ignore[arg-type]
+
+        with storage.lock(deleted.chat_identifier), pytest.raises(ConfigurationError):
+            await storage.delete(deleted.chat_identifier)
+
+        await storage.delete(deleted.chat_identifier)
+
+        with pytest.raises(ConfigurationError, match="deleted this chat"):
+            await storage.rename(deleted.chat_identifier, "back")  # Nor does it come back.
+
+        assert [chat.title for chat in await storage.chats_of("a")] == ["kept"]
+        stored = [item async for item in storage.checkpointer.alist(None)]
+        threads = [item.config["configurable"]["thread_id"] for item in stored]
+        assert threads == [kept.chat_identifier]

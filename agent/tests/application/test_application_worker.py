@@ -88,7 +88,7 @@ async def test_no_holds_when_the_mode_changes_meanwhile(
     with FakeModelServer(agents([STEPS[0], text_reply("Refused.")])) as server:
         async with open_program(server) as session:
             await follow(session.send("go"))
-            session.approval_mode = "auto"
+            session.options.approval_mode = "auto"
             await answer(session, False)
             assert (await session.status()).phase is ChatPhase.READY
 

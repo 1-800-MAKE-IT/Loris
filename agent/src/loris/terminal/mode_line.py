@@ -7,14 +7,14 @@ Contract
 - ``next_mode(mode) -> ApprovalMode``: the one that Shift+Tab goes to. It goes round the modes and
   never reaches ``auto``: nobody should turn every question off with one key. From ``auto`` it goes
   back to the most careful one.
-- ``mode_line(mode) -> StyleAndTextTuples``: the line under the prompt, for prompt_toolkit.
-  ``auto`` is red.
+- ``mode_line(mode, context) -> StyleAndTextTuples``: the line under the prompt, for
+  prompt_toolkit: the mode, where ``auto`` is red, and the pieces of the ``context_bar``.
 
 This module does NOT change the mode of a chat (``interactive_chat.py`` does), or decide what a
 mode means (``conversation/permissions.py`` does).
 """
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from typing import Final
 
 from prompt_toolkit.formatted_text import StyleAndTextTuples
@@ -34,6 +34,12 @@ _STYLES: Final[Mapping[ApprovalMode, str]] = {
     "edits": "ansiyellow",
     "auto": "ansired bold",
 }
+_COLOURS: Final = {
+    "dim": "ansibrightblack",
+    "green": "ansigreen",
+    "yellow": "ansiyellow",
+    "red": "ansired",
+}
 _ON_SHIFT_TAB: Final = tuple(mode for mode in APPROVAL_MODES if mode != "auto")
 
 
@@ -45,9 +51,10 @@ def next_mode(mode: ApprovalMode) -> ApprovalMode:
     return _ON_SHIFT_TAB[(_ON_SHIFT_TAB.index(mode) + 1) % len(_ON_SHIFT_TAB)]
 
 
-def mode_line(mode: ApprovalMode) -> StyleAndTextTuples:
-    """Return the line that says which mode is on."""
+def mode_line(mode: ApprovalMode, context: Iterable[tuple[str, str]]) -> StyleAndTextTuples:
+    """Return the line that says which mode is on, and how full the context is."""
     return [
         (f"noreverse {_STYLES[mode]}", f"  {mode}"),
-        ("noreverse ansibrightblack", f": {MODE_MEANINGS[mode]} (Shift+Tab changes it)"),
+        ("noreverse ansibrightblack", f": {MODE_MEANINGS[mode]} (Shift+Tab changes it) · "),
+        *((f"noreverse {_COLOURS[colour]}", text) for text, colour in context),
     ]

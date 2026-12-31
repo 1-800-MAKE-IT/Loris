@@ -132,7 +132,7 @@ async def test_plan_mode_lets_a_waiting_worker_report(
         async with open_program(server) as session:
             await follow(session.send("go"))
             await answer(session, True)
-            session.approval_mode = "plan"
+            session.options.approval_mode = "plan"
             await answer(session, True)
 
     assert "Only one." in main_was_told(server)

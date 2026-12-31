@@ -10,6 +10,7 @@ shown as they are, where Rich alone would leave them out, and links show their a
   empty text. Finished text ends before a line that starts a new block: one that follows an empty
   line, is not indented and is not inside a code fence. So a list item keeps its indented
   paragraphs, and a code block stays whole.
+- ``unfinished``: the text that was not returned yet.
 - ``rest() -> str``: what is left when the reply ends, and starts afresh.
 
 All text comes back once and in order. A block is shown when it can no longer change, so nothing
@@ -42,6 +43,11 @@ class MarkdownBlocks:
 
     def __init__(self) -> None:
         self._text = ""
+
+    @property
+    def unfinished(self) -> str:
+        """What was added and not returned yet."""
+        return self._text
 
     def add(self, piece: str) -> str:
         """Add ``piece`` and return what is finished."""

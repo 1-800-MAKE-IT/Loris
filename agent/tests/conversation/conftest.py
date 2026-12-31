@@ -59,6 +59,7 @@ MODEL = {
 @dataclass(frozen=True, slots=True)
 class OpenChat:
     graph: ChatGraph
+    compact_at_tokens: int
 
     def config(self, mode: Any = "ask", *, decisions: Any = None, **budget: Any) -> RunnableConfig:
         root = build_root_runnable_config(
@@ -67,7 +68,9 @@ class OpenChat:
             budget_settings=RunBudgetSettings(**{"max_model_calls": 20, **budget}),
             recursion_limit=1_000,
         )
-        return with_permissions(root, RunPermissions(mode, decisions=decisions or {}))
+        permissions = RunPermissions(mode, self.compact_at_tokens, decisions=decisions or {})
+
+        return with_permissions(root, permissions)
 
     async def run(self, value: Any, config: RunnableConfig) -> tuple[ChatState, list[Any]]:
         progress = [
@@ -104,8 +107,7 @@ def open_chat(
                 workspace=workspace,
                 events=events,
                 compaction_request="Summarise.",
-                compact_at_tokens=compact_at_tokens,
             )
-            yield OpenChat(build_chat_graph(dependencies, InMemorySaver()))
+            yield OpenChat(build_chat_graph(dependencies, InMemorySaver()), compact_at_tokens)
 
     return opened

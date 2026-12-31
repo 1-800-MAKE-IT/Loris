@@ -12,6 +12,9 @@ Contract
   - ``find(chat_identifier) -> ChatRecord | None``;
   - ``chats_of(workspace) -> tuple[ChatRecord, ...]``: those of one folder, last changed first, at
     most ``MAXIMUM_LISTED_CHATS``;
+  - ``rename(chat_identifier, title)``: for a chat that no terminal has open.
+    ``ConfigurationError`` when it was deleted meanwhile;
+  - ``delete(chat_identifier)``: removes the record and the whole conversation, for good;
   - ``lock(chat_identifier)``: a context manager. ``ConfigurationError`` at once when another
     process has the chat open. The operating system frees the lock of a process that dies.
 
@@ -35,7 +38,7 @@ from langgraph.store.sqlite.aio import AsyncSqliteStore
 
 from base_harness.config import validate_settings
 from base_harness.errors import ConfigurationError
-from loris.chats.chat_record import ChatRecord
+from loris.chats.chat_record import ChatRecord, title_from
 
 MAXIMUM_LISTED_CHATS: Final = 100
 
@@ -59,6 +62,22 @@ class ChatStorage:
         saved = record.model_copy(update={"changed_at": datetime.now(UTC)})
 
         await self._store.aput(_NAMESPACE, saved.chat_identifier, saved.model_dump(mode="json"))
+
+    async def rename(self, chat_identifier: str, title: str) -> None:
+        """Give a chat that no terminal has open another title."""
+        with self.lock(chat_identifier):
+            record = await self.find(chat_identifier)
+
+            if record is None:
+                raise ConfigurationError("Another terminal deleted this chat.")
+
+            await self.save(record.model_copy(update={"title": title_from(title)}))
+
+    async def delete(self, chat_identifier: str) -> None:
+        """Remove a chat that no terminal has open."""
+        with self.lock(chat_identifier):
+            await self.checkpointer.adelete_thread(chat_identifier)
+            await self._store.adelete(_NAMESPACE, chat_identifier)
 
     async def find(self, chat_identifier: str) -> ChatRecord | None:
         """Return the record of a chat, if there is one."""

@@ -28,8 +28,16 @@ from langgraph.types import StateSnapshot
 
 from loris.chats.chat_history import results_for_interrupted_calls, state_before_turn
 from loris.chats.chat_updates import ChatPhase, ChatStatus
-from loris.conversation import ApprovalRequest, ChatGraph, ChatState, is_turn_over
+from loris.conversation import (
+    ApprovalRequest,
+    ChatGraph,
+    ChatState,
+    RunPermissions,
+    is_turn_over,
+    with_permissions,
+)
 from loris.conversation.chat_graph import REQUEST_APPROVAL, RUN_TOOL
+from loris.conversation.model_view import context_size
 
 
 class ChatThread:
@@ -59,7 +67,7 @@ class ChatThread:
         else:
             phase = ChatPhase.READY if is_turn_over(state["entries"]) else ChatPhase.CUT_OFF
 
-        return ChatStatus(phase, requests, state["context_tokens"], state["estimated_cost"])
+        return ChatStatus(phase, requests, context_size(state), state["estimated_cost"])
 
     async def _open_questions(self, snapshot: StateSnapshot) -> tuple[ApprovalRequest, ...]:
         """Return what the user is asked now.
@@ -114,5 +122,11 @@ class ChatThread:
 
 
 def _thread_config(chat_identifier: str) -> RunnableConfig:
-    """Return the config that names a stored chat."""
-    return {"configurable": {"thread_id": chat_identifier}}
+    """Return the config that reads and changes the stored state of a chat.
+
+    LangGraph also asks for the next step after such a change, and that rule reads the permissions.
+    Nothing runs then, so they allow nothing.
+    """
+    config: RunnableConfig = {"configurable": {"thread_id": chat_identifier}}
+
+    return with_permissions(config, RunPermissions("plan", compact_at_tokens=None))
