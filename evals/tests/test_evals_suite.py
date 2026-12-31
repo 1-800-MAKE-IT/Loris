@@ -3,6 +3,7 @@
 Contract under test (``suite_run.py``, ``solving.py``, ``grading.py``, ``diagnosis.py``,
 ``report.py``):
 - the patch is the agent's new, binary and committed changes only, and is graded in a new container;
+- a patch that does not apply is a failure, not a fault;
 - a finished task is not run again; a task that reached a limit is graded too;
 - no task starts that could pass the suite's cost limit;
 - the reference patch passes and an empty one fails, without a model;
@@ -125,6 +126,22 @@ async def test_the_patch_is_only_what_the_agent_changed(
     assert b"diff --git a/answer.txt b/answer.txt" in patch
     assert b"GIT binary patch" in patch
     assert b"of the image" not in patch
+
+
+async def test_a_patch_that_does_not_apply_is_a_failure(
+    make_run: RunMaker, docker_home: Path
+) -> None:
+    repository = docker_home / "images" / "registry_image_tag" / "testbed"
+    (repository / ".gitignore").write_text("built.txt", encoding="utf-8")
+    (repository / "built.txt").write_text("is in the image", encoding="utf-8")
+    replies = [tool_use_reply("bash", {"command": "rm .gitignore"}), text_reply("Done.")]
+
+    with FakeModelServer(ScriptedPolicy([*replies, text_reply("No.")])) as server:
+        run = make_run(server)
+        first, _ = await run_suite(run)
+
+    assert not first.passed
+    assert "already exists" in (run.folder / "one" / "grader.txt").read_text(encoding="utf-8")
 
 
 async def test_the_benchmark_checks_itself(make_run: RunMaker, docker_home: Path) -> None:

@@ -94,9 +94,9 @@ async def run_suite(run: SuiteRun) -> tuple[TaskResult, ...]:
 
         try:
             await _run_task(run, task, folder)
-        except HarnessError as error:
+        except (HarnessError, OSError) as error:
             missing += 1
-            run.report(f"{folder.name}: no result: {error.message}")
+            run.report(f"{folder.name}: no result: {error}")
 
     if missing:
         raise ConfigurationError(

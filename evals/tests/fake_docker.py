@@ -74,7 +74,7 @@ def judge() -> None:
     """Print a report for the log on the standard input, as the official code does."""
     log = json.load(sys.stdin)["log"]
     is_passed = "all passed" in log and ">>>>> Test Exit Code: 0" in log
-    print(json.dumps({"resolved": is_passed, "infra_failure": "no space left" in log}))
+    print(json.dumps({"resolved": is_passed, "infra_failure": False}))
 
 
 def main() -> int:
