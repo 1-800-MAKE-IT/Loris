@@ -127,3 +127,7 @@ mkdir /usr/local/x
 touch /etc/x
 powershell -c "Push-Location C:\Windows; Set-Content x y"
 chmod 777 /etc/passwd
+powershell -c "New-Item -ItemType Directory -Force -ErrorAction SilentlyContinue -Path C:\Windows\x"
+powershell -c "'x' | Out-File -Append -Enc utf8 -FilePath C:\Windows\x"
+powershell -c "Get-ChildItem -path .. | Remove-Item -Recurse"
+cd .. && chmod 777 *

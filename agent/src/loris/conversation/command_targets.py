@@ -27,6 +27,7 @@ from loris.conversation.known_programs import (
     MIRRORS,
     MOVERS,
     OPTIONS_WITH_VALUE,
+    PICKS_FILES,
     REMOVED_IN_CODE,
     REMOVERS,
     RIGHTS,
@@ -76,7 +77,7 @@ def _changed(command: ShellCommand) -> Targets:
 def _given_rights(command: ShellCommand) -> Targets:
     """A folder alone, or all that is in it."""
     paths = _paths(command)
-    is_whole = any(WHOLE_FOLDER.fullmatch(word) for word in command.words)
+    is_whole = any(WHOLE_FOLDER.fullmatch(word) or word[-1:] == "*" for word in command.words)
 
     return Targets(changed=paths) if is_whole else Targets(written_into=paths)
 
@@ -88,8 +89,10 @@ def _moved(command: ShellCommand) -> Targets:
 
 
 def _written(command: ShellCommand) -> Targets:
-    """The first word is the file, and a second one the text for it."""
-    return Targets(written_into=_paths(command)[:1])
+    """The file that is named, or else the first word: a second one is the text for it."""
+    named = _values_of(DESTINATION.get(command.program), command.words)
+
+    return Targets(written_into=named or _paths(command)[:1])
 
 
 def _made(command: ShellCommand) -> Targets:
@@ -131,7 +134,7 @@ def _found(command: ShellCommand) -> Targets:
 
 def _picked_in(folders: tuple[str, ...], words: Sequence[str]) -> Targets:
     """Everything in the folders, or only the files that a rule of ``find`` picks."""
-    picks_files = any(word.endswith(("name", "path", "regex", "time", "size")) for word in words)
+    picks_files = any(PICKS_FILES.fullmatch(word) for word in words)
 
     return Targets(written_into=folders) if picks_files else Targets(changed=folders)
 

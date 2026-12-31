@@ -116,3 +116,5 @@ cd .. && git commit -m clean
 git -C .. status
 mkdir -p src/lib && touch src/lib/x.py
 bash -euo pipefail -c "cp x bin/"
+powershell -c "Get-ChildItem -Path .. -Filter *.log | Remove-Item"
+touch -r /etc/hosts a.txt

@@ -8,6 +8,7 @@ Tables only, for ``command_targets.py``:
 - ``SLASH_OPTIONS`` and ``SLASH_OPTION``: the programs whose options begin with ``/``, and those;
 - ``WHOLE_FOLDER`` and ``MIRRORS``: the options that make a command change all that is in a folder;
 - ``OPTIONS_WITH_VALUE``: by program, the options whose value is not a path that changes;
+- ``PICKS_FILES``: the options of a listing command that pick files by a rule;
 - ``DESTINATION``: by program, the options that say where the result goes;
 - ``REMOVED_IN_CODE``: a path that a line of Python or JavaScript removes.
 
@@ -42,7 +43,10 @@ OPTIONS_WITH_VALUE: Final[Mapping[str, re.Pattern[str]]] = {
     **dict.fromkeys(WRITERS, TEXT_OF_WRITER),
     "sed": re.compile(r"-\w*[ef]|--expression|--file"),
     "git": re.compile(r"-[Cc]"),
+    "touch": re.compile(r"-[rdt]|--reference|--date"),
 }
+# Without `-path`: in PowerShell that is the folder itself.
+PICKS_FILES: Final = re.compile(r"-(?:i?name|i?regex|[acm]time|[acm]min|size|filter|include)", re.I)
 MIRRORS: Final = re.compile(r"/mir|/purge|--delete(?:-\w+)?", re.I)
 
 # The options that say where the result goes.
@@ -53,6 +57,7 @@ DESTINATION: Final[Mapping[str, re.Pattern[str]]] = {
     "curl": re.compile(r"-\w*o|--output"),
     "wget": re.compile(r"-\w*[OP]"),
     "unzip": re.compile(r"-d"),
+    **dict.fromkeys(WRITERS, re.compile(r"-(?:file|literal)?path", re.I)),
     "copy-item": re.compile(r"-destination", re.I),
     "expand-archive": re.compile(r"-destinationpath", re.I),
 }
