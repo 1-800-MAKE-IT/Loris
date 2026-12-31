@@ -1,8 +1,8 @@
 {
   "prompts": {
     "coding_system": {
-      "fingerprint": "0cdd363b727a674a9d0af94725095b14b40e8f690d1cae04510879b765f5c028",
-      "version": 2
+      "fingerprint": "cdfaad8e1d4df156bf68d4c39475fff7b2b3e895693ea71bc4bd3eec4c4e0e36",
+      "version": 3
     },
     "compaction_request": {
       "fingerprint": "1a4edd9bee244ad514379a715b3a8e225a6546badcaa445659911372c78aad10",

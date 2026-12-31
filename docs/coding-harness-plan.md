@@ -22,7 +22,7 @@ compared with, starting with StateTape.
 | A benchmark run that diagnoses failures | `evals/` becomes a wrapper around SWE-bench Pro | 11 |
 
 **Out:** MCP, plugins, hooks, background tasks, parallel tool calls, images, editor integration,
-long-term memory, plan mode, a command classifier, tool-result clearing, model switching inside a chat.
+long-term memory, a command classifier (beyond the safety floor), tool-result clearing, model switching inside a chat.
 
 **Principles:** those of the base repo. Every block passes the big 3 (worth its lines, one clear owner,
 simplest form). Files are at most 200 lines with a contract docstring. Settings are strict.
@@ -265,23 +265,17 @@ class Workspace(Protocol):
   `ExplorerReport{answer, relevant_files, worklog}`. Only its report enters the main conversation. Its
   tools use a restricted workspace that refuses paths outside the root and `.env` files, so it needs no approval.
 
-### The worker (asked for by the user on 2026-12-31; not built yet)
+### The worker, and permission modes (asked for by the user on 2026-12-31; not built yet)
 
-The explorer only reads, so all editing and testing still fills the main conversation. A smaller model is likely to
-be less careful with its context than Claude, so it needs a subagent that can do work as well.
-
-- `delegate_to_worker` gets one narrow task and does it with the reading, editing and `bash` tools, in a
-  conversation of its own. Back come the result, the files it changed, how it checked them, and a worklog.
-- **It asks for approval by the same rules as the main agent.** The user sees each of its commands and changes.
-  Delegating must never be a way around an approval.
-- It has caps of its own inside the turn's budget, and cannot start subagents.
-- One at a time, so two agents never change the same file.
-- To settle before building, with a small test: whether its approvals can pass through LangGraph's `interrupt` from
-  inside a tool step without running anything twice when the turn goes on.
+The explorer only reads, so all editing and testing still fills the main conversation. A smaller model is likely to be
+less careful with its context than Claude, so it gets a subagent that does work as well. It asks for approval by the
+same rules as the main agent, and really stops until the user answers. The modes gain `plan`, and some changes to the
+computer are refused in every mode. Design, tested facts and tests:
+[worker-permissions-display-plan.md](worker-permissions-display-plan.md), parts A and B.
 
 ## 8. Prompts
 
-`coding_system.md.j2` is built from fragments, each with one owner: `working_rules`, `coding_style` (the user's own
+`coding_system.md.j2` is built from fragments, each with one owner: `safety`, `working_rules`, `coding_style` (the user's own
 rules for code), `tool_guidance`, `context_and_subagents` (a small context, and how to delegate),
 `environment` (folder, platform, date, git branch), `project_instructions` (the workspace's `AGENTS.md`, else
 `CLAUDE.md`, at most 8,000 characters) and the base's skills index. Others: `explorer_system.md.j2`,
@@ -322,36 +316,10 @@ refuses. There is no default provider: nobody should pay one they did not pick. 
 flickers. Each tool call is one line (`● bash  pytest -q  ✓ 3.2s`), with at most five lines of a failure.
 Edits show a coloured diff. A spinner shows the time while the model works. A last line gives the cost and context size.
 
-**Display, next version (asked for by the user on 2026-12-31; not built yet).** It should look and feel like
-Claude Code:
-
-- **Streaming.** Text appears as the model writes it, not a paragraph at a time. The block being written is
-  drawn live and becomes final Markdown when it ends.
-- **Time.** A running clock while the model works, and at the end the time the whole response took, beside its
-  cost.
-- **The trace.** Each response shows its chain of steps, drawn as a tree: every model call and tool call in
-  order, with its time, its tokens and whether it failed. The explorer's own steps hang under the call that
-  started it. It grows while the turn runs and stays on the screen afterwards.
-- **Graphics.** A bar for how full the context is, up to the point where it is shortened. Colours and symbols
-  mean the same thing everywhere.
-
-```
-● Fix the failing test
-├─ ◆ model          3.1s   2,140 in    96 out
-├─ ● read_file      0.1s   sums.py                    ✓
-├─ ● explorer      12.4s   Where is add used?         ✓
-│  ├─ ◆ model       4.0s   1,020 in    60 out
-│  └─ ● search_files 0.2s  add\(                      ✓
-├─ ● edit_file      0.1s   sums.py  +1 -1             ✓
-└─ ◆ model          2.2s   2,480 in    40 out
-18.0s · $0.0121 · context ███░░░░░░░ 31%
-```
-
-How: Rich draws it (`Live`, `Tree`), with one live region for the text, the trace and the clock, because two
-would overwrite each other. `chats/` reports what is missing today: the end of each model call with its time and
-tokens, the explorer's steps, and the time of the turn. `terminal/` only draws. A long trace scrolls away as
-finished lines, so the live region never grows past the window. What a model or command wrote still goes
-through `printable`. Ctrl+C, approvals and a narrow window each get a test.
+**Display, next version (required by the user on 2026-12-31; not built yet).** Like Claude Code, but showing more of what
+happens: text that streams, the time of each response, and a trace of the agent's steps drawn as a tree in the chat
+window. Subagents are animated and colour-coded, their own steps hang under them, and agent turns and tool calls have
+icons. Design: [worker-permissions-display-plan.md](worker-permissions-display-plan.md), part C.
 
 **Approval.** The command or the diff, then `y` yes, `a` always for this exact command, `n` no with an optional reason.
 
@@ -491,8 +459,9 @@ One commit or more per row, each green and pushed. An adversarial reviewer check
 | 7 | `chats/` |
 | 8 | `application/`, prompts, the explorer, the `run` command |
 | 9 | `terminal/` |
-| 9b | The next version of the display (section 9): streaming, times, the trace, the context bar. Comes before row 12 |
-| 9c | The worker subagent (section 7), and the prompt that says when to use it. Comes before row 12 |
+| 9b | Permission modes and the safety floor |
+| 9c | The worker subagent |
+| 9d | The display: streaming, times, the trace, the context bar. 9b to 9d come before row 12; their plan is [worker-permissions-display-plan.md](worker-permissions-display-plan.md) |
 | 10 | `evals/` |
 | 11 | README and contracts, checked against the code |
 | 12 | One small live chat, then the practice task. **Each needs the user's OK** |
