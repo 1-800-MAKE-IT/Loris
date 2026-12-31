@@ -71,6 +71,11 @@ class LocalWorkspace:
         """The system's name."""
         return "Windows (Git Bash)" if _IS_WINDOWS else sys.platform
 
+    @property
+    def is_disposable(self) -> bool:
+        """Somebody depends on this machine."""
+        return False
+
     # ---- Paths ----
 
     def resolve(self, path: str) -> ResolvedPath:

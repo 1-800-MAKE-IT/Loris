@@ -4,14 +4,13 @@ Contract
 --------
 ``ChatSession(record, *, storage, dependencies, system_prompt, limits, approval_mode)``. Hold
 ``storage.lock`` while using it. ``system_prompt`` is for a chat without messages; an older chat
-keeps its own.
+keeps its own. ``limits`` are the caps of each turn (``turn_limits.py``).
 - ``send(text)``: a new turn. ``continue_turn()``: goes on with one that was cut off.
-  ``answer(decisions, *, allowed_commands=())``: goes on after ``ApprovalNeeded``;
-  ``allowed_commands`` are allowed from now on. Each yields ``ChatUpdate``s as they happen.
+  ``answer(decisions, *, allowed_commands=())``: goes on after ``ApprovalNeeded``, with decisions
+  by ``question_identifier`` and commands to allow from now on. Each yields ``ChatUpdate``s.
 - ``compact()``: shortens the conversation now. ``branch(number)``: stores a new chat with all
   before that turn, and returns its record. ``turns()`` and ``status()``: read the chat.
 - ``record``, and ``approval_mode``, which may be changed at any time.
-- ``limits``: the caps of each turn (``turn_limits.py``).
 
 A turn may be cancelled, or fail, at any moment: what was finished is stored. The next call first
 gives every interrupted tool call a result (``chat_thread.py``), so the chat is always usable.
@@ -23,10 +22,10 @@ This module does NOT run steps (``conversation`` does) or build the dependencies
 """
 
 from collections.abc import AsyncIterator, Mapping, Sequence
+from types import MappingProxyType
 from typing import Any, cast
 
 from langchain_core.runnables import RunnableConfig
-from langchain_core.runnables.config import patch_config
 from langgraph.types import Command
 
 from base_harness.errors import ConfigurationError
@@ -45,14 +44,15 @@ from loris.chats.chat_updates import (
 )
 from loris.chats.turn_limits import TurnLimits, new_turn_config
 from loris.conversation import (
-    APPROVAL_MODE_KEY,
     ApprovalDecision,
     ApprovalMode,
     ChatDependencies,
+    RunPermissions,
     build_chat_graph,
     build_compaction_node,
     new_chat_state,
     user_entry,
+    with_permissions,
 )
 
 
@@ -78,6 +78,7 @@ class ChatSession:
             self._graph, record.chat_identifier, new_state=new_chat_state(system_prompt)
         )
         self._compact = build_compaction_node(dependencies)
+        self._newly_allowed: list[str] = []
         self._start_turn()
 
     # ---- A turn ----
@@ -97,15 +98,15 @@ class ChatSession:
         await self._storage.save(self.record)
         self._start_turn()
 
-        async for update in self._run(graph_input):
+        async for update in self._run(graph_input, self._config(state["allowed_commands"])):
             yield update
 
     async def continue_turn(self) -> AsyncIterator[ChatUpdate]:
         """Go on with a turn that was cut off."""
-        await self._thread.repaired_state()
+        state = await self._thread.repaired_state()
         self._start_turn()
 
-        async for update in self._run({"entries": []}):
+        async for update in self._run({"entries": []}, self._config(state["allowed_commands"])):
             yield update
 
     async def answer(
@@ -115,19 +116,17 @@ class ChatSession:
         if (await self.status()).phase is not ChatPhase.AWAITING_APPROVAL:
             raise ConfigurationError("No call waits for approval.")
 
-        state = await self._thread.state()
-        update = {
-            "approvals": {**state["approvals"], **decisions},
-            "allowed_commands": [*state["allowed_commands"], *allowed_commands],
-        }
+        # In the config too: the call may be a worker's, which has a state of its own, and this
+        # chat's state takes the commands over only when the step around the worker is done.
+        self._newly_allowed.extend(allowed_commands)
+        config = self._config((await self._thread.state())["allowed_commands"], decisions)
+        resume: Any = Command(resume=True, update={"allowed_commands": list(allowed_commands)})
 
-        async for chat_update in self._run(Command(resume=True, update=update)):
-            yield chat_update
+        async for update in self._run(resume, config):
+            yield update
 
-    async def _run(self, graph_input: Any) -> AsyncIterator[ChatUpdate]:
+    async def _run(self, graph_input: Any, config: RunnableConfig) -> AsyncIterator[ChatUpdate]:
         """Run the graph until the turn ends or needs the user."""
-        config = self._config()
-
         async for kind, chunk in self._graph.astream(
             graph_input, config, stream_mode=["custom", "updates"], durability="sync"
         ):
@@ -156,7 +155,7 @@ class ChatSession:
             return Compacted(state["context_tokens"])
 
         self._start_turn()
-        update = await self._compact(state, self._config())
+        update = await self._compact(state, self._config(state["allowed_commands"]))
         await self._thread.replace_context(update)
 
         return Compacted((await self._thread.state())["context_tokens"])
@@ -189,6 +188,13 @@ class ChatSession:
         """Give the next run caps that nothing has used yet."""
         self._turn_config = new_turn_config(self.record.chat_identifier, self._limits)
 
-    def _config(self) -> RunnableConfig:
-        """Return this turn's config with the current approval mode."""
-        return patch_config(self._turn_config, configurable={APPROVAL_MODE_KEY: self.approval_mode})
+    def _config(
+        self,
+        allowed_commands: Sequence[str],
+        decisions: Mapping[str, ApprovalDecision] = MappingProxyType({}),
+    ) -> RunnableConfig:
+        """Return this turn's config with what it may do now."""
+        allowed = (*allowed_commands, *self._newly_allowed)
+        permissions = RunPermissions(self.approval_mode, allowed, decisions)
+
+        return with_permissions(self._turn_config, permissions)

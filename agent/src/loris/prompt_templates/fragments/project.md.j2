@@ -1,0 +1,9 @@
+{% include "fragments/environment.md.j2" %}
+{%- if skills_index %}
+
+{{ skills_index }}
+{%- endif %}
+{%- if project_instructions %}
+
+{% include "fragments/project_instructions.md.j2" %}
+{%- endif %}

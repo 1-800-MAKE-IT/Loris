@@ -10,6 +10,7 @@ Contract under test (``approval_node.py``, ``tool_node.py``):
 
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -29,12 +30,14 @@ type ChatOpener = Callable[..., AbstractAsyncContextManager[Any]]
 FIRST_TURN = {**new_chat_state("prompt"), "entries": [user_entry("go")]}
 
 
-def answer(**decisions: tuple[bool, str]) -> Command[Any]:
-    approvals = {
+RESUME: Command[Any] = Command(resume=True)
+
+
+def answers(**decisions: tuple[bool, str]) -> dict[str, dict[str, object]]:
+    return {
         identifier: {"approved": approved, "feedback": feedback}
         for identifier, (approved, feedback) in decisions.items()
     }
-    return Command(resume=True, update={"approvals": approvals})
 
 
 async def requests_of(chat: Any, config: Any) -> list[dict[str, Any]]:
@@ -62,14 +65,15 @@ async def test_decisions_are_asked_for_together_and_followed(
             assert list(tmp_path.iterdir()) == []
 
             # ---- One decision is missing: only that call is asked about again ----
-            write_id, command_id = (request["tool_call_identifier"] for request in (write, command))
-            yes, no = (True, ""), (False, "Use a tool.")
-            await chat.run(answer(**{write_id: yes}), config)
-            assert await requests_of(chat, config) == [command]
+            write_id = write["question_identifier"]
+            await chat.run(RESUME, chat.config(decisions=answers(**{write_id: (True, "")})))
+            [again] = await requests_of(chat, config)
+            assert again == {**command, "question_identifier": again["question_identifier"]}
             assert list(tmp_path.iterdir()) == []
 
             # ---- Complete: the refusal reaches the model ----
-            state, _ = await chat.run(answer(**{write_id: yes, command_id: no}), config)
+            decisions = answers(**{again["question_identifier"]: (False, "Use a tool.")})
+            state, _ = await chat.run(RESUME, chat.config(decisions=decisions))
 
     assert [path.name for path in tmp_path.iterdir()] == ["yes.txt"]
     refusal = state["entries"][4]["message"]["content"][0]
@@ -91,8 +95,27 @@ async def test_a_refusal_counts_after_the_mode_was_changed(
         async with open_chat(server) as chat:
             await chat.run(FIRST_TURN, chat.config("ask"))
             [request] = await requests_of(chat, chat.config("ask"))
-            refused = answer(**{request["tool_call_identifier"]: (False, "")})
-            state, _ = await chat.run(refused, chat.config("auto"))
+            refused = answers(**{request["question_identifier"]: (False, "")})
+            state, _ = await chat.run(RESUME, chat.config("auto", decisions=refused))
 
     assert [path.name for path in tmp_path.iterdir()] == ["second.txt"]
     assert state["approvals"] == {}
+
+
+async def test_two_calls_with_one_identifier_are_two_questions(
+    open_chat: ChatOpener, tmp_path: Path
+) -> None:
+    calls = [("bash", {"command": f"echo 1 > {name}.txt"}) for name in ("refused", "approved")]
+    reply = multi_tool_use_reply(calls)
+    same = replace(reply, content=tuple({**block, "id": "call_0"} for block in reply.content))
+
+    with FakeModelServer(ScriptedPolicy([same, text_reply("Done.")])) as server:
+        async with open_chat(server) as chat:
+            await chat.run(FIRST_TURN, chat.config())
+            first, second = await requests_of(chat, chat.config())
+            names = (first["question_identifier"], second["question_identifier"])
+            decisions = answers(**{names[0]: (False, ""), names[1]: (True, "")})
+            await chat.run(RESUME, chat.config(decisions=decisions))
+
+    server.journal.assert_no_failures()
+    assert [path.name for path in tmp_path.iterdir()] == ["approved.txt"]

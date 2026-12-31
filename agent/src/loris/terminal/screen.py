@@ -100,14 +100,14 @@ class Screen:
     def show_request(self, request: ApprovalRequest, *, position: int, total: int) -> None:
         """Show all of a call that needs approval, and why it does."""
         self._shown_requests.add(request["tool_call_identifier"])
+        asking = f"{request['agent_name']}: " if request["agent_name"] else ""
         number = f" ({position} of {total})" if total > 1 else ""
+        title = f"{asking}{request['tool_name']} {printable(request['reason'])}{number}"
         arguments = request["arguments"]
         changes = change_lines(request["tool_name"], arguments)
 
         self._console.print()
-        self._console.print(
-            Text(f"{request['tool_name']} {printable(request['reason'])}{number}", "bold yellow")
-        )
+        self._console.print(Text(title, "bold yellow"))
 
         if not isinstance(arguments, str):
             for name, value in arguments.items():

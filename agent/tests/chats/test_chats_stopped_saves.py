@@ -38,7 +38,7 @@ async def whole_turn(session: ChatSession, *, approved: bool) -> None:
     asked = await last(session.send("go"))
     assert isinstance(asked, ApprovalNeeded)
     decision = {"approved": approved, "feedback": "" if approved else "Not now."}
-    identifier = asked.requests[0]["tool_call_identifier"]
+    identifier = asked.requests[0]["question_identifier"]
     await last(session.answer({identifier: decision}))  # type: ignore[dict-item]
 
 
@@ -100,7 +100,7 @@ async def test_only_a_waiting_question_can_be_answered(
             asked = await last(session.send("go"))
             await last(session.send("Never mind."))
             assert isinstance(asked, ApprovalNeeded)
-            identifier = asked.requests[0]["tool_call_identifier"]
+            identifier = asked.requests[0]["question_identifier"]
             with pytest.raises(ConfigurationError, match="No call waits"):
                 await last(session.answer({identifier: {"approved": True, "feedback": ""}}))
 

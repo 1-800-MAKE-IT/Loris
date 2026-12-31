@@ -9,6 +9,10 @@ A frozen, slotted dataclass:
 - ``events: EventDispatcher``: the library's logging and traces;
 - ``compaction_request: str``: how the model is asked for a summary;
 - ``compact_at_tokens: int``: the size at which a conversation is shortened;
+- ``reviewer: Reviewer | None``: who judges the finished work of a subagent. Without one, as for
+  the main agent, the work is over when the model says so;
+- ``maximum_replies: int | None``: a subagent stops, unfinished, after this many replies. The
+  main agent has only the cap of its turn's budget;
 - ``tool_descriptions`` (property): what the model is told about the tools, sorted by name. The
   order must never change within a chat, because the model's cache covers it;
 - ``model_request(state, context, *, messages, on_text=None) -> ModelRequest``: a call of the
@@ -29,6 +33,7 @@ from base_harness.runtime import RunContext
 from base_harness.tools import AgentTool
 from base_harness.types import ConversationMessage, ToolDescription, ToolName
 from loris.conversation.chat_state import ChatState
+from loris.conversation.review_node import Reviewer
 from loris.workspace import Workspace
 
 
@@ -43,6 +48,8 @@ class ChatDependencies:
     events: EventDispatcher
     compaction_request: str
     compact_at_tokens: int
+    reviewer: Reviewer | None = None
+    maximum_replies: int | None = None
 
     @property
     def tool_descriptions(self) -> tuple[ToolDescription, ...]:

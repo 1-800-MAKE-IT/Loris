@@ -19,12 +19,13 @@ This module does NOT open chats (``interactive_chat.py`` does).
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Final, cast
+from typing import Final
 
 from loris.application import Loris
 from loris.chats import ChatRecord, ChatSession
-from loris.conversation import ApprovalMode
+from loris.conversation import APPROVAL_MODES
 from loris.terminal.interrupts import run_interruptible
+from loris.terminal.mode_line import MODE_MEANINGS
 from loris.terminal.screen import Screen
 
 COMMANDS: Final[Mapping[str, str]] = {
@@ -33,7 +34,7 @@ COMMANDS: Final[Mapping[str, str]] = {
     "/history": "list your messages in this chat; /history 3 shows the third and its reply",
     "/branch": "/branch 3 goes back to your third message, to change it, in a new chat",
     "/compact": "shorten the conversation now",
-    "/mode": "what needs approval: /mode ask (commands, edits), edits (commands), auto (nothing)",
+    "/mode": "/mode plan, ask, edits or auto: what needs approval; Shift+Tab changes it too",
     "/status": "model, context size, cost and approval mode",
     "/help": "show this",
     "/exit": "leave; the chat is kept",
@@ -149,11 +150,12 @@ class SlashCommands:
 
     def _mode(self, argument: str) -> None:
         """Change what needs approval."""
-        if argument in ("ask", "edits", "auto"):
-            self._session.approval_mode = cast(ApprovalMode, argument)
+        if argument in APPROVAL_MODES:
+            self._session.approval_mode = argument
             self._screen.show_note(f"Approval mode: {argument}.")
         else:
-            self._screen.show_note(f"{COMMANDS['/mode']}. Now: {self._session.approval_mode}.")
+            self._screen.show_table(MODE_MEANINGS.items())
+            self._screen.show_note(f"Now: {self._session.approval_mode}.")
 
     async def _status(self) -> None:
         """Show where the chat stands."""

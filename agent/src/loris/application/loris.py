@@ -4,7 +4,7 @@ Contract
 --------
 - ``open_loris(settings, provider_settings, *, workspace, data_folder, skill_folders)``:
   an async context manager that yields a ``Loris``. It loads the prompts and skills,
-  opens the provider and the stored chats of ``data_folder``, and builds the tools. Everything is
+  opens the provider and the stored chats of ``data_folder``, and builds the agents. Everything is
   closed at the end. ``skill_folders`` are added to the shipped skills.
 - ``Loris``:
   - ``open_chat(record, *, approval_mode)``: an async context manager that yields a
@@ -15,7 +15,8 @@ Errors: ``ConfigurationError`` for a model the provider does not list, a missing
 skill name used twice; ``ModelAuthenticationError`` for a missing provider key. All come before
 any model is called.
 
-This module does NOT run turns (``ChatSession`` does).
+This module does NOT run turns (``ChatSession`` does) or decide which agents there are
+(``agents.py`` does).
 """
 
 import os
@@ -29,15 +30,15 @@ from base_harness.errors import ConfigurationError
 from base_harness.models import ModelClient
 from base_harness.observability import EventDispatcher
 from base_harness.prompts import PromptLibrary
+from base_harness.prompts.prompt_library import default_prompt_directory
 from base_harness.providers import ProviderSettings, build_model_provider
 from base_harness.runtime import RunSettings
-from base_harness.skills import LoadSkillTool, Skill, load_skill_catalogue, skills_index_text
+from base_harness.skills import LoadSkillTool, Skill, load_skill_catalogue
 from base_harness.tools import AgentTool
-from base_harness.types import PromptName, SkillName
+from base_harness.types import SkillName
+from loris.application.agents import main_dependencies, system_prompt
 from loris.application.config_files import TAVILY_KEY_VARIABLE
-from loris.application.explorer import explorer_tool
 from loris.application.loris_settings import LorisSettings
-from loris.application.project_context import project_context
 from loris.chats import (
     ChatRecord,
     ChatSession,
@@ -76,17 +77,14 @@ class Loris:
             provider_name=self.provider_name,
             model_identifier=self.settings.main_model.model_identifier,
         )
-        variables = {
-            **await project_context(workspace),
-            "skills_index": skills_index_text(tuple(self.skills.values())),
-        }
+        text = await system_prompt("main_system", self.prompts, workspace, self.skills)
 
         with self.storage.lock(chat.chat_identifier):
             yield ChatSession(
                 chat,
                 storage=self.storage,
                 dependencies=self.dependencies,
-                system_prompt=self.prompts.render(PromptName("coding_system"), variables).text,
+                system_prompt=text,
                 limits=TurnLimits(RunSettings(), self.settings.turn_budget),
                 approval_mode=approval_mode,
             )
@@ -106,7 +104,7 @@ async def open_loris(
     skill_folders: Sequence[Path],
 ) -> AsyncIterator[Loris]:
     """Open everything a chat needs, and close it at the end."""
-    prompts = PromptLibrary([_PACKAGE_FOLDER / "prompt_templates"])
+    prompts = PromptLibrary([_PACKAGE_FOLDER / "prompt_templates", default_prompt_directory()])
     skills = _load_skills([_PACKAGE_FOLDER / "skills", *skill_folders])
     web_search_key = _tavily_key() if settings.web_search else None
     events = EventDispatcher([], max_preview_characters=_PREVIEW_CHARACTERS)
@@ -116,27 +114,22 @@ async def open_loris(
         open_chat_storage(data_folder) as storage,
     ):
         model_client = ModelClient(provider, events)
-        model_client.require_supported(settings.main_model)
 
-        tools: list[AgentTool] = [
+        for model in (settings.main_model, settings.explorer_model, settings.gate_model):
+            model_client.require_supported(model)
+
+        own_tools: list[AgentTool] = [
             *coding_tools(workspace, web_search_key=web_search_key),
             LoadSkillTool(tuple(skills.values())),
-            explorer_tool(
-                model=settings.explorer_model,
-                workspace=workspace,
-                model_client=model_client,
-                prompts=prompts,
-                events=events,
-            ),
         ]
-        dependencies = ChatDependencies(
-            model_client=model_client,
-            model_settings=settings.main_model,
-            tools={tool.name: tool for tool in tools},
+        dependencies = main_dependencies(
+            settings,
+            own_tools=own_tools,
             workspace=workspace,
+            skills=skills,
+            model_client=model_client,
+            prompts=prompts,
             events=events,
-            compaction_request=prompts.render(PromptName("compaction_request"), {}).text,
-            compact_at_tokens=settings.compact_at_tokens,
         )
 
         yield Loris(settings, provider.provider_name, storage, dependencies, prompts, skills)

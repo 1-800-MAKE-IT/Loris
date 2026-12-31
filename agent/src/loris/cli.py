@@ -3,12 +3,13 @@
 Contract
 --------
 - ``main``: the click group.
-  - ``chat [--provider NAME] [--settings FILE] [--mode ask|edits|auto]``: an interactive chat about
-    the current folder. Without ``--provider`` it asks which one, at every start. It needs a real
+  - ``chat [--provider NAME] [--settings FILE] [--mode MODE]``: an interactive chat about the
+    current folder. Without ``--provider`` it asks which one, at every start. It needs a real
     terminal; scripts use ``run``.
-  - ``run TASK --provider NAME [--settings FILE] [--mode ask|edits|auto] [--json]``: does one
+  - ``run TASK --provider NAME [--settings FILE] [--mode MODE] [--json]``: does one
     task in the current folder. The answer goes to standard output, progress to standard error.
     ``--json`` prints a ``OneShotResult``.
+  - ``--mode`` is ``plan``, ``ask``, ``edits`` or ``auto``, instead of the settings file's own.
 - Exit codes: 0 when done; 1 for an error the user can act on, shown as its message and hint; 2
   for a wrong command line; 130 for Ctrl+C.
 
@@ -26,7 +27,7 @@ import sys
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
-from typing import Final, cast
+from typing import Final
 
 import click
 from rich.console import Console
@@ -39,8 +40,9 @@ from loris.application import (
     secret_variables,
     shipped_main_models,
 )
-from loris.conversation import ApprovalMode
+from loris.conversation import APPROVAL_MODES, ApprovalMode
 from loris.terminal.interactive_chat import chat_in_terminal
+from loris.terminal.mode_line import MODE_MEANINGS
 from loris.terminal.one_shot import run_once
 from loris.terminal.provider_choice import choose_provider
 from loris.terminal.screen import Screen
@@ -59,10 +61,8 @@ _settings_option = click.option(
 )
 _mode_option = click.option(
     "--mode",
-    type=click.Choice(["ask", "edits", "auto"]),
-    default="ask",
-    show_default=True,
-    help="What needs approval: commands and edits, only commands, or nothing.",
+    type=click.Choice(APPROVAL_MODES),
+    help="; ".join(f"{mode}: {meaning}" for mode, meaning in MODE_MEANINGS.items()),
 )
 
 
@@ -80,13 +80,17 @@ def main() -> None:
 @_settings_option
 @_mode_option
 @click.option("--json", "as_json", is_flag=True, help="Print the result as JSON.")
-def run(task: str, provider: str, settings_path: Path | None, mode: str, as_json: bool) -> None:
+def run(
+    task: str, provider: str, settings_path: Path | None, mode: ApprovalMode | None, as_json: bool
+) -> None:
     """Do one TASK in the current folder and print the answer."""
 
     async def do_task() -> None:
         async with (
             _opened_harness(provider, settings_path) as harness,
-            harness.open_chat(None, approval_mode=cast(ApprovalMode, mode)) as session,
+            harness.open_chat(
+                None, approval_mode=mode or harness.settings.approval_mode
+            ) as session,
         ):
             result = await run_once(session, task, report=lambda line: click.echo(line, err=True))
 
@@ -100,7 +104,7 @@ def run(task: str, provider: str, settings_path: Path | None, mode: str, as_json
 @click.option("--provider", help=f"{_PROVIDER_HELP} Asked for when left out.")
 @_settings_option
 @_mode_option
-def chat(provider: str | None, settings_path: Path | None, mode: str) -> None:
+def chat(provider: str | None, settings_path: Path | None, mode: ApprovalMode | None) -> None:
     """Chat about the current folder."""
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         raise click.UsageError("chat needs a terminal; use run in scripts.")
@@ -116,7 +120,7 @@ def chat(provider: str | None, settings_path: Path | None, mode: str) -> None:
                 user_input=UserInput(
                     history_file=_data_folder() / "input_history", command_names=list(COMMANDS)
                 ),
-                approval_mode=cast(ApprovalMode, mode),
+                approval_mode=mode or harness.settings.approval_mode,
             )
 
     with _readable_errors():

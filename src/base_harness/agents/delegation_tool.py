@@ -4,17 +4,18 @@ Contract
 --------
 Public names:
 - ``DelegateArguments(HarnessDataModel)``: ``{task: str}`` (non-empty), the complete,
-  self-contained task for the subagent.
-- ``DelegationTool(subagent: Agent)``: an ``AgentTool``.
+  self-contained task for the subagent. ``task_text() -> str`` is what the subagent gets. A
+  subclass can ask for a richer brief and write all of it into that text.
+- ``DelegationTool(subagent: Agent, *, arguments_model=DelegateArguments)``: an ``AgentTool``.
   - ``name`` is ``validate_tool_name(f"delegate_to_{subagent.name}")``, which raises
     ``ConfigurationError`` for a name over 64 characters;
   - ``tool_description`` is ``tool_description_for(name, "Delegate a task to the <name>
-    subagent: <description>", DelegateArguments)``, built once;
+    subagent: <description>", arguments_model)``, built once;
   - ``invoke(arguments, config)``:
     1. invalid arguments give the feedback outcome (``is_error=True``);
-    2. ``result = await subagent.run(task, config)``: the subagent derives its own child
-       config (the same ``thread_id``) and runs on its own state, so only the task goes
-       in;
+    2. ``result = await subagent.run(arguments.task_text(), config)``: the subagent derives
+       its own child config (the same ``thread_id``) and runs on its own state, so only the
+       task goes in;
     3. a ``HarnessError`` that is ``recoverable_by_model`` gives
        ``outcome_for_recoverable_error(error)``; every other exception propagates;
     4. success gives a ``ToolOutcome`` with the subagent's output as sorted JSON,
@@ -48,6 +49,10 @@ class DelegateArguments(HarnessDataModel):
 
     task: str = Field(min_length=1, description="The complete, self-contained task.")
 
+    def task_text(self) -> str:
+        """Return the text that the subagent gets."""
+        return self.task
+
 
 # ---- Tool ----
 
@@ -55,13 +60,16 @@ class DelegateArguments(HarnessDataModel):
 class DelegationTool:
     """The ``delegate_to_<name>`` tool of a supervisor (an ``AgentTool``)."""
 
-    def __init__(self, subagent: Agent) -> None:
+    def __init__(
+        self, subagent: Agent, *, arguments_model: type[DelegateArguments] = DelegateArguments
+    ) -> None:
         self._subagent = subagent
+        self._arguments_model = arguments_model
         self._name = validate_tool_name(f"delegate_to_{subagent.name}")
         self._tool_description = tool_description_for(
             self._name,
             f"Delegate a task to the {subagent.name} subagent: {subagent.description}",
-            DelegateArguments,
+            arguments_model,
         )
 
     @property
@@ -79,14 +87,14 @@ class DelegationTool:
     ) -> ToolOutcome:
         """Run the subagent on the task and return its output JSON (see the contract)."""
         # ---- 1. Arguments: invalid ones go back to the model as feedback ----
-        validated_arguments = validate_tool_arguments(arguments, DelegateArguments)
+        validated_arguments = validate_tool_arguments(arguments, self._arguments_model)
 
         if isinstance(validated_arguments, str):
             return ToolOutcome(validated_arguments, is_error=True)
 
         # ---- 2 and 3. The subagent; recoverable errors go back to the model ----
         try:
-            result = await self._subagent.run(validated_arguments.task, config)
+            result = await self._subagent.run(validated_arguments.task_text(), config)
         except HarnessError as error:
             if not error.recoverable_by_model:
                 raise

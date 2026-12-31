@@ -149,7 +149,7 @@ messages to a model. A turn starts at each `user` entry; history, branching and 
 
 ### Approvals: `conversation/permissions.py`
 
-`approval_reason(call, *, mode, workspace, allowed_commands) -> str | None`, pure. `None` means go ahead.
+`approval_reason(call, *, permissions, workspace) -> str | None`, pure. `None` means go ahead.
 
 | Mode | Reads and searches | Edits | Commands |
 |---|---|---|---|
@@ -261,28 +261,40 @@ class Workspace(Protocol):
 - **Commands get no keys.** The key variables of every shipped provider file, the chosen one and Tavily's are removed.
 - **Files keep** their line endings and byte-order mark. Binary and non-UTF-8 files give a readable error.
 - **On Windows**, Git's own bash is used, never the WSL one in `System32`. Without it, startup fails and says what to install.
-- **The explorer** is a base `ReactAgent` with `read_file` and `search_files`, on a cheap model, that returns
+- **The explorer** is the library's `GatedReactAgent` with `read_file` and `search_files`, on a cheap model, that returns
   `ExplorerReport{answer, relevant_files, worklog}`. Only its report enters the main conversation. Its
   tools use a restricted workspace that refuses paths outside the root and `.env` files, so it needs no approval.
 
-### The worker, and permission modes (asked for by the user on 2026-12-31; not built yet)
+### The worker, the gate and permission modes (asked for by the user on 2026-12-31)
 
-The explorer only reads, so all editing and testing still fills the main conversation. A smaller model is likely to be
+The explorer only reads, so all editing and testing would fill the main conversation. A smaller model is likely to be
 less careful with its context than Claude, so it gets a subagent that does work as well. It asks for approval by the
 same rules as the main agent, and really stops until the user answers. The modes gain `plan`, and some changes to the
 computer are refused in every mode. Design, tested facts and tests:
 [worker-permissions-display-plan.md](worker-permissions-display-plan.md), parts A and B.
 
+**Every subagent is gated, always; no setting turns it off.** One model call (`gate_model`) reads the brief, the work and the report, and judges only if the
+work is *sufficient*. It rejects what clearly was not done, broke a limit of the brief, or is claimed without support
+from the tool results. It must not be pedantic: in doubt it approves. A rejection goes back to the subagent once, and
+what comes next is final. The rule is in `subagent_gate_system.md.j2`, the code in `application/subagent_gate.py`.
+
+**Notes.** A short context forgets, so the agents keep `STATE.md` files, plans and scratchpads in `.loris/notes/<task>/`.
+For a task that is not trivial that is mandatory (`fragments/notes.md.j2`). Notes need no approval in any mode, `plan`
+too, and git ignores the folder (`workspace/notes_folder.py`).
+
 ## 8. Prompts
 
-`coding_system.md.j2` is built from fragments, each with one owner: `safety`, `working_rules`, `coding_style` (the user's own
-rules for code), `tool_guidance`, `context_and_subagents` (a small context, and how to delegate),
+Loris is for all kinds of work, but mostly for code, and the prompts say so. `main_system.md.j2` and
+`worker_system.md.j2` are built from the same fragments, each with one owner: `safety`, `working_rules` (which includes: make a change in every
+place it belongs), `notes`, `context` (keep it small), `tool_guidance`, `coding_style` (the user's own rules for
+code) and `project`. Only the main agent has `planning` (explore, plan, delegate, check: mandatory for every task that is
+not trivial) and `subagents` (how to brief them). `project` holds
 `environment` (folder, platform, date, git branch), `project_instructions` (the workspace's `AGENTS.md`, else
 `CLAUDE.md`, at most 8,000 characters) and the base's skills index. Others: `explorer_system.md.j2`,
-`compaction_request.md.j2`. The base's versioning covers them all.
+`subagent_gate_system.md.j2` and `compaction_request.md.j2`. The base's versioning covers them all.
 
 **Keeping the context lean**
-- The whole fixed part, prompt and tool descriptions, stays under 3,000 tokens before project instructions. A test holds it there.
+- The whole fixed part, prompt and tool descriptions, stays under 3,400 tokens before project instructions. A test holds it there.
 - Skills cost one line each until loaded. The harness ships one: `debugging`. A project adds its own in
   `.loris/skills/`; `application/` loads both folders and refuses a name used twice.
 - Wide searches go to the explorer. Reads are in pages. Outputs are capped.
@@ -295,7 +307,7 @@ read the whole conversation again. What is needed later arrives as a message: a 
 ## 9. The terminal
 
 ```
-loris chat [--provider anthropic] [--settings FILE] [--mode ask|edits|auto]
+loris chat [--provider anthropic] [--settings FILE] [--mode plan|ask|edits|auto]
 loris run "TASK" --provider anthropic --mode auto [--json]
 ```
 

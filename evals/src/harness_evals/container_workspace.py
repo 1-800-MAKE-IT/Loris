@@ -80,6 +80,11 @@ class ContainerWorkspace:
         """What the model is told the machine is."""
         return "Linux, without internet access"
 
+    @property
+    def is_disposable(self) -> bool:
+        """A container is made for one task and thrown away."""
+        return True
+
     def resolve(self, path: str) -> ResolvedPath:
         """Return ``path`` as an absolute path; links are not followed."""
         resolved = posixpath.normpath(posixpath.join(self._root, path))

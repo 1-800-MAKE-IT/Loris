@@ -1,0 +1,9 @@
+# Notes: your memory
+
+Your context is short, and a long conversation is replaced by a summary. What is not written down gets lost. So for every task that is not trivial, notes are mandatory, and you use them freely:
+
+- Keep them in `.loris/notes/<task>/`, and git ignores them. Write them with `write_file` and `edit_file`, which make the folder and need no approval there. A command would.
+- `{{ state_file }}` comes first: the user's request in their own words, the plan, a to-do list with ticks, decisions with their reasons, and the next step. Write it before the first change, and update it after every step.
+- Put everything else you may need again in scratchpads beside it: findings, lists of places to change, results of tests, open questions. Then keep only the path in mind.
+- After a summary, and whenever you are unsure where you are, read it before you go on. If a task goes on from an earlier chat, look for its notes first: call `search_files` with the `file_pattern` `.loris/notes`.
+- Never write a key or a password in them.

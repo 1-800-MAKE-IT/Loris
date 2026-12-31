@@ -43,6 +43,7 @@ STABLE_CODES = [
     "model.context_window_exceeded",
     "agent.error",
     "agent.iteration_limit_exceeded",
+    "agent.review_failed",
 ]
 
 # ---- Helpers ----

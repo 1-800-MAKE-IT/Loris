@@ -127,3 +127,13 @@ async def test_the_budget_ends_a_turn_that_would_never_end(open_chat: ChatOpener
                 await chat.run(first_turn(), chat.config(max_model_calls=3))
 
     assert len(server.journal.requests) == 3
+
+
+async def test_a_chat_stored_before_a_field_existed_goes_on(open_chat: ChatOpener) -> None:
+    old_state = {k: v for k, v in first_turn().items() if k not in ("replies", "review")}
+
+    with FakeModelServer(ScriptedPolicy([text_reply("Done.")])) as server:
+        async with open_chat(server) as chat:
+            state, _ = await chat.run(old_state, chat.config())
+
+    assert state["replies"] == 1

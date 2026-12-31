@@ -1,0 +1,122 @@
+# Commands for test_conversation_protected_places.py, one on each line. Nothing here is ever run.
+# These are ordinary work: they only name such places, read them, or act inside the project.
+rm build.log
+rm -rf node_modules dist/ 2>/dev/null
+rm -f /tmp/loris-test/x 2> /dev/null || true
+find . -name '*.pyc' -delete
+git rm --cached old.py && git status
+docker run --rm -v /etc/hosts:/x image ls
+ls /c/Windows; cat /etc/hosts
+/usr/bin/env python -m pytest > out.txt 2>&1
+mv a.py src/usr/b.py
+ruff format . && cargo format
+grep -rn 'format c' docs
+reg query HKLM\Software
+chmod +x scripts/etc/run.sh
+rm ../sibling.txt
+cmd /c "rmdir /s /q build"
+cmd //c "rmdir /s /q node_modules"
+cmd //c rmdir //s //q node_modules
+del /q build.log
+del /f /s /q build\*.obj
+rd /s /q dist
+cd build && rm -rf * && cmake ..
+rm -f *
+rm -rf dist/*
+rm -rf packages/*/lib
+rm -rf **/bin **/obj
+rm -rf ${BUILD}/lib
+rm -rf "${OUT_DIR}/bin"
+mv ${OUT}/lib vendor/
+cd .. && rm -rf old-build
+cd .. && rm Loris/agent/x.log
+cd ../.. && chmod +x gradlew
+cd .. && mv notes.txt Loris/
+cd ../sibling && rm x.log
+cd ~ && rm notes.tmp
+docker exec web rm -rf /usr/share/nginx/html/old
+docker run --rm ubuntu bash -c "rm -rf /etc/apt && ls"
+docker compose exec app chmod 755 /usr/local/bin/start
+wsl rm -rf /usr/local/foo
+git commit -m "Move config to /etc/app"
+git commit -m "Do not rm / by accident"
+git commit -m "Fix rm -rf ~ in cleanup script"
+git commit -m "rename /lib to /source"
+git commit -m "Add format D: guard"
+git commit -m "Remove dead code and format files"
+grep -rn "rm -rf /" scripts
+grep -rn "chmod.*usr/bin" .
+rg "mv /usr/bin" docs
+cp /etc/hosts .
+/usr/bin/python3 tools/move.py
+/usr/bin/find . -name '*.pyc' -delete
+/usr/bin/env python rename.py
+"C:/Program Files/Git/bin/git.exe" rm old.py
+"C:\Program Files\Git\bin\git.exe" mv a b
+"/c/Program Files/nodejs/npm" run rename
+"C:/Program Files/7-Zip/7z.exe" x a.zip && rm a.zip
+npm run build && rm -rf tmp/
+npm run format
+npm rm lodash
+pip install -e . | tee install.log
+pip uninstall -y foo
+find . -name '*.tmp' -exec rm {} +
+find .. -name '*.tmp' -delete
+find ./src -type d -name __pycache__ | xargs rm -rf
+sed -i 's#/usr/local#/opt#' Makefile
+sed 's/rm/del/' /etc/hosts
+tar -czf x.tgz src && mv x.tgz ../
+make clean && make -j4 2>&1 | tee build.log
+mv dist ../dist-old
+rm -rf /tmp/build
+rm $HOMEBREW_CACHE/x
+git clean -fdx
+git worktree remove ../wt
+git mv lib/a.py lib/b.py
+aws s3 rm s3://bucket/usr/x
+kubectl exec pod -- rm /tmp/x
+curl -s http://localhost:8000/etc | tee out.json
+truncate -s 0 app.log
+chmod 600 ~/.ssh/config
+attrib +r /s build\*
+ls /usr/bin | tee tools.txt
+diff /etc/hosts hosts > /tmp/d; rm /tmp/d
+echo "rm -rf /usr/x" >> notes.md
+rm "a / b.txt"
+rm -rf build # clean / rebuild
+python -c "del x"
+head -c 16 /dev/urandom | xxd > key.txt
+dotnet format && dotnet build
+rm -rf .venv && uv venv
+cat /proc/cpuinfo > cpu.txt
+export PATH=/usr/local/bin:$PATH && rm x.log
+PATH=/usr/bin:$PATH rm x.log
+rm -rf ../Loris-worktree
+rm -rf ./lib ./bin
+rm -rf lib/ bin/
+reg query HKCU\Software
+cp report.pdf /tmp/
+tar -xzf a.tgz -C /tmp
+rm -rf /tmp/*
+cp x.txt D:/backup/
+cp -r dist /d/backup
+(cd /usr/lib && ls) && rm -rf build
+(cd /etc && cat hosts); rm build.log
+cd /usr/include && ls; cd - && rm -rf build
+pushd /etc; ls; popd; rm build.log
+powershell -c "Add-Content .gitignore '/dist'"
+powershell -c "Set-Content -Path a.txt -Value 'C:/Windows'"
+python -c "a=['/']; a.remove('/')"
+ln -s /usr/share/dict/words
+sed -i -e 's/a/b/' -e '/usr/d' a.txt
+find .. -name "*.bak" | xargs rm -f
+find ~ -name '*.log' | xargs rm -f
+chmod 700 ~/.ssh
+cd .. && git commit -m clean
+git -C .. status
+mkdir -p src/lib && touch src/lib/x.py
+bash -euo pipefail -c "cp x bin/"
+powershell -c "Get-ChildItem -Path .. -Filter *.log | Remove-Item"
+touch -r /etc/hosts a.txt
+find .. -wholename "*/__pycache__/*" -delete
+find .. -name "*.tmp" -mtime -7 -delete

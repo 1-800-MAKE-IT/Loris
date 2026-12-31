@@ -23,6 +23,7 @@
 | model_errors | `ModelError(HarnessError)` and its 11 subclasses, listed below | `model.*` | only `ModelOutputTruncatedError` is **True** |
 | agent_errors | `AgentError(HarnessError)` | `agent.error` | False |
 | agent_errors | `AgentIterationLimitError(AgentError)` | `agent.iteration_limit_exceeded` | **True** |
+| agent_errors | `AgentReviewFailedError(AgentError)` | `agent.review_failed` | **True** |
 
 The model classes are `ModelError`, `ModelAuthenticationError`, `ModelNotFoundError`,
 `ModelRequestInvalidError`, `ModelRateLimitError`, `ModelOverloadedError`,

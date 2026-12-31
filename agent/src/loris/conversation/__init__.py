@@ -3,12 +3,16 @@
 Contract
 --------
 Re-exports, from its modules:
-- ``chat_state.py``: ``ChatState``, ``ChatEntry``, ``ApprovalDecision``, ``new_chat_state``,
-  ``user_entry``, ``tool_result_entry``, ``unanswered_calls`` and ``is_turn_over``;
+- ``chat_state.py``: ``ChatState``, ``ChatEntry``, ``ApprovalDecision``, ``Review``,
+  ``new_chat_state``, ``user_entry``, ``tool_result_entry``, ``unanswered_calls`` and
+  ``is_turn_over``;
 - ``model_view.py``: ``entries_size``;
 - ``compaction_node.py``: ``build_compaction_node``, for shortening between turns;
-- ``permissions.py``: ``ApprovalMode``, ``ApprovalRequest`` and ``APPROVAL_MODE_KEY``;
+- ``permissions.py``: ``ApprovalRequest``;
+- ``run_permissions.py``: ``ApprovalMode``, ``APPROVAL_MODES``, ``RunPermissions`` and
+  ``with_permissions``;
 - ``tool_node.py``: ``refusal_text``;
+- ``review_node.py``: ``Reviewer``;
 - ``progress.py``: ``TextPiece``, ``ToolStarted`` and ``ToolFinished``;
 - ``chat_dependencies.py``: ``ChatDependencies``;
 - ``chat_graph.py``: ``ChatGraph`` and ``build_chat_graph``.
@@ -24,6 +28,7 @@ from loris.conversation.chat_state import (
     ApprovalDecision,
     ChatEntry,
     ChatState,
+    Review,
     is_turn_over,
     new_chat_state,
     tool_result_entry,
@@ -32,16 +37,19 @@ from loris.conversation.chat_state import (
 )
 from loris.conversation.compaction_node import build_compaction_node
 from loris.conversation.model_view import entries_size
-from loris.conversation.permissions import (
-    APPROVAL_MODE_KEY,
-    ApprovalMode,
-    ApprovalRequest,
-)
+from loris.conversation.permissions import ApprovalRequest
 from loris.conversation.progress import TextPiece, ToolFinished, ToolStarted
+from loris.conversation.review_node import Reviewer
+from loris.conversation.run_permissions import (
+    APPROVAL_MODES,
+    ApprovalMode,
+    RunPermissions,
+    with_permissions,
+)
 from loris.conversation.tool_node import refusal_text
 
 __all__ = [
-    "APPROVAL_MODE_KEY",
+    "APPROVAL_MODES",
     "ApprovalDecision",
     "ApprovalMode",
     "ApprovalRequest",
@@ -49,6 +57,9 @@ __all__ = [
     "ChatEntry",
     "ChatGraph",
     "ChatState",
+    "Review",
+    "Reviewer",
+    "RunPermissions",
     "TextPiece",
     "ToolFinished",
     "ToolStarted",
@@ -61,4 +72,5 @@ __all__ = [
     "tool_result_entry",
     "unanswered_calls",
     "user_entry",
+    "with_permissions",
 ]

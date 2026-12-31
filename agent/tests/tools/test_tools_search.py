@@ -133,3 +133,22 @@ async def test_bad_patterns_and_long_results_are_explained(
     assert len(wide.content) < 400
     assert len(many.content) < 16_100
     assert "more lines left out" in many.content
+
+
+@pytest.mark.parametrize("is_repository", [True, False])
+async def test_the_agents_own_notes_are_found_only_when_asked_for(
+    call_tool: ToolCaller, tmp_path: Path, is_repository: bool
+) -> None:
+    if is_repository:
+        make_repository(tmp_path)
+
+    note = ".loris/notes/task/STATE.md"
+    await call_tool("write_file", path=note, content="needle\n")
+
+    names = await call_tool("search_files", file_pattern=".loris/notes")
+    lines = await call_tool("search_files", file_pattern=".loris/notes", text_pattern="needle")
+    elsewhere = await call_tool("search_files", text_pattern="needle")
+
+    assert note in names.content.splitlines()
+    assert lines.content == f"{note}:1:needle"
+    assert note not in elsewhere.content

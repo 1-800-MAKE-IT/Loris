@@ -5,7 +5,8 @@ Contract
 - ``SearchFilesArguments``: ``{file_pattern, text_pattern}``; every file, and no text, by default.
 - ``search_files_definition(workspace) -> ToolDefinition``. Without ``text_pattern`` the tool
   returns matching file names; with it, matching lines as ``path:line number:text``.
-  - It covers tracked and new files. It leaves out files that git ignores, binary files (from a
+  - It covers tracked and new files. It leaves out files that git ignores (but not the agent's own
+    notes, when ``file_pattern`` starts with their folder), binary files (from a
     text search) and ``.env`` files, always.
   - It works outside a git folder too, though empty files are then missing from a list of names,
     and in a folder that git ignores, where the ignore rules are switched off.
@@ -31,7 +32,7 @@ from base_harness.errors import ToolExecutionError
 from base_harness.tools import NoConfiguration, ToolDefinition
 from base_harness.types import ToolName
 from loris.tools.output_limits import whole_lines_that_fit
-from loris.workspace import Workspace
+from loris.workspace import NOTES_FOLDER, Workspace
 from loris.workspace.secret_files import SECRET_FILE_EXCLUSIONS
 
 _TIMEOUT_SECONDS: Final = 60
@@ -50,7 +51,8 @@ _LEAVES_THE_WORKSPACE: Final = re.compile(r"^(/|[a-zA-Z]:)|(^|/)\.\.(/|$)")
 
 _DESCRIPTION: Final = (
     "Find files by name, or search their text. Without `text_pattern` you get file names; with "
-    "it, matching lines with their numbers. Files that git ignores are left out."
+    "it, matching lines with their numbers. Files that git ignores are left out, except your "
+    f"notes: `file_pattern` `{NOTES_FOLDER}`."
 )
 
 
@@ -82,7 +84,7 @@ def search_files_definition(
                 hint=f"Give it relative to {workspace.root}, without '..'.",
             )
 
-        command = await _search_command(workspace, arguments.text_pattern)
+        command = await _search_command(workspace, file_pattern, arguments.text_pattern)
         result = await workspace.run_program(
             [*_GIT, *command, "--", f":(glob){file_pattern}", *SECRET_FILE_EXCLUSIONS],
             timeout_seconds=_TIMEOUT_SECONDS,
@@ -106,14 +108,20 @@ def search_files_definition(
     )
 
 
-async def _search_command(workspace: Workspace, text_pattern: str | None) -> list[str]:
+async def _search_command(
+    workspace: Workspace, file_pattern: str, text_pattern: str | None
+) -> list[str]:
     """Return the git command that searches this kind of folder."""
-    ignored = await workspace.run_program(
-        [*_GIT, "check-ignore", "--quiet", "."], timeout_seconds=_TIMEOUT_SECONDS
-    )
-
     # ---- 1. Where to look: 1 means a git folder, 0 one that git ignores, 128 no git folder ----
-    match ignored.exit_code:
+    if file_pattern.startswith(NOTES_FOLDER):
+        kind: int | None = 0
+    else:
+        ignored = await workspace.run_program(
+            [*_GIT, "check-ignore", "--quiet", "."], timeout_seconds=_TIMEOUT_SECONDS
+        )
+        kind = ignored.exit_code
+
+    match kind:
         case 1:
             scope = ["--untracked"]
         case 0:
@@ -125,7 +133,7 @@ async def _search_command(workspace: Workspace, text_pattern: str | None) -> lis
     if text_pattern is not None:
         return ["grep", *scope, "--no-color", "-z", "-n", "-I", "-P", "-e", text_pattern]
 
-    if ignored.exit_code == 1:
+    if kind == 1:
         return ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"]
 
     return ["grep", *scope, "--no-color", "-z", "-l", "-e", ""]

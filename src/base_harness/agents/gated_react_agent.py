@@ -4,10 +4,11 @@ Contract
 --------
 Public name:
 - ``GatedReactAgent[OutputT: BaseModel](settings, gate_settings: GateSettings, *,
-  output_model, dependencies)``: an ``Agent`` over one ``AgentLoop`` with
+  output_model, dependencies, saves_progress=True)``: an ``Agent`` over one ``AgentLoop`` with
   ``agent_kind="gated_react"``. It builds ``Gate(gate_settings, prompts.render(
   gate_settings.system_prompt, {"agent_name": settings.name, "description":
   settings.description}))`` once and passes it to the loop.
+  - ``saves_progress=False`` is for an agent that is never resumed, as in ``ReactAgent``;
   - ``name -> AgentName`` and ``description -> str`` (properties): from ``settings``;
   - ``async run(task, config) -> AgentResult[OutputT]``: delegates to the loop.
 
@@ -15,7 +16,7 @@ Behaviour (from the loop): the first valid ``emit_output`` goes to the verifier,
 per invocation; a rejection goes back to the model as feedback, and the next valid
 emit ends the run.
 
-This module does NOT call the verifier (``gate_node.py`` does).
+This module does NOT call the verifier (``gate_call.py`` does).
 """
 
 from langchain_core.runnables import RunnableConfig
@@ -41,6 +42,7 @@ class GatedReactAgent[OutputT: BaseModel]:
         *,
         output_model: type[OutputT],
         dependencies: AgentDependencies,
+        saves_progress: bool = True,
     ) -> None:
         dependencies.model_client.require_supported(gate_settings.model)
 
@@ -56,6 +58,7 @@ class GatedReactAgent[OutputT: BaseModel]:
             output_model=output_model,
             dependencies=dependencies,
             gate=Gate(gate_settings, verifier_system_prompt),
+            saves_progress=saves_progress,
         )
 
     @property

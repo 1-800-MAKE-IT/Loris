@@ -5,9 +5,10 @@ Contract
 - ``Turn``: a frozen, slotted dataclass ``{number, text, entries}``: what the user typed and
   everything up to their next message. Numbers start at 1.
 - ``turns_of(entries) -> tuple[Turn, ...]``.
-- ``results_for_interrupted_calls(state, *, was_waiting) -> list[ChatEntry]``: a result for each
+- ``results_for_interrupted_calls(state, *, had_started) -> list[ChatEntry]``: a result for each
   call that has none, so that the model can be called again. A refused call says so. Otherwise
-  the first may have been running, and says that, unless the turn was waiting for approval. The
+  the first may have done something when it ``had_started``, and says that. That includes a
+  worker that was stopped while it waited for an answer: it may have changed files before. The
   others had not started, because calls run one at a time. No call is ever run a second time by
   the harness.
 - ``state_before_turn(state, number) -> ChatState``: the start of a branch: every entry before
@@ -59,7 +60,7 @@ def turns_of(entries: Sequence[ChatEntry]) -> tuple[Turn, ...]:
     )
 
 
-def results_for_interrupted_calls(state: ChatState, *, was_waiting: bool) -> list[ChatEntry]:
+def results_for_interrupted_calls(state: ChatState, *, had_started: bool) -> list[ChatEntry]:
     """Return the results that an interrupted turn is missing."""
     results: list[ChatEntry] = []
 
@@ -69,7 +70,7 @@ def results_for_interrupted_calls(state: ChatState, *, was_waiting: bool) -> lis
         if decision is not None and not decision["approved"]:
             content = refusal_text(decision)
         else:
-            content = _DID_NOT_RUN if position or was_waiting else _MAY_HAVE_RUN
+            content = _MAY_HAVE_RUN if had_started and not position else _DID_NOT_RUN
 
         results.append(tool_result_entry(call, content, is_error=True))
 

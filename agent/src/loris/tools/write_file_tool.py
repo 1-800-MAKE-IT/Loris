@@ -5,7 +5,8 @@ Contract
 - ``WriteFileArguments``: ``{path, content}``.
 - ``write_file_definition(workspace) -> ToolDefinition``. The tool writes ``content`` as UTF-8
   and creates missing folders. A text file that is replaced keeps its kind of line ending and
-  its byte-order mark; a new file gets the content exactly as given.
+  its byte-order mark; a new file gets the content exactly as given. The first note in the
+  agent's own notes folder also makes git ignore that folder.
 
 Errors the model can act on: a file that cannot be written.
 
@@ -21,7 +22,7 @@ from base_harness.errors import ToolExecutionError
 from base_harness.tools import NoConfiguration, ToolDefinition
 from base_harness.types import ToolName
 from loris.tools.file_text import BYTE_ORDER_MARK, read_text, with_line_endings_of
-from loris.workspace import Workspace
+from loris.workspace import Workspace, is_note, keep_notes_out_of_git
 
 _DESCRIPTION: Final = (
     "Create a file with this content, or replace the whole file. Use edit_file for a change to "
@@ -43,6 +44,9 @@ def write_file_definition(
 
     async def write(arguments: WriteFileArguments, _: NoConfiguration) -> str:
         """Write the file and confirm it."""
+        if is_note(workspace.resolve(arguments.path), workspace):
+            await keep_notes_out_of_git(workspace)
+
         try:
             existing = await read_text(workspace, arguments.path)
         except ToolExecutionError:

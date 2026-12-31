@@ -6,6 +6,7 @@ Contract
   messages of its own (``"harness"``), so the role alone does not say what the user typed. A
   ``"summary"`` stands for everything before it.
 - ``ApprovalDecision``: ``{approved, feedback}``: the user's answer about one tool call.
+- ``Review``: ``{outcome, feedback}``: what a gate said, or that it gave no usable verdict.
 - ``ChatState``: the graph's state.
   - ``entries``: complete and append-only. Nothing is ever changed or removed;
   - ``system_prompt``: rendered once, when the chat began, so that the model's cache and its
@@ -13,7 +14,12 @@ Contract
   - ``context_start``: the first entry the model still sees, a summary after a compaction;
   - ``context_tokens``: the size of the last request and its reply;
   - ``approvals``: the decisions about the current reply, by tool call identifier;
-  - ``allowed_commands``: the commands the user always allows in this chat;
+  - ``allowed_commands``: the commands the user always allows in this chat. Append-only: while a
+    worker runs, several answers can add to it before the step around the worker is saved;
+  - ``replies``: how often the model was asked, replies that were discarded included. It
+    grows by addition, which also makes it 0 in a chat stored before there was such a field;
+  - ``review``: what the gate said about a subagent's work; ``None`` until then, and always for
+    the main agent;
   - ``estimated_cost``: of every step of the chat that finished; 0 for a model without prices.
     What a failed step cost counts towards the turn's caps, but not here.
 - ``new_chat_state(system_prompt)``; ``user_entry(text)``, ``harness_entry(text)``,
@@ -31,6 +37,7 @@ This module does NOT decide what the model sees (``model_view.py``) or run steps
 """
 
 from collections.abc import Sequence
+from operator import add
 from typing import Annotated, Literal, TypedDict
 
 from langgraph.channels import DeltaChannel
@@ -61,6 +68,13 @@ class ApprovalDecision(TypedDict):
     feedback: str
 
 
+class Review(TypedDict):
+    """What a gate said about finished work."""
+
+    outcome: Literal["approved", "rejected", "no_verdict"]
+    feedback: str
+
+
 # ---- Reducers: LangGraph calls them with the current value and the new writes ----
 
 
@@ -85,7 +99,9 @@ class ChatState(TypedDict):
     context_start: int
     context_tokens: int
     approvals: dict[str, ApprovalDecision]
-    allowed_commands: list[str]
+    allowed_commands: Annotated[list[str], add]
+    replies: Annotated[int, add]
+    review: Review | None
     estimated_cost: float
 
 
@@ -98,6 +114,8 @@ def new_chat_state(system_prompt: str) -> ChatState:
         context_tokens=0,
         approvals={},
         allowed_commands=[],
+        replies=0,
+        review=None,
         estimated_cost=0.0,
     )
 

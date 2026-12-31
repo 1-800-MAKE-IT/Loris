@@ -1,8 +1,8 @@
 """The ``run`` command as a user starts it, against the fake server.
 
 Contract under test (``cli.py``, ``application/``, ``terminal/one_shot.py``):
-- the whole program works in a real process: a tool runs, the explorer answers, the reply goes to
-  standard output and progress to standard error;
+- the whole program works in a real process: a tool runs, the explorer answers and is checked,
+  the reply goes to standard output and progress to standard error;
 - the explorer uses its own model and gets no tool that changes anything;
 - a call that needs approval is refused, and the run goes on;
 - no command sees the key;
@@ -33,6 +33,7 @@ from base_harness.testing import (
 )
 
 CONFIGS = Path(loris.__file__).parent / "configs"
+BRIEF = {"task": "Where is x?", "context": "We rename it.", "done_when": "Every place is listed."}
 
 
 @pytest.fixture
@@ -68,12 +69,13 @@ def run_command(
 
 def test_a_task_is_done_from_start_to_finish(project: Path) -> None:
     show_key = "echo key=[$ANTHROPIC_API_KEY] > made.txt"
-    calls = [("bash", {"command": show_key}), ("delegate_to_explorer", {"task": "Where is x?"})]
+    calls = [("bash", {"command": show_key}), ("delegate_to_explorer", BRIEF)]
     replies = [
         multi_tool_use_reply(calls),
         emit_output_reply(
             {"answer": "In a.py.", "relevant_files": ["a.py"], "worklog": "Searched."}
         ),
+        text_reply('{"approved": true, "feedback": ""}'),
         text_reply("Done é."),
     ]
 
@@ -84,17 +86,18 @@ def test_a_task_is_done_from_start_to_finish(project: Path) -> None:
     server.journal.assert_no_failures()
     assert done.returncode == 0, done.stderr
     result = json.loads(done.stdout)
-    assert (result["reply"], result["model_calls"]) == ("Done é.", 3)
+    assert (result["reply"], result["model_calls"]) == ("Done é.", 4)
     assert done.stderr.splitlines()[0].startswith("bash  echo key=")
     assert (project / "made.txt").read_text(encoding="utf-8") == "key=[]\n"
 
-    first, explorer, last = server.journal.requests
+    first, explorer, gate, last = server.journal.requests
     assert "Use tabs." in first.system_text
     assert first.body["model"] == "claude-sonnet-5-6"
     assert explorer.body["model"] == "claude-haiku-5-5"
     tools = explorer.body["tools"]
     assert isinstance(tools, list)
     assert [tool["name"] for tool in tools] == ["read_file", "search_files", "emit_output"]
+    assert "Every place is listed." in gate.last_user_text
     assert "In a.py." in str(last.messages[-1])
 
 

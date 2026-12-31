@@ -2,7 +2,7 @@
 
 Contract under test (``application/``, ``prompt_templates/``, ``configs/``):
 - every shipped provider has settings that name its models, and opens;
-- the fixed part of every request, prompt and tool descriptions, stays under 3,000 tokens;
+- the fixed part of every request, prompt and tool descriptions, stays under 3,400 tokens;
 - the prompt holds the project's own instructions, cut when they are long, and its skills;
 - without any instructions, the prompt says nothing about them;
 - a skill name used twice, a missing Tavily key and an unknown provider are clear errors.
@@ -60,7 +60,7 @@ async def test_every_shipped_provider_opens_with_a_lean_prompt(
 
     assert "- debugging: " in text
     assert "Project instructions" not in text
-    assert len(text) / 4 < 3_000
+    assert len(text) / 4 < 3_400
     assert settings.turn_budget != RunBudgetSettings()
 
 

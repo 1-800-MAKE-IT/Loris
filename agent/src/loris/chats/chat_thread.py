@@ -24,10 +24,12 @@ from typing import Any, cast
 
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END
+from langgraph.types import StateSnapshot
 
 from loris.chats.chat_history import results_for_interrupted_calls, state_before_turn
 from loris.chats.chat_updates import ChatPhase, ChatStatus
-from loris.conversation import ChatGraph, ChatState, is_turn_over
+from loris.conversation import ApprovalRequest, ChatGraph, ChatState, is_turn_over
+from loris.conversation.chat_graph import REQUEST_APPROVAL, RUN_TOOL
 
 
 class ChatThread:
@@ -50,7 +52,7 @@ class ChatThread:
         """Return where the chat stands."""
         state = await self.state()
         snapshot = await self._graph.aget_state(self._config)
-        requests = tuple(request for item in snapshot.interrupts for request in item.value)
+        requests = await self._open_questions(snapshot)
 
         if requests:
             phase = ChatPhase.AWAITING_APPROVAL
@@ -58,6 +60,25 @@ class ChatThread:
             phase = ChatPhase.READY if is_turn_over(state["entries"]) else ChatPhase.CUT_OFF
 
         return ChatStatus(phase, requests, state["context_tokens"], state["estimated_cost"])
+
+    async def _open_questions(self, snapshot: StateSnapshot) -> tuple[ApprovalRequest, ...]:
+        """Return what the user is asked now.
+
+        A question of a worker stays on the step of the main graph around it until the worker is
+        done, also when it was answered. So only the worker's own graph knows if it still waits.
+        """
+        questions: list[ApprovalRequest] = []
+
+        for task in snapshot.tasks:
+            interrupts = task.interrupts
+
+            if interrupts and task.name == RUN_TOOL:
+                inside = {**self._config["configurable"], "checkpoint_ns": f"{task.name}:{task.id}"}
+                interrupts = (await self._graph.aget_state({"configurable": inside})).interrupts
+
+            questions.extend(request for item in interrupts for request in item.value)
+
+        return tuple(questions)
 
     # ---- Changing ----
 
@@ -70,9 +91,9 @@ class ChatThread:
             # LangGraph's way to save the steps that finished and drop the ones that did not.
             await self._graph.aupdate_state(self._config, None, as_node=END)
 
-        results = results_for_interrupted_calls(
-            await self.state(), was_waiting=bool(snapshot.interrupts)
-        )
+        # A question of the main agent itself is asked before the call runs; a worker's is not.
+        was_asking = any(task.name == REQUEST_APPROVAL for task in snapshot.tasks)
+        results = results_for_interrupted_calls(await self.state(), had_started=not was_asking)
 
         if results:
             await self._graph.aupdate_state(self._config, {"entries": results}, as_node="run_tool")

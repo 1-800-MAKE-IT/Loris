@@ -13,6 +13,7 @@ The catalogue completeness rule is covered in ``test_errors_catalogue.py``.
 from base_harness.errors import (
     ERROR_CATALOGUE,
     AgentIterationLimitError,
+    AgentReviewFailedError,
     HarnessError,
     ModelOutputTruncatedError,
     ToolExecutionError,
@@ -22,6 +23,7 @@ EXPECTED_RECOVERABLE: set[type[HarnessError]] = {
     ToolExecutionError,
     ModelOutputTruncatedError,
     AgentIterationLimitError,
+    AgentReviewFailedError,
 }
 
 

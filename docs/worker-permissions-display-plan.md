@@ -1,6 +1,6 @@
 # Plan: the worker subagent, permission modes and the live trace
 
-Date: 2026-12-31. Status: planned, not built. It extends [the main plan](loris-plan.md) and is build rows
+Date: 2026-12-31. Status: parts A and B are built, C is not. It extends [the main plan](loris-plan.md) and is build rows
 9b to 9d there. Build exactly this. If something is missing or wrong, change this file first.
 
 Order: **A. permissions**, **B. worker**, **C. display**. The worker relies on the permissions, and the display shows
@@ -54,7 +54,13 @@ outer graph only, where a worker cannot see them.
 - The mode is always visible in the line under the prompt. `auto` is red.
 - In `plan` a refused call tells the model to describe the change instead. The mode is not in the system prompt, which
   never changes within a chat.
-- A mode covers every agent. A subagent never has more rights than the main one.
+- A mode covers every agent. A subagent never has more rights than the main one. So `plan` need not refuse a worker:
+  its own calls are refused, and one that was waiting when the mode changed can still report what it did.
+- An answer belongs to one question (`question_identifier`: the step that asked, and the call). A server may give a
+  later call the same identifier, and that call is asked about again.
+- The safety floor judges what a command acts on, not the words in it. `shell_commands.py` reads the script
+  (with `shell_words.py` and `folder_track.py`), `command_targets.py` and `system_commands.py` say what each program
+  changes, and `protected_places.py` decides.
 
 ### A2. The safety floor: rules in code, in every mode
 
@@ -72,18 +78,19 @@ come on top, on the user's own machine only and not in the benchmark's container
 
 | File | Change |
 |---|---|
-| `conversation/permissions.py` | `ApprovalMode` gains `"plan"`. `approval_reason` becomes `verdict(call, ...) -> Allowed \| NeedsApproval(reason) \| Refused(reason)` |
-| `conversation/protected_places.py` (new) | `refusal_reason(call, workspace) -> str \| None`, pure: the safety floor |
-| `workspace/workspace.py` | `is_users_machine: bool`: true for `LocalWorkspace`, false in a container |
-| `conversation/tool_node.py` | Asks for the verdict again just before running, so that nothing refused can run by another way in |
+| `conversation/run_permissions.py` (new) | `ApprovalMode` with `"plan"`; `RunPermissions(mode, allowed_commands, decisions)`, carried in the run config (B2) |
+| `conversation/permissions.py` | `refusal_reason(call, *, mode, workspace)`: what never runs. `approval_reason` stays as it was: what is asked about |
+| `conversation/protected_places.py` (new) | `change_refusal(path)` and `command_refusal(command, *, workspace)`: the safety floor, judged by the text alone |
+| `workspace/workspace.py` | `is_disposable: bool`: false for `LocalWorkspace`, true for a container, which has no floor |
+| `conversation/tool_node.py` | Asks `refusal_reason` again just before running, so that nothing refused can run by another way in |
 | `application/loris_settings.py`, `configs/settings/*.yaml` | `approval_mode` |
-| `terminal/user_input.py`, `terminal/slash_commands.py`, `cli.py` | Shift+Tab, the mode line, `/mode plan` |
+| `terminal/mode_line.py` (new), `terminal/user_input.py`, `terminal/slash_commands.py`, `cli.py` | Shift+Tab, the mode line, `/mode plan` |
 
 ### A4. Tests
 
 Every cell of the mode table. The safety floor as a table of commands, refused and allowed, with ordinary ones such as
 `rm build.log` allowed; both kinds of slash, upper and lower case, `~`, `%SystemRoot%` and `..`. Shift+Tab goes round
-without `auto`. No test runs a dangerous command: `refusal_reason` is pure.
+without `auto`. No test runs a dangerous command: the rules only read its text.
 
 ## 4. Part B: the worker
 
@@ -98,7 +105,9 @@ interruption, saving, cut-off replies and shortening work the same way, and no s
 - **Tools:** `bash`, `read_file`, `edit_file`, `write_file`, `search_files`, `load_skill`. No subagents of its own.
 - **Report:** its last message, capped at 4,000 characters. Its prompt asks for the result, the files it changed, how it
   checked them, what is left, and a worklog of one or two lines.
-- **Limits:** a new setting `worker_max_model_calls` (40), inside the turn's budget, which it shares. At its limit the
+- **Gate:** its finished work is reviewed once, in a `review` step of its graph (`conversation/review_node.py`). The explorer has the
+  same gate through the library's `GatedReactAgent`.
+- **Limits:** a new setting `worker_max_replies` (40), inside the turn's budget, which it shares. At its limit the
   main agent is told so, with the files changed so far.
 - **One at a time**, as calls already run one by one. Two agents never change files together.
 - **Model:** the main one. On a local server that means a second conversation in the same single slot. **Measure:** going
@@ -107,8 +116,8 @@ interruption, saving, cut-off replies and shortening work the same way, and no s
 
 ### B2. Approvals
 
-- The user's decisions move from the outer state to the run config: `APPROVAL_DECISIONS_KEY`, beside
-  `APPROVAL_MODE_KEY`. `request_approval` copies them into the state of its own graph.
+- The user's decisions move from the outer state to the run config: `RunPermissions.decisions`,
+  beside the mode. `request_approval` copies them into the state of its own graph.
 - One rule for every agent. Starting a worker needs no approval by itself; each of its commands and changes does.
 - The question names who asks: `worker wants to run a command`, in the worker's colour, with its task on the line above.
 - "Always this command" holds for the chat: the allowed commands also travel in the config.
@@ -119,9 +128,12 @@ interruption, saving, cut-off replies and shortening work the same way, and no s
 |---|---|
 | `conversation/approval_node.py`, `chats/chat_session.py` | Decisions through the config |
 | `conversation/chat_graph.py` | `checkpointer` may be `None`: it then saves with its parent |
-| `application/worker.py` (new) | `WorkerTask`, `WorkerTool(dependencies, prompts)`: starts the graph and returns the report |
+| `application/worker.py` (new) | `WorkerTool(dependencies, *, system_prompt)`: starts the graph and returns the report |
+| `application/subagent_brief.py` (new) | `SubagentBrief{task, context, done_when}`, for the explorer too |
+| `application/subagent_gate.py`, `conversation/review_node.py` (new) | The gate |
+| `application/agents.py` (new) | Puts the main agent and its two subagents together |
 | `prompt_templates/worker_system.md.j2` (new) | The main prompt's safety, style, tools and context fragments, and its own reporting rules |
-| `prompt_templates/fragments/context_and_subagents.md.j2` | When to use which subagent |
+| `prompt_templates/fragments/subagents.md.j2`, `planning.md.j2`, `notes.md.j2` | When to use which subagent; the mandatory steps; notes |
 | `chats/chat_history.py` | B4 |
 
 ### B4. Stopping it
