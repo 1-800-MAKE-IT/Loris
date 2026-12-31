@@ -15,6 +15,7 @@ Public names:
 - ``Workspace``: the protocol.
   - ``root``: the folder, absolute, with ``/`` separators; programs start there;
   - ``platform``: what the model is told the machine is, for example ``Windows (Git Bash)``;
+  - ``is_disposable``: whether nothing is lost when the whole machine is, as with a container;
   - ``resolve(path)``: a relative path is relative to ``root``. It never fails: the path may not
     exist;
   - ``run_script(script, *, timeout_seconds)``: runs ``script`` in bash, exactly as written;
@@ -62,6 +63,11 @@ class Workspace(Protocol):
     @property
     def platform(self) -> str:
         """What the model is told the machine is."""
+        ...
+
+    @property
+    def is_disposable(self) -> bool:
+        """Whether nothing is lost when the whole machine is."""
         ...
 
     def resolve(self, path: str) -> ResolvedPath:

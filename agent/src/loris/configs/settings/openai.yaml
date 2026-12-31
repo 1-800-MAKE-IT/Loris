@@ -8,6 +8,7 @@ explorer_model:
   model_identifier: gpt-6-2-sol
   max_tokens: 8000
   effort: low
+approval_mode: ask
 compact_at_tokens: 75000
 turn_budget:
   max_model_calls: 200

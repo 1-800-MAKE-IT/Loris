@@ -4,6 +4,7 @@ Contract under test (``permissions.py``):
 - the table of the plan's section 4, one case per cell that differs;
 - a command is allowed only when it is exactly the one the user allowed;
 - wrong arguments and tools that do not exist need no approval, because nothing would run;
+- ``plan`` refuses everything that changes something, and nothing that reads;
 - every tool the agent has is covered by a rule, and a tool without one asks.
 
 The workspace is a real folder, so paths are judged as they are in use.
@@ -14,11 +15,8 @@ from pathlib import Path
 import pytest
 
 from base_harness.types import ToolCall, ToolCallIdentifier, ToolName
-from loris.conversation.permissions import (
-    ApprovalMode,
-    approval_reason,
-    approval_requests,
-)
+from loris.conversation import ApprovalMode, RunPermissions
+from loris.conversation.permissions import approval_reason, approval_requests, refusal_reason
 from loris.tools import coding_tools
 from loris.workspace import LocalWorkspace
 
@@ -74,9 +72,8 @@ def test_each_rule(
     for mode, reason in expected.items():
         found = approval_reason(
             call(tool_name, arguments),
-            mode=mode,
+            permissions=RunPermissions(mode, allowed_commands=("git status",)),
             workspace=workspace,
-            allowed_commands=["git status"],
         )
         assert (found is None) if reason is None else (reason in (found or ""))
 
@@ -91,9 +88,29 @@ def test_every_tool_has_a_rule_and_an_unknown_one_is_not_asked_about(
         calls,
         decided=(),
         tool_names=names,
-        mode="ask",
+        permissions=RunPermissions("ask"),
         workspace=workspace,
-        allowed_commands=(),
+        agent_name="coding_agent",
     )
 
     assert requests == []
+
+
+@pytest.mark.parametrize(
+    ("tool_name", "arguments", "is_refused"),
+    [
+        ("bash", {"command": "ls"}, True),
+        ("edit_file", {"path": "main.py"}, True),
+        ("write_file", {"path": "main.py"}, True),
+        ("delegate_to_worker", {}, True),
+        ("read_file", {"path": "main.py"}, False),
+        ("search_files", {}, False),
+        ("delegate_to_explorer", {}, False),
+    ],
+)
+def test_plan_mode_only_reads(
+    workspace: LocalWorkspace, tool_name: str, arguments: dict[str, object], is_refused: bool
+) -> None:
+    refusal = refusal_reason(call(tool_name, arguments), mode="plan", workspace=workspace)
+
+    assert (refusal is not None) is is_refused

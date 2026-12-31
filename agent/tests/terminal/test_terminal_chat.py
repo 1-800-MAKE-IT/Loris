@@ -7,10 +7,12 @@ Contract under test (``interactive_chat.py``, ``screen.py``, ``user_input.py``,
   reason; Ctrl+C there runs nothing, and an empty line asks again;
 - Ctrl+C during a command stops it, twice in a row too, and an empty line goes on;
 - an error is shown and the chat stays usable;
+- Shift+Tab changes the mode, and never to ``auto``;
 - several lines are one message, and every command does what ``/help`` says.
 """
 
 import asyncio
+import re
 import signal
 import threading
 import time
@@ -35,6 +37,7 @@ ENTER = "\r"
 ALT_ENTER = "\x1b\r"
 CONTROL_C = "\x03"
 LEAVE = "\x04"
+SHIFT_TAB = "\x1b[Z"
 
 
 def bash(command: str) -> SimulatedResponse:
@@ -148,3 +151,14 @@ async def test_the_commands(chat: Chat) -> None:
     assert "There is no message yet." in shown
     assert "There is no command /nope." in shown
     assert "/compact  shorten the conversation now" in shown
+
+
+async def test_shift_tab_goes_round_the_modes_without_auto(chat: Chat) -> None:
+    typed = "".join(f"{SHIFT_TAB}/status{ENTER}" for _ in range(3)) + LEAVE
+
+    with FakeModelServer(ScriptedPolicy([])) as server:
+        shown = await chat(server, typed)
+        from_auto = await chat(server, f"{SHIFT_TAB}/status{ENTER}{LEAVE}", mode="auto")
+
+    assert re.findall(r"Mode +(\w+)", shown) == ["edits", "plan", "ask"]
+    assert re.findall(r"Mode +(\w+)", from_auto) == ["plan"]

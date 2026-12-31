@@ -1,15 +1,19 @@
-"""The ``request_approval`` step: stops the turn until the user has decided.
+"""The ``request_approval`` step: stops the run until the user has decided.
 
 Contract
 --------
-``build_approval_node(dependencies) -> node(state, config) -> dict``. When calls of the last
-reply need approval and have no decision, the step interrupts the graph with their
-``ApprovalRequest``s, all at once. The update is always empty.
+- ``open_requests(state, config, dependencies) -> list[ApprovalRequest]``: what the user still has
+  to decide about the last reply. The answers in the run's config count as well as those in the
+  state.
+- ``build_approval_node(dependencies) -> node(state, config) -> dict``. While something is
+  undecided, the step interrupts the graph with every open ``ApprovalRequest`` at once. Otherwise
+  its update puts the answers of the run's config into the state.
 
-The answer does not come back through the interrupt. Whoever resumes the graph writes the
-decisions to the state, ``Command(resume=True, update={"approvals": ...})``, and this step then
-finds nothing left to ask. So a decision counts even if the mode was changed in between, and a
-call that was left out is asked about again.
+Whoever resumes the graph passes the answers in the config (``run_permissions.py``) and resumes
+with ``Command(resume=True)``. The step then runs again and finds nothing left to ask. This works
+at any depth: a worker's graph inherits the config, and its interrupt stops the main graph too.
+So a decision counts even if the mode was changed in between, and a call that was left out is
+asked about again.
 
 This module does NOT decide which calls need approval (``permissions.py``) or enforce a refusal
 (``tool_node.py``).
@@ -20,26 +24,27 @@ from collections.abc import Callable
 from langchain_core.runnables import RunnableConfig
 from langgraph.types import interrupt
 
+from base_harness.runtime import read_run_context
 from loris.conversation.chat_dependencies import ChatDependencies
-from loris.conversation.chat_state import ChatState, unanswered_calls
-from loris.conversation.permissions import (
-    ApprovalRequest,
-    approval_requests,
-    read_approval_mode,
-)
+from loris.conversation.chat_state import ApprovalDecision, ChatState, unanswered_calls
+from loris.conversation.permissions import ApprovalRequest, approval_requests
+from loris.conversation.run_permissions import read_permissions
 
 
 def open_requests(
     state: ChatState, config: RunnableConfig, dependencies: ChatDependencies
 ) -> list[ApprovalRequest]:
     """Return what the user still has to decide about the last reply."""
+    calls = unanswered_calls(state["entries"])
+    agent_path = read_run_context(config).agent_path
+
     return approval_requests(
-        unanswered_calls(state["entries"]),
-        decided=state["approvals"],
+        calls,
+        decided=_decisions(state, config),
         tool_names=dependencies.tools,
-        mode=read_approval_mode(config),
+        permissions=read_permissions(config),
         workspace=dependencies.workspace,
-        allowed_commands=state["allowed_commands"],
+        agent_name=agent_path[-1] if agent_path else "",
     )
 
 
@@ -50,11 +55,14 @@ def build_approval_node(
 
     def request_approval(state: ChatState, config: RunnableConfig) -> dict[str, object]:
         """Interrupt the graph while something is undecided."""
-        requests = open_requests(state, config, dependencies)
-
-        if requests:
+        if requests := open_requests(state, config, dependencies):
             interrupt(requests)
 
-        return {}
+        return {"approvals": _decisions(state, config)}
 
     return request_approval
+
+
+def _decisions(state: ChatState, config: RunnableConfig) -> dict[str, ApprovalDecision]:
+    """Return every answer that is known."""
+    return {**state["approvals"], **read_permissions(config).decisions}

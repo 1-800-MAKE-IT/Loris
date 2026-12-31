@@ -17,7 +17,7 @@ python -m loris run "Fix the failing test" --provider anthropic --mode auto    #
 |---|---|
 | `--provider` | `anthropic`, `bedrock`, `openai`, `deepseek` or `local`, or a provider file of your own. `chat` asks when it is left out; `run` needs it. There is no default: nobody should pay one they did not pick |
 | `--settings` | A settings file instead of `configs/settings/<provider>.yaml`. Needed with a provider file of your own |
-| `--mode` | What needs your approval (below). `ask` by default |
+| `--mode` | What needs your approval (below), instead of `approval_mode` in the settings file |
 | `--json` | Only for `run`: the answer with its cost, model calls and chat identifier |
 
 To change model, leave with `/exit` and start again. `/chats` still opens your earlier chats, whichever model they
@@ -29,9 +29,17 @@ were with; the new model does not see the old one's reasoning. `local` holds les
 
 | Mode | Commands | Changes to files | Outside the folder, `.env` files, changes in `.git` |
 |---|---|---|---|
+| `plan` | refused | refused | reading is asked |
 | `ask` | asked | asked | asked |
 | `edits` | asked | free | asked |
 | `auto` | free | free | free: only for a folder or machine you can lose |
+
+Shift+Tab goes to the next mode, but never to `auto`: that takes `/mode auto` or `--mode auto`. The line under the
+prompt shows the mode. A subagent works under the same mode.
+
+In every mode, `auto` too, changes to the operating system, installed programs, whole drives and the folders around
+your project are refused. Commands are judged by their text, so this stops accidents, not every case
+(`conversation/protected_places.py`).
 
 Answer `y`, `n`, or `n` and a reason that the agent gets. `a` allows this exact command for the rest of the
 chat. In `run` nobody can answer, so a call that needs approval is refused and the agent goes on without it.
@@ -47,7 +55,7 @@ empty prompt, or Ctrl+D, leaves.
 | `/history`, `/history 3` | Lists your messages; shows the third and what followed |
 | `/branch 3` | Goes back to your third message, to change it, in a new chat. Files stay as they are |
 | `/compact` | Shortens the conversation now. It also happens by itself at `compact_at_tokens` |
-| `/mode edits` | Changes what needs approval |
+| `/mode`, `/mode edits` | Lists the approval modes; changes the mode |
 | `/status`, `/help`, `/exit` | |
 
 Everything is saved at each step in `~/.loris` (or the folder `LORIS_HOME` names), so a chat
@@ -62,7 +70,7 @@ survives a crash or a closed window. One chat can be open in one terminal at a t
 ## Settings and cost
 
 `configs/settings/<provider>.yaml` names the two models (one works, a cheaper one searches), when a
-conversation is shortened, and the caps of a turn. A turn that reaches a cap stops, and your next message starts
+conversation is shortened, the approval mode a chat starts in, and the caps of a turn. A turn that reaches a cap stops, and your next message starts
 a new one. `web_search: true` adds a web search; it needs `TAVILY_API_KEY`.
 
 Costs come from the prices in the provider file. Bedrock's file has none, so it shows $0. What a failed step

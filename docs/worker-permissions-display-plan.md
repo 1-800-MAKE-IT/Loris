@@ -72,18 +72,19 @@ come on top, on the user's own machine only and not in the benchmark's container
 
 | File | Change |
 |---|---|
-| `conversation/permissions.py` | `ApprovalMode` gains `"plan"`. `approval_reason` becomes `verdict(call, ...) -> Allowed \| NeedsApproval(reason) \| Refused(reason)` |
-| `conversation/protected_places.py` (new) | `refusal_reason(call, workspace) -> str \| None`, pure: the safety floor |
-| `workspace/workspace.py` | `is_users_machine: bool`: true for `LocalWorkspace`, false in a container |
-| `conversation/tool_node.py` | Asks for the verdict again just before running, so that nothing refused can run by another way in |
+| `conversation/run_permissions.py` (new) | `ApprovalMode` with `"plan"`; `RunPermissions(mode, allowed_commands, decisions)`, carried in the run config (B2) |
+| `conversation/permissions.py` | `refusal_reason(call, *, mode, workspace)`: what never runs. `approval_reason` stays as it was: what is asked about |
+| `conversation/protected_places.py` (new) | `change_refusal(path)` and `command_refusal(command, *, workspace)`: the safety floor, judged by the text alone |
+| `workspace/workspace.py` | `is_disposable: bool`: false for `LocalWorkspace`, true for a container, which has no floor |
+| `conversation/tool_node.py` | Asks `refusal_reason` again just before running, so that nothing refused can run by another way in |
 | `application/loris_settings.py`, `configs/settings/*.yaml` | `approval_mode` |
-| `terminal/user_input.py`, `terminal/slash_commands.py`, `cli.py` | Shift+Tab, the mode line, `/mode plan` |
+| `terminal/mode_line.py` (new), `terminal/user_input.py`, `terminal/slash_commands.py`, `cli.py` | Shift+Tab, the mode line, `/mode plan` |
 
 ### A4. Tests
 
 Every cell of the mode table. The safety floor as a table of commands, refused and allowed, with ordinary ones such as
 `rm build.log` allowed; both kinds of slash, upper and lower case, `~`, `%SystemRoot%` and `..`. Shift+Tab goes round
-without `auto`. No test runs a dangerous command: `refusal_reason` is pure.
+without `auto`. No test runs a dangerous command: the rules only read its text.
 
 ## 4. Part B: the worker
 
@@ -107,8 +108,8 @@ interruption, saving, cut-off replies and shortening work the same way, and no s
 
 ### B2. Approvals
 
-- The user's decisions move from the outer state to the run config: `APPROVAL_DECISIONS_KEY`, beside
-  `APPROVAL_MODE_KEY`. `request_approval` copies them into the state of its own graph.
+- The user's decisions move from the outer state to the run config: `RunPermissions.decisions`,
+  beside the mode. `request_approval` copies them into the state of its own graph.
 - One rule for every agent. Starting a worker needs no approval by itself; each of its commands and changes does.
 - The question names who asks: `worker wants to run a command`, in the worker's colour, with its task on the line above.
 - "Always this command" holds for the chat: the allowed commands also travel in the config.

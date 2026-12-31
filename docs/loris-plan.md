@@ -149,7 +149,7 @@ messages to a model. A turn starts at each `user` entry; history, branching and 
 
 ### Approvals: `conversation/permissions.py`
 
-`approval_reason(call, *, mode, workspace, allowed_commands) -> str | None`, pure. `None` means go ahead.
+`approval_reason(call, *, permissions, workspace) -> str | None`, pure. `None` means go ahead.
 
 | Mode | Reads and searches | Edits | Commands |
 |---|---|---|---|
@@ -295,7 +295,7 @@ read the whole conversation again. What is needed later arrives as a message: a 
 ## 9. The terminal
 
 ```
-loris chat [--provider anthropic] [--settings FILE] [--mode ask|edits|auto]
+loris chat [--provider anthropic] [--settings FILE] [--mode plan|ask|edits|auto]
 loris run "TASK" --provider anthropic --mode auto [--json]
 ```
 

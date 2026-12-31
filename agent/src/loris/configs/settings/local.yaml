@@ -8,6 +8,7 @@ explorer_model:
   model_identifier: qwen4-35b
   max_tokens: 8000
   effort: low
+approval_mode: ask
 compact_at_tokens: 40000  # With a reply of 16,000 it must fit the server's 65,536.
 turn_budget:
   max_model_calls: 200

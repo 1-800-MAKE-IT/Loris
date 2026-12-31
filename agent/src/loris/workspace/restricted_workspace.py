@@ -3,7 +3,8 @@
 Contract
 --------
 ``class RestrictedWorkspace(workspace: Workspace)`` is a ``Workspace`` that:
-- answers ``root``, ``platform``, ``resolve`` and ``run_program`` as ``workspace`` does;
+- answers ``root``, ``platform``, ``is_disposable``, ``resolve`` and ``run_program`` as
+  ``workspace`` does;
 - ``read_file``: only for a path inside the root that is not a secret file;
 - ``write_file`` and ``run_script``: never.
 
@@ -34,6 +35,11 @@ class RestrictedWorkspace:
     def platform(self) -> str:
         """What the model is told the machine is."""
         return self._workspace.platform
+
+    @property
+    def is_disposable(self) -> bool:
+        """Whether nothing is lost when the whole machine is."""
+        return self._workspace.is_disposable
 
     def resolve(self, path: str) -> ResolvedPath:
         """Return ``path`` as an absolute path, with its links followed."""

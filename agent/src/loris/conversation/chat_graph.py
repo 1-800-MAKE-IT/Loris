@@ -15,7 +15,7 @@ Contract
 
 Because the rule reads only the state, a turn can start or go on from any saved state.
 
-A run needs the library's run context and ``APPROVAL_MODE_KEY`` in its config, and a recursion
+A run needs the library's run context and ``RunPermissions`` in its config, and a recursion
 limit far above LangGraph's default: every step counts. The budget's call cap ends a turn.
 
 This module does NOT run the graph (``chats`` does) or define the steps (their own modules).

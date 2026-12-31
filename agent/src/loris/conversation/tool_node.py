@@ -6,6 +6,7 @@ Contract
 call of the last reply that has no result.
 - A call the user refused does not run; its result says so, with the user's words.
   ``refusal_text(decision)`` is that text.
+- A call that ``refusal_reason`` forbids does not run, whoever approved it.
 - Any other call runs through the library's ``execute_tool_calls``, which answers bad arguments,
   an unknown tool and an expected failure with an error the model can act on.
 
@@ -36,7 +37,9 @@ from loris.conversation.chat_state import (
     tool_result_entry,
     unanswered_calls,
 )
+from loris.conversation.permissions import refusal_reason
 from loris.conversation.progress import ToolFinished, ToolStarted
+from loris.conversation.run_permissions import read_permissions
 
 
 def build_tool_node(
@@ -51,8 +54,14 @@ def build_tool_node(
         write = get_stream_writer()
 
         # ---- 1. Refused: the call does not run ----
-        if decision is not None and not decision["approved"]:
+        refusal = refusal_reason(
+            call, mode=read_permissions(config).mode, workspace=dependencies.workspace
+        )
+
+        if refusal is None and decision is not None and not decision["approved"]:
             refusal = refusal_text(decision)
+
+        if refusal is not None:
             write(ToolFinished(call, refusal, is_error=True, duration_seconds=0.0))
 
             return {"entries": [tool_result_entry(call, refusal, is_error=True)]}

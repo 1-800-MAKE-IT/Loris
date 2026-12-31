@@ -28,6 +28,7 @@ from langgraph.graph import END
 from loris.chats.chat_history import results_for_interrupted_calls, state_before_turn
 from loris.chats.chat_updates import ChatPhase, ChatStatus
 from loris.conversation import ChatGraph, ChatState, is_turn_over
+from loris.conversation.chat_graph import REQUEST_APPROVAL
 
 
 class ChatThread:
@@ -70,9 +71,9 @@ class ChatThread:
             # LangGraph's way to save the steps that finished and drop the ones that did not.
             await self._graph.aupdate_state(self._config, None, as_node=END)
 
-        results = results_for_interrupted_calls(
-            await self.state(), was_waiting=bool(snapshot.interrupts)
-        )
+        # A question of the main agent itself is asked before the call runs; a worker's is not.
+        was_asking = any(task.name == REQUEST_APPROVAL for task in snapshot.tasks)
+        results = results_for_interrupted_calls(await self.state(), had_started=not was_asking)
 
         if results:
             await self._graph.aupdate_state(self._config, {"entries": results}, as_node="run_tool")

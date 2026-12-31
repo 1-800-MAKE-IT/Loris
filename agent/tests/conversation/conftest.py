@@ -6,8 +6,9 @@ Fixtures:
 - ``open_chat`` -> ``(server, **settings) -> async context manager of OpenChat``: a chat graph
   whose model is the fake server, whose workspace is ``tmp_path`` and whose saver is in memory.
   ``settings`` replaces fields of ``ModelSettings``; ``compact_at_tokens`` is 75,000.
-- ``OpenChat``: ``graph``; ``config(mode="ask", **budget)``, a new turn's config with its own
-  budget; and ``run(value, config)``, which runs the graph and returns ``(state, progress)``.
+- ``OpenChat``: ``graph``; ``config(mode="ask", *, decisions=None, **budget)``, a new turn's
+  config with its own budget; and ``run(value, config)``, which runs the graph and returns
+  ``(state, progress)``.
 
 Only the model is fake: each reply still crosses HTTP and the real SDK. The model has prices, so
 costs are real sums.
@@ -21,7 +22,6 @@ from typing import Any
 
 import pytest
 from langchain_core.runnables import RunnableConfig
-from langchain_core.runnables.config import patch_config
 from langgraph.checkpoint.memory import InMemorySaver
 
 from base_harness.config import validate_settings
@@ -32,11 +32,12 @@ from base_harness.runtime import RunBudgetSettings, RunSettings, build_root_runn
 from base_harness.testing import FakeModelServer, WireSurface
 from base_harness.types import ThreadId
 from loris.conversation import (
-    APPROVAL_MODE_KEY,
     ChatDependencies,
     ChatGraph,
     ChatState,
+    RunPermissions,
     build_chat_graph,
+    with_permissions,
 )
 from loris.tools import coding_tools
 from loris.workspace import LocalWorkspace
@@ -59,14 +60,14 @@ MODEL = {
 class OpenChat:
     graph: ChatGraph
 
-    def config(self, mode: str = "ask", **budget: Any) -> RunnableConfig:
+    def config(self, mode: Any = "ask", *, decisions: Any = None, **budget: Any) -> RunnableConfig:
         root = build_root_runnable_config(
             thread_id=ThreadId("chat-1"),
             run_settings=RunSettings(),
             budget_settings=RunBudgetSettings(**{"max_model_calls": 20, **budget}),
             recursion_limit=1_000,
         )
-        return patch_config(root, configurable={APPROVAL_MODE_KEY: mode})
+        return with_permissions(root, RunPermissions(mode, decisions=decisions or {}))
 
     async def run(self, value: Any, config: RunnableConfig) -> tuple[ChatState, list[Any]]:
         progress = [
