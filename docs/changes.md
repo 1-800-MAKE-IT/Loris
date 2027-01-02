@@ -29,8 +29,8 @@ which its issue does not mention either. Nothing was changed for them.
 **Changed, in the prompts only**
 
 - `planning.md.j2`: the main agent leads, and subagents do the searching and the changing. The explorer is its first
-  call, unless there are notes to read, and a worker makes every change, small ones too. Before, the prompt asked it to delegate but
-  never said "instead of doing it yourself".
+  call, unless there are notes to read, and a worker makes every change, small ones too. Before, the prompt asked it to
+  delegate but never said "instead of doing it yourself".
 - `working_rules.md.j2`: the rule to state only what was seen now names files too, and says to leave out a number, name
   or link that is not known. `subagents.md.j2` asks for what the main agent knows "for sure".
 - To stay under the prompt's size limit, sentences in `working_rules.md.j2`, `context.md.j2`, `planning.md.j2` and
@@ -41,4 +41,4 @@ is short. An invented fact in a file is worse than a missing one.
 
 **Result so far:** on the practice task, the first wording (commit `2251cdb`) made the explorer the first call and sent
 three workers; the run before had one worker and no explorer. It passed both times, and took 45 minutes instead of 20.
-The development set is still to be run.
+It still made one source edit itself. The development set is still to be run.

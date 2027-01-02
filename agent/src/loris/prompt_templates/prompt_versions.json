@@ -17,16 +17,16 @@
       "version": 1
     },
     "main_system": {
-      "fingerprint": "9369c066a91571df9fb42177c4630d13992637eaeaf0bf6e4b934ad431c98a73",
-      "version": 4
+      "fingerprint": "4893639d09b3adece1434ba53b53b5d7e0048193a1afd7577588331396a6ca71",
+      "version": 5
     },
     "subagent_gate_system": {
       "fingerprint": "adc6c3c6b1df6a57944e603bfe82fac059d364d4860741aeed9f1be8a6530c7e",
       "version": 2
     },
     "worker_system": {
-      "fingerprint": "f1bf765758d77fab6a09b6d31a1097e28e13b1c3d3c13c3f5f7dbf257e88bf3e",
-      "version": 4
+      "fingerprint": "05510464641b63dcc8e0946007c28ee9996a48803b3a6ec261fa4755b3df3056",
+      "version": 5
     }
   }
 }
