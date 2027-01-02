@@ -14,8 +14,8 @@ One scored task passed although it had used up its 200 model calls. One lasted 2
 and slept; nothing was lost.
 
 **The three development failures are not faults of Loris.** Two hidden tests import a name that their issue never
-mentions, so they cannot load whatever the change is. The third wants one internal format, while the pages that the
-issue asks for do link correctly. Nothing was changed for them.
+mentions, so they fail to load unless the change happens to add it. The third wants one internal format for the entries,
+which its issue does not mention either. Nothing was changed for them.
 
 ## Round 1: lead, and do not invent
 
@@ -29,15 +29,16 @@ issue asks for do link correctly. Nothing was changed for them.
 **Changed, in the prompts only**
 
 - `planning.md.j2`: the main agent leads, and subagents do the searching and the changing. The explorer is its first
-  call, and a worker makes every change, small ones too. Before, the prompt asked it to delegate but never said "instead
-  of doing it yourself".
-- `working_rules.md.j2`: the rule to state only what was seen now names files and the tasks given to subagents, and says
-  to leave out a number, name or link that is not known.
-- To stay under the prompt's size limit, a sentence on following the project's style went from `working_rules.md.j2`
-  (`coding_style.md.j2` says it too), and sentences
-  in `context.md.j2`, `planning.md.j2` and `tool_guidance.md.j2` got shorter.
+  call, unless there are notes to read, and a worker makes every change, small ones too. Before, the prompt asked it to delegate but
+  never said "instead of doing it yourself".
+- `working_rules.md.j2`: the rule to state only what was seen now names files too, and says to leave out a number, name
+  or link that is not known. `subagents.md.j2` asks for what the main agent knows "for sure".
+- To stay under the prompt's size limit, sentences in `working_rules.md.j2`, `context.md.j2`, `planning.md.j2` and
+  `tool_guidance.md.j2` got shorter.
 
 **Why, without the benchmark:** delegating every task that is not trivial is a requirement of Loris, because its context
 is short. An invented fact in a file is worse than a missing one.
 
-**Result:** not measured yet.
+**Result so far:** on the practice task, the first wording (commit `2251cdb`) made the explorer the first call and sent
+three workers; the run before had one worker and no explorer. It passed both times, and took 45 minutes instead of 20.
+The development set is still to be run.
