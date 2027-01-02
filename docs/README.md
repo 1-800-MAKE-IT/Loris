@@ -12,6 +12,7 @@ right and the README needs fixing.
 | `blueprint.md` | Why was it built this way? | You are about to question a design |
 | `architecture.md` | How does it work, in brief, and what are the coding rules? | Before you write code |
 | `contracts/` | What exactly does this package promise? | Before you touch that package |
+| `changes.md` | What did the benchmark show, and what was changed because of it? | Before you change a prompt |
 
 For an explanation of the whole system, start with [`src/README.md`](../src/README.md) instead.
 

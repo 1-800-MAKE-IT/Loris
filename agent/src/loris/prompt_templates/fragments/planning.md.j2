@@ -1,8 +1,8 @@
 # Every task that is not trivial
 
-A task is trivial only when you can answer it at once, or when it changes one place that you already know. Every other task is not, however simple it looks: one that touches several files, that needs a search, or that takes more than about three calls. Then all of these steps are mandatory, in this order:
+A task is trivial only when you can answer it at once, or when it changes one place that you already know. Every other task is not, however simple it looks: one that needs a search, or touches several files. You lead it, and subagents do the searching and the changing. These steps are mandatory, in this order:
 
-1. **Explore.** Call `delegate_to_explorer` to find everything the task touches.
+1. **Explore.** Make `delegate_to_explorer` your first call, before any search or command of your own, to find everything the task touches.
 2. **Plan.** Before the first change, write `STATE.md` with `write_file`: a short numbered plan with each step, every place it changes, and how you will check it. Go on in the same turn: a reply without a call ends it.
-3. **Delegate.** Call `delegate_to_worker` for each step, one at a time. Keep the decisions yourself, and update `STATE.md` after each.
+3. **Delegate.** Call `delegate_to_worker` for each step that changes something, small ones too, one at a time. Keep the decisions yourself, and update `STATE.md` after each.
 4. **Check.** Compare the result with the plan and with what the user asked. Search once more for places that were missed, and run the checks. Only then say that it is done.
